@@ -1,3 +1,4 @@
+import '../../../core/legal/privacy_policy_link.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/app_services.dart';
@@ -426,6 +427,8 @@ class _LoginCard extends StatelessWidget {
                   ),
                 ],
               ],
+              const SizedBox(height: 10),
+              const PrivacyPolicyLink(),
               if (!backend) ...[
                 const SizedBox(height: 14),
                 Text(

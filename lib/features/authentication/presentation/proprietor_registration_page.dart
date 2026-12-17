@@ -1,3 +1,4 @@
+import '../../../core/legal/privacy_policy_link.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/auth/auth_repository.dart';
@@ -249,7 +250,9 @@ class _ProprietorRegistrationPageState
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
+                        const PrivacyPolicyLink(lead: 'By creating an account you agree to the'),
+                        const SizedBox(height: 8),
                         Text(
                           'Your organization and school tenants stay separate. Creating this account does not create or mix school data.',
                           textAlign: TextAlign.center,

@@ -1,3 +1,4 @@
+import '../../../core/legal/privacy_policy_link.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/app_services.dart';
@@ -255,6 +256,8 @@ class _InvitationAcceptPageState extends State<InvitationAcceptPage> {
               : Text(preview.accountExists ? 'Sign in and join' : 'Create my account'),
         ),
       ),
+      const SizedBox(height: 8),
+      const PrivacyPolicyLink(lead: 'By continuing you agree to the'),
       TextButton(onPressed: _busy ? null : _startOver, child: const Text('Use a different link')),
     ];
   }
