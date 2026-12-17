@@ -1,3 +1,4 @@
+import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
 import '../data/parent_dashboard_repository.dart';
@@ -19,7 +20,12 @@ class ParentDashboardPage extends StatefulWidget {
   State<ParentDashboardPage> createState() => _ParentDashboardPageState();
 }
 
-class _ParentDashboardPageState extends State<ParentDashboardPage> {
+class _ParentDashboardPageState extends State<ParentDashboardPage> with SyncRefresh<ParentDashboardPage> {
+  /// The first screen after sign-in opens before the first sync has brought this person's records to the
+  /// device, so load again whenever a sync changes what is stored here.
+  @override
+  void onSynced() => _reload();
+
   late Future<ParentDashboardSnapshot> _snapshot;
 
   @override
@@ -288,7 +294,7 @@ class _FamilyBanner extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'FAMILY SUMMARY · ${data.familyAccountId}',
+                'FAMILY SUMMARY',
                 style: TextStyle(
                   color: scheme.onPrimary.withValues(alpha: .78),
                   fontSize: 11,
@@ -298,7 +304,7 @@ class _FamilyBanner extends StatelessWidget {
               ),
               const SizedBox(height: 7),
               Text(
-                '${_numberWord(data.linkedChildrenCount)} children. One family workspace.',
+                '${_numberWord(data.linkedChildrenCount)} ${data.linkedChildrenCount == 1 ? 'child' : 'children'}. One family workspace.',
                 style: TextStyle(
                   color: scheme.onPrimary,
                   fontSize: 21,
@@ -353,23 +359,43 @@ class _KpiGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final total = data.linkedChildrenCount;
+    final present = data.presentTodayCount;
+    // The sections the linked children are really in, not a fixed label.
+    final sections = {
+      for (final child in data.children)
+        if (child.section.trim().isNotEmpty) child.section.trim(),
+    }.toList()
+      ..sort();
+    final sectionDetail = total == 0
+        ? 'No child linked yet'
+        : sections.isEmpty
+            ? 'In this school'
+            : sections.join(' + ');
+    final presentDetail = total == 0
+        ? 'No child linked yet'
+        : present == total
+            ? (total == 1 ? 'Marked present' : 'All marked present')
+            : present == 0
+                ? 'Not marked present yet'
+                : '${total - present} not marked present yet';
     final items = <({String label, String value, String detail, IconData icon})>[
       (
         label: 'Linked children',
         value: '${data.linkedChildrenCount}',
-        detail: 'Secondary + Primary',
+        detail: sectionDetail,
         icon: Icons.family_restroom_rounded,
       ),
       (
         label: 'Present today',
         value: '${data.presentTodayCount}/${data.linkedChildrenCount}',
-        detail: 'Both marked present',
+        detail: presentDetail,
         icon: Icons.how_to_reg_rounded,
       ),
       (
         label: 'Current balance',
         value: _shortNaira(data.totalCurrentBalance),
-        detail: 'Across ${data.linkedChildrenCount} accounts',
+        detail: total == 1 ? 'Across 1 account' : 'Across $total accounts',
         icon: Icons.account_balance_wallet_outlined,
       ),
       (

@@ -1,3 +1,4 @@
+import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
 import '../data/parent_children_repository.dart';
@@ -20,7 +21,12 @@ class ParentChildrenPage extends StatefulWidget {
   State<ParentChildrenPage> createState() => _ParentChildrenPageState();
 }
 
-class _ParentChildrenPageState extends State<ParentChildrenPage> {
+class _ParentChildrenPageState extends State<ParentChildrenPage> with SyncRefresh<ParentChildrenPage> {
+  /// The first screen after sign-in opens before the first sync has brought this person's records to the
+  /// device, so load again whenever a sync changes what is stored here.
+  @override
+  void onSynced() => _reload();
+
   late Future<ParentChildrenSnapshot> _snapshot;
 
   @override

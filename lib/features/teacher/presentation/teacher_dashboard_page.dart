@@ -1,3 +1,4 @@
+import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
 import '../data/teacher_dashboard_policy_copy.dart';
@@ -21,7 +22,12 @@ class TeacherDashboardPage extends StatefulWidget {
   State<TeacherDashboardPage> createState() => _TeacherDashboardPageState();
 }
 
-class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
+class _TeacherDashboardPageState extends State<TeacherDashboardPage> with SyncRefresh<TeacherDashboardPage> {
+  /// The first screen after sign-in opens before the first sync has brought this person's records to the
+  /// device, so load again whenever a sync changes what is stored here.
+  @override
+  void onSynced() => _load();
+
   final _queryController = TextEditingController();
   String _query = '';
   TeacherDashboardSnapshot? _snapshot;
