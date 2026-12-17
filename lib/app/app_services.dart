@@ -150,6 +150,18 @@ class AppServices {
     await localDatabase.wipeAllData();
   }
 
+  /// Deletes the account on the server and, only once the server has agreed,
+  /// stops this device's school work and erases everything cached here, the
+  /// same as [endSession]. A refusal (wrong password, offline) throws and
+  /// leaves the session exactly as it was.
+  Future<void> deleteAccount(String password) async {
+    final repository = auth;
+    if (repository == null) return;
+    await repository.deleteAccount(password);
+    pauseSchoolWorkspace();
+    await localDatabase.wipeAllData();
+  }
+
   static Future<AppServices> bootstrap({
     ApiConfig apiConfig = ApiConfig.fromEnvironment,
   }) async {

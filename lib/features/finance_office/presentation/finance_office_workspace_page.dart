@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import '../../administrator/data/administrator_students_repository.dart';
 import '../../proprietor/data/concession_repository.dart';
 import '../data/finance_ledger_repository.dart';
@@ -241,6 +242,7 @@ class _FinanceOfficeWorkspacePageState extends State<FinanceOfficeWorkspacePage>
           ],
         ),
         actions: [
+          const AccountMenuButton(),
           if (widget.schoolSession.canSwitchSchool)
             _SchoolSwitcherButton(
               activeMembership: widget.membership,
@@ -406,6 +408,7 @@ class _FinanceOfficeWorkspacePageState extends State<FinanceOfficeWorkspacePage>
                             ],
                           ),
                         ),
+                        const AccountMenuButton(),
                         if (widget.schoolSession.canSwitchSchool)
                           _SchoolSwitcherButton(
                             activeMembership: widget.membership,

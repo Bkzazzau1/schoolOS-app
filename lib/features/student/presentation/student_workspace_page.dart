@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1168,6 +1169,7 @@ class _StudentWorkspacePageState extends State<StudentWorkspacePage>
             ],
           ),
           actions: [
+            const AccountMenuButton(),
             if (widget.schoolSession.canSwitchSchool)
               _SchoolSwitcherButton(
                 memberships: widget.schoolSession.memberships,
@@ -1311,6 +1313,7 @@ class _StudentWorkspacePageState extends State<StudentWorkspacePage>
                             ],
                           ),
                         ),
+                        const AccountMenuButton(),
                         if (widget.schoolSession.canSwitchSchool)
                           _SchoolSwitcherButton(
                             memberships: widget.schoolSession.memberships,

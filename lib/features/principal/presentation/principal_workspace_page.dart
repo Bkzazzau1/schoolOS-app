@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../proprietor/data/staff_server_api.dart';
 import '../../notifications/presentation/notifications_bell.dart';
@@ -262,6 +263,7 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
         appBar: AppBar(
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.membership.schoolName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)), const Text('Principal · Secondary', style: TextStyle(fontSize: 12))]),
           actions: [
+            const AccountMenuButton(),
             if (widget.schoolSession.canSwitchSchool) _SchoolSwitcherButton(activeMembership: widget.membership, memberships: widget.schoolSession.memberships, onSelected: _switchSchool),
             NotificationsBell(membership: widget.membership),
             IconButton(tooltip: _pendingSyncCount == 0 ? 'Sync Center' : 'Sync Center · $_pendingSyncCount pending', onPressed: _openSyncCenter, icon: Badge(isLabelVisible: _pendingSyncCount > 0, label: Text('$_pendingSyncCount'), child: const Icon(Icons.cloud_sync_outlined))),
@@ -293,6 +295,7 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
       Expanded(child: SafeArea(child: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(22, 12, 22, 10), child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Principal · Secondary School', style: TextStyle(fontWeight: FontWeight.w900)), Text(_activeItem.label)])),
+          const AccountMenuButton(),
           if (widget.schoolSession.canSwitchSchool) _SchoolSwitcherButton(activeMembership: widget.membership, memberships: widget.schoolSession.memberships, onSelected: _switchSchool),
           const SizedBox(width: 8), OutlinedButton.icon(onPressed: _openSyncCenter, icon: const Icon(Icons.cloud_sync_outlined, size: 18), label: Text(_pendingSyncCount == 0 ? 'Synced' : '$_pendingSyncCount pending')), const SizedBox(width: 12),
           CircleAvatar(child: _accountInitials == null ? const Icon(Icons.person_outline, size: 18) : Text(_accountInitials!)),

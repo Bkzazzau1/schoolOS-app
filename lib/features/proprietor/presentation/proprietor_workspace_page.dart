@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../data/staff_server_api.dart';
 import '../../notifications/presentation/notifications_bell.dart';
@@ -842,6 +843,7 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
                 ),
             ],
           ),
+          const AccountMenuButton(),
           if (widget.schoolSession.canSwitchSchool)
             _SchoolSwitcherButton(
               activeMembership: widget.membership,
@@ -945,6 +947,7 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
                               ),
                         ),
                         const SizedBox(width: 14),
+                        const AccountMenuButton(),
                         if (widget.schoolSession.canSwitchSchool) ...[
                           _SchoolSwitcherButton(
                             activeMembership: widget.membership,

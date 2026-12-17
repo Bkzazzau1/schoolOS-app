@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../notifications/presentation/notifications_bell.dart';
 import '../../../core/sync/sync_scope.dart';
@@ -259,6 +260,7 @@ class _DriverWorkspacePageState extends State<DriverWorkspacePage> with SyncRefr
           ],
         ),
         actions: [
+          const AccountMenuButton(),
           if (widget.schoolSession.canSwitchSchool)
             _SchoolSwitcherButton(
               activeMembership: widget.membership,
@@ -422,6 +424,7 @@ class _DriverWorkspacePageState extends State<DriverWorkspacePage> with SyncRefr
                             ],
                           ),
                         ),
+                        const AccountMenuButton(),
                         if (widget.schoolSession.canSwitchSchool)
                           _SchoolSwitcherButton(
                             activeMembership: widget.membership,

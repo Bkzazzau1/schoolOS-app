@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/appearance/school_appearance_controller.dart';
@@ -83,6 +84,7 @@ class _AlumniWorkspacePageState extends State<AlumniWorkspacePage>
         return Scaffold(
           appBar: AppBar(
             title: Text('${widget.membership.schoolName} · Alumni'),
+            actions: const [AccountMenuButton(), SizedBox(width: 8)],
           ),
           drawer: wide
               ? null

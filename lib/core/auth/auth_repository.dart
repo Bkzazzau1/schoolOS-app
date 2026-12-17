@@ -425,6 +425,20 @@ class AuthRepository {
     );
   }
 
+  /// Deletes the signed-in person's own account on the server (the password
+  /// is asked for again there), then forgets the session on this device.
+  /// Throws the server's own answer when it refuses - a wrong password, or an
+  /// owner who must first hand over the schools they alone own - and in that
+  /// case nothing here changes.
+  Future<void> deleteAccount(String password) async {
+    final data = await _api.post('auth/account/delete/', body: {'password': password});
+    if (data is! Map || data['deleted'] != true) {
+      throw const ApiException(500, 'The server sent an unexpected answer.');
+    }
+    await _tokens.clear();
+    await _schoolSession.clear();
+  }
+
   Future<bool> hasSession() async => await _tokens.read() != null;
 
   /// Signs out of this device. Revoking the refresh token server-side is

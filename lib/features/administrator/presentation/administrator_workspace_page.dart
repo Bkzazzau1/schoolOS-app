@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/appearance/school_appearance_controller.dart';
@@ -461,6 +462,7 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
       appBar: AppBar(
         title: _SchoolTitle(membership: widget.membership),
         actions: [
+          const AccountMenuButton(),
           if (widget.schoolSession.canSwitchSchool)
             _SchoolSwitcherButton(
               activeMembership: widget.membership,
@@ -649,6 +651,7 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
                               ),
                             ),
                           ),
+                        const AccountMenuButton(),
                         if (widget.schoolSession.canSwitchSchool) ...[
                           const SizedBox(width: 8),
                           _SchoolSwitcherButton(

@@ -9,6 +9,7 @@ import '../../billing/presentation/organization_subscription_card.dart';
 import '../data/organization_repository.dart';
 import '../domain/organization_membership.dart';
 import '../domain/organization_school_summary.dart';
+import 'account_menu_button.dart';
 import 'account_readiness_card.dart';
 import 'create_school_page.dart';
 import 'school_billing_only_page.dart';
@@ -52,6 +53,7 @@ class AccountHomePage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('SkulGen Account'),
         actions: [
+          const AccountMenuButton(),
           IconButton(
             tooltip: 'Sign out',
             onPressed: () => onSignOut(context),

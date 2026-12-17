@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/appearance/school_appearance_controller.dart';
@@ -144,6 +145,7 @@ class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefres
       );
 
   List<Widget> _topActions() => [
+        const AccountMenuButton(),
         if (widget.schoolSession.canSwitchSchool)
           _SchoolSwitcherButton(memberships: widget.schoolSession.memberships, onSelected: _switchSchool),
         NotificationsBell(membership: widget.membership),

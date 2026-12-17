@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../notifications/presentation/notifications_bell.dart';
 import '../../../core/sync/sync_scope.dart';
@@ -283,6 +284,7 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
             ],
           ),
           actions: [
+            const AccountMenuButton(),
             if (widget.schoolSession.canSwitchSchool)
               _SchoolSwitcherButton(memberships: widget.schoolSession.memberships, onSelected: _switchSchool),
             NotificationsBell(membership: widget.membership),
@@ -424,6 +426,7 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
                             ],
                           ),
                         ),
+                        const AccountMenuButton(),
                         if (widget.schoolSession.canSwitchSchool)
                           _SchoolSwitcherButton(memberships: widget.schoolSession.memberships, onSelected: _switchSchool),
                         const SizedBox(width: 8),

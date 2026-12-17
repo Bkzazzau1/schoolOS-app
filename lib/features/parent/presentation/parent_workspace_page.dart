@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../notifications/presentation/notifications_bell.dart';
 import '../../../core/sync/sync_scope.dart';
@@ -372,6 +373,7 @@ class _ParentWorkspacePageState extends State<ParentWorkspacePage> with SyncRefr
           ],
         ),
         actions: [
+          const AccountMenuButton(),
           if (widget.schoolSession.canSwitchSchool)
             _SchoolSwitcherButton(
               activeMembership: widget.membership,
@@ -580,6 +582,7 @@ class _DesktopTopBar extends StatelessWidget {
               ],
             ),
           ),
+          const AccountMenuButton(),
           if (canSwitchSchool)
             _SchoolSwitcherButton(
               activeMembership: membership,

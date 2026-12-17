@@ -1,3 +1,4 @@
+import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../proprietor/data/staff_server_api.dart';
 import '../../../core/sync/sync_scope.dart';
@@ -329,6 +330,7 @@ class _DashboardPageState extends State<DashboardPage> with SyncRefresh<Dashboar
   }
 
   List<Widget> _topActions() => [
+        const AccountMenuButton(),
         if (widget.schoolSession.canSwitchSchool)
           _SchoolSwitcherButton(
             activeMembership: widget.membership,

@@ -2,6 +2,7 @@ import '../core/appearance/school_appearance_controller.dart';
 import 'package:flutter/material.dart';
 
 import '../core/network/api_exceptions.dart';
+import '../features/account/presentation/account_actions_scope.dart';
 import '../features/account/presentation/account_home_page.dart';
 import '../features/account/presentation/proprietor_account_shell.dart';
 import '../features/administrator/presentation/administrator_workspace_page.dart';
@@ -45,6 +46,22 @@ Future<void> _signInAgain(AppServices services) async {
     ),
     (route) => false,
   );
+}
+
+Future<void> _deleteAccount(AppServices services, String password) async {
+  await services.deleteAccount(password);
+  _navigatorKey.currentState?.pushAndRemoveUntil(
+    MaterialPageRoute<void>(
+      builder: (context) => LoginPage(services: services),
+    ),
+    (route) => false,
+  );
+  final context = _navigatorKey.currentContext;
+  if (context != null && context.mounted) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(content: Text('Your SkulGen account has been deleted.')),
+    );
+  }
 }
 
 Future<void> _signOutFromAccount(
@@ -300,7 +317,15 @@ class SchoolOsApp extends StatelessWidget {
             if (notifications != null) {
               tree = NotificationsScope(notifications: notifications, child: tree);
             }
-            return tree;
+            return AccountActionsScope(
+              actions: AccountActions(
+                signOut: () => _signInAgain(services),
+                deleteAccount: services.usesBackend
+                    ? (password) => _deleteAccount(services, password)
+                    : null,
+              ),
+              child: tree,
+            );
           },
           home: home,
         );
