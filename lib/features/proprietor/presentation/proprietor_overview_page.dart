@@ -29,6 +29,9 @@ class ProprietorOverviewPage extends StatefulWidget {
 
 class _ProprietorOverviewPageState extends State<ProprietorOverviewPage> with SyncRefresh<ProprietorOverviewPage> {
   int _selectedSectionIndex = 2;
+
+  /// Once the owner picks a section themselves, the page stops choosing one for them.
+  bool _sectionChosen = false;
   OwnerReports? _reports;
 
   @override
@@ -46,13 +49,31 @@ class _ProprietorOverviewPageState extends State<ProprietorOverviewPage> with Sy
     try {
       final loaded = await repository.load();
       if (!mounted) return;
-      setState(() => _reports = loaded);
+      setState(() {
+        _reports = loaded;
+        if (!_sectionChosen) _selectedSectionIndex = _busiestSectionIndex(loaded);
+      });
     } catch (_) {
       // Keep whatever was shown; the overview is a convenience.
     }
   }
 
   static const _sectionOrder = ['Early Years', 'Primary', 'Secondary'];
+
+  /// The section with the most students, so a primary-only school does not open on an
+  /// empty "Secondary". Stays where it is when no section has anyone yet.
+  int _busiestSectionIndex(OwnerReports reports) {
+    var best = _selectedSectionIndex;
+    var most = 0;
+    for (final row in reports.enrollment?.sections ?? const <EnrollmentSectionRow>[]) {
+      final index = _sectionOrder.indexOf(row.section);
+      if (index >= 0 && row.activeStudents > most) {
+        most = row.activeStudents;
+        best = index;
+      }
+    }
+    return best;
+  }
 
   String get _selectedSectionName => _sectionOrder[_selectedSectionIndex];
 
@@ -135,7 +156,10 @@ class _ProprietorOverviewPageState extends State<ProprietorOverviewPage> with Sy
                       selectedFeeSection: _selectedFeeSection,
                       sectionNames: _sectionOrder,
                       onSelected: (index) {
-                        setState(() => _selectedSectionIndex = index);
+                        setState(() {
+                          _sectionChosen = true;
+                          _selectedSectionIndex = index;
+                        });
                       },
                       onReports: () => _openModule('reports'),
                     ),
