@@ -259,10 +259,8 @@ flutter build appbundle --release --dart-define=API_BASE_URL=https://api.skulgen
 - **Signing.** `android/key.properties` (never committed) points at the release keystore. Without it the
   build falls back to debug signing, which Play rejects.
 - **Version.** Raise the build number after the `+` in `pubspec.yaml`'s `version:` for every upload.
-- **Push notifications.** Download `google-services.json` for the Android app `com.skulgen.app` from the
-  Firebase console and put it at `android/app/google-services.json`. The build applies the Google services
-  plugin only when that file exists; without it the app builds and runs with push switched off. The backend
-  sends through the same Firebase project (`FIREBASE_PROJECT_ID` and `FIREBASE_CREDENTIALS_JSON` in its `.env`).
+- **No third-party push.** SkulGen runs on its own server and uses no Firebase or other push service;
+  notifications are read in the app's inbox, filled when the app syncs. There is no `google-services.json`.
 - **Policy pages.** `lib/core/legal/legal_links.dart` holds the privacy policy and account deletion URLs the
   app and the store listing use; the pages themselves are in the backend repository's `website/` folder.
 - **Account deletion.** Every workspace's account menu has *Delete account*; the same deletion is available

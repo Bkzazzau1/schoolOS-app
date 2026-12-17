@@ -226,7 +226,7 @@ class AppServices {
         await schoolSession.clear();
       }
       // A device's push token can rotate while this account stays signed in
-      // (a restored backup, a periodic FCM refresh) - re-register it each time.
+      // (a restored backup, a periodic refresh) - re-register it each time.
       if (signedIn) await auth.syncPushToken();
       pushTokens.onRefresh.listen((_) => auth?.syncPushToken());
 

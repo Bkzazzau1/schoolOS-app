@@ -1898,7 +1898,7 @@ per-student virtual accounts with no provider behind them (its page, demo data, 
 | GTBank, UBA, Zenith, Access, FirstBank, Moniepoint, OPay, open banking, Monnify, Paystack | **Listed, not connectable.** Each is `pending_verified_documentation` with every capability off. No endpoint, credential format or webhook format was invented for any of them |
 | What a family still owes; matching a payment to an invoice or fee item | **Real once the school has raised fees** (the receivables ledger, by session and term - see the backend's SCHOOL_FEE_RECEIVABLES). Until then `outstandingFeesAvailable` is `false` and the screens say so. A payment into a family's own account settles that family; any other is matched to a student and a purpose (the account's category) |
 | Deep-link return from a bank's approval page | Not built: the person pastes the approval code |
-| Push notifications | **Real infrastructure, inert until a Firebase project exists** - see "Push notifications become real infrastructure" below. The in-app inbox stays the system of record either way |
+| Push notifications | **Not offered: SkulGen uses no third-party push service (Firebase was removed on 2026-12-17).** The token seam remains for a self-hosted channel - see "Push notifications become real infrastructure" below, now historical. The in-app inbox stays the system of record either way |
 
 In the demo (no school server) the screen says a server is needed and shows no accounts or payments. Nothing is
 faked and nothing is stored on the phone.
@@ -4359,6 +4359,12 @@ real counts a real registration or real staff file produces); a new gating test 
 test file ever written against that repository); a new gating test in `teacher_ai_feature_test.dart`.
 
 ## Push notifications become real infrastructure, inert until a Firebase project exists
+
+> **Superseded on 2026-12-17.** The decision is now to run entirely on SkulGen's own server with no Firebase
+> anywhere. `firebase_core`/`firebase_messaging`, the backend's `FirebasePushProvider` and `firebase-admin`, the
+> `FIREBASE_*` settings and Android's `POST_NOTIFICATIONS` permission were all removed. What remains is the
+> provider-neutral seam (`PushTokenProvider` in the app, `PushProvider` and the device-token endpoints on the
+> backend), always disabled, for a self-hosted channel later. The rest of this section is kept as history.
 
 The user asked for push notifications to be built now, with the real Firebase project connected later. Both
 sides are real end-to-end infrastructure today; what's missing is purely external (a Firebase project,

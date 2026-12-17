@@ -8,7 +8,7 @@ import 'package:schoolos_app/shared/models/school_membership.dart';
 
 import 'backend_test_support.dart';
 
-/// A stand-in for the real Firebase-backed [PushTokenProvider] (which stays
+/// A stand-in for the real [PushTokenProvider] (which stays
 /// honestly disabled in any plain `flutter test` run - see
 /// push_token_provider_test.dart) so these tests can prove what
 /// AuthRepository does once a device token genuinely exists.
