@@ -16,6 +16,18 @@ if (hasReleaseSigning) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
 
+// Push notifications (Firebase Cloud Messaging). The Google services plugin turns
+// app/google-services.json - downloaded from the Firebase console for the Android app
+// "com.skulgen.app" - into the resources Firebase.initializeApp() reads at startup. Without
+// that file the plugin is not applied at all, so the app still builds and runs, just with
+// push switched off (lib/core/notifications/push_token_provider.dart fails safely).
+val hasFirebaseConfig = file("google-services.json").exists()
+if (hasFirebaseConfig) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("android/app/google-services.json is missing: this build has push notifications switched off.")
+}
+
 android {
     namespace = "com.skulgen.app"
     compileSdk = flutter.compileSdkVersion
