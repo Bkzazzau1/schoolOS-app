@@ -163,6 +163,9 @@ class TeacherRoster {
 
   static const assignmentType = 'teacher_class_assignment';
 
+  /// Server-generated and private to this Teacher: the pupils of their classes.
+  static const rosterType = 'teacher_class_roster';
+
   Future<List<AssignedClass>> assignedClasses([SchoolMembership? who]) async {
     final membership = who ?? session.requireActiveMembership();
     var record = await database.getLocalRecord(
@@ -205,14 +208,45 @@ class TeacherRoster {
   ) async =>
       'Teacher class assignments are server-controlled. Use the Principal Teaching Assignments workspace.';
 
+  /// The pupils of [className] this Teacher may see.
+  ///
+  /// A real school's server never sends a Teacher the school-wide student
+  /// register; it sends a private [rosterType] record holding only the pupils of
+  /// the classes this Teacher answers for. The register is still read first so a
+  /// standalone demo school, and anyone who also holds it, keeps working.
   Future<List<AdministratorStudentRecord>> studentsIn(String className) async {
-    final all = (await students.load()).students;
     final wanted = className.trim().toLowerCase();
+    final byId = <String, AdministratorStudentRecord>{};
+    for (final student in await _rosterPupils()) {
+      byId[student.id] = student;
+    }
+    // The register carries lifecycle changes made on this device, so it wins.
+    for (final student in (await students.load()).students) {
+      byId[student.id] = student;
+    }
     return [
-      for (final student in all)
+      for (final student in byId.values)
         if (student.status == AdministratorStudentStatus.active &&
             student.className.trim().toLowerCase() == wanted)
           student,
     ]..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  Future<List<AdministratorStudentRecord>> _rosterPupils() async {
+    final membership = session.requireActiveMembership();
+    final record = await database.getLocalRecord(
+      tenantId: membership.schoolId,
+      entityType: rosterType,
+      entityId: membership.id,
+    );
+    return [
+      for (final item in (record?.payload['classes'] as List? ?? const []))
+        if (item is Map)
+          for (final pupil in (item['students'] as List? ?? const []))
+            if (pupil is Map && (pupil['id'] as String? ?? '').isNotEmpty)
+              AdministratorStudentRecord.fromJson(
+                Map<String, Object?>.from(pupil),
+              ),
+    ];
   }
 }
