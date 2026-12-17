@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/legal/legal_links.dart';
 import '../../../core/legal/privacy_policy_link.dart';
+import '../../../shared/brand/skulgen_brand.dart';
 import 'account_actions_scope.dart';
 import 'delete_account_page.dart';
 
@@ -50,6 +51,11 @@ class AccountMenuButton extends StatelessWidget {
             ),
           ),
         ],
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          enabled: false,
+          child: PoweredBySkulgen(),
+        ),
       ],
     );
   }

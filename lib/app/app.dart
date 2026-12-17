@@ -34,6 +34,7 @@ import 'announcement_popup_host.dart';
 import 'app_services.dart';
 import 'sync_status_banner.dart';
 import 'theme.dart';
+import '../shared/brand/skulgen_brand.dart';
 import '../features/student/presentation/student_workspace_page.dart';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
@@ -155,11 +156,16 @@ class SchoolOsApp extends StatelessWidget {
           seedColor: primary,
           brightness: Brightness.light,
         );
-        final colorScheme = baseScheme.copyWith(
-          primary: primary,
-          secondary: accent,
-          onSecondary: primary,
-        );
+        // With no school open (welcome, registration, invitations, the
+        // Skulgen account home) the app wears Skulgen's own brand; once a
+        // school is open, that school's colours take over.
+        final colorScheme = restoredMembership == null
+            ? skulgenColorScheme()
+            : baseScheme.copyWith(
+                primary: primary,
+                secondary: accent,
+                onSecondary: primary,
+              );
 
         final Widget home;
         if (restoredMembership == null && initialInvitationLink != null && services.usesBackend) {

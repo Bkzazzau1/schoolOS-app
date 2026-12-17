@@ -1,6 +1,8 @@
+import '../../../shared/brand/skulgen_brand.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/app_services.dart';
+import '../../../app/theme.dart';
 import '../../../app/open_home.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../shared/models/school_membership.dart';
@@ -28,15 +30,19 @@ class AccountHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    // The account home belongs to Skulgen, not to any one school, so it always
+    // wears Skulgen's own colours - even when opened from inside a school.
+    final theme = buildSkulGenTheme(skulgenColorScheme());
     final organizations = profile.organizations;
     final hasManagedSchool = profile.onboarding.steps.any(
       (step) => step.key == 'first_school_created' && step.completed,
     );
     final schoolsByOrganization = <String, List<SchoolMembership>>{
       for (final organization in organizations)
-        organization.organizationId:
-            _schoolsForOrganization(organization, organizations),
+        organization.organizationId: _schoolsForOrganization(
+          organization,
+          organizations,
+        ),
     };
     final assignedSchoolMembershipIds = {
       for (final schools in schoolsByOrganization.values)
@@ -44,124 +50,140 @@ class AccountHomePage extends StatelessWidget {
     };
     final otherSchools = profile.memberships
         .where(
-          (membership) =>
-              !assignedSchoolMembershipIds.contains(membership.id),
+          (membership) => !assignedSchoolMembershipIds.contains(membership.id),
         )
         .toList(growable: false);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('SkulGen Account'),
-        actions: [
-          const AccountMenuButton(),
-          IconButton(
-            tooltip: 'Sign out',
-            onPressed: () => onSignOut(context),
-            icon: const Icon(Icons.logout_rounded),
+    return Theme(
+      data: theme,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SkulgenEmblem(size: 34),
+              SizedBox(width: 12),
+              Flexible(
+                child: Text('SkulGen Account', overflow: TextOverflow.ellipsis),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
-              children: [
-                _AccountHeader(profile: profile),
-                if (profile.onboarding.applicable && services.auth != null) ...[
-                  const SizedBox(height: 18),
-                  AccountReadinessCard(
-                    profile: profile,
-                    auth: services.auth!,
-                    onProfileChanged: (refreshed) =>
-                        _replaceWithProfile(context, refreshed),
-                  ),
-                ],
-                const SizedBox(height: 28),
-                if (organizations.isNotEmpty) ...[
-                  Text(
-                    'Your school groups',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+          actions: [
+            const AccountMenuButton(),
+            IconButton(
+              tooltip: 'Sign out',
+              onPressed: () => onSignOut(context),
+              icon: const Icon(Icons.logout_rounded),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
+                children: [
+                  _AccountHeader(profile: profile),
+                  if (profile.onboarding.applicable &&
+                      services.auth != null) ...[
+                    const SizedBox(height: 18),
+                    AccountReadinessCard(
+                      profile: profile,
+                      auth: services.auth!,
+                      onProfileChanged: (refreshed) =>
+                          _replaceWithProfile(context, refreshed),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Manage the schools you own or administer. Each school remains a separate tenant with its own people, roles, data and offline workspace.',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  for (final organization in organizations) ...[
-                    if (services.billing != null) ...[
-                      OrganizationSubscriptionCard(
-                        organization: organization,
-                        repository: services.billing!,
+                  ],
+                  const SizedBox(height: 28),
+                  if (organizations.isNotEmpty) ...[
+                    Text(
+                      'Your school groups',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
                       ),
-                      const SizedBox(height: 10),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Manage the schools you own or administer. Each school remains a separate tenant with its own people, roles, data and offline workspace.',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    for (final organization in organizations) ...[
+                      if (services.billing != null) ...[
+                        OrganizationSubscriptionCard(
+                          organization: organization,
+                          repository: services.billing!,
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      _OrganizationCard(
+                        organization: organization,
+                        schools:
+                            schoolsByOrganization[organization
+                                .organizationId] ??
+                            const [],
+                        canProvision:
+                            services.organizations != null &&
+                            (profile.emailVerified || !hasManagedSchool),
+                        onOpenSchool: (membership) =>
+                            _openSchool(context, membership),
+                        onCreateSchool: () =>
+                            _createSchool(context, organization),
+                      ),
+                      if (organization.canManageBilling &&
+                          services.organizations != null &&
+                          services.billing != null) ...[
+                        const SizedBox(height: 10),
+                        _BillingOnlySchoolsSection(
+                          organization: organization,
+                          excludeSchoolIds: {
+                            for (final membership
+                                in schoolsByOrganization[organization
+                                        .organizationId] ??
+                                    const <SchoolMembership>[])
+                              membership.schoolId,
+                          },
+                          organizations: services.organizations!,
+                          billing: services.billing!,
+                        ),
+                      ],
+                      const SizedBox(height: 16),
                     ],
-                    _OrganizationCard(
-                      organization: organization,
-                      schools: schoolsByOrganization[organization.organizationId] ??
-                          const [],
-                      canProvision: services.organizations != null &&
-                          (profile.emailVerified || !hasManagedSchool),
+                  ],
+                  if (otherSchools.isNotEmpty) ...[
+                    if (organizations.isNotEmpty) const SizedBox(height: 12),
+                    Text(
+                      organizations.isEmpty
+                          ? 'Your schools'
+                          : 'Other school access',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      organizations.isEmpty
+                          ? 'Choose the school and role you want to use.'
+                          : 'Schools where you have a role outside the groups you manage.',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _SchoolGrid(
+                      schools: otherSchools,
                       onOpenSchool: (membership) =>
                           _openSchool(context, membership),
-                      onCreateSchool: () => _createSchool(
-                        context,
-                        organization,
-                      ),
                     ),
-                    if (organization.canManageBilling &&
-                        services.organizations != null &&
-                        services.billing != null) ...[
-                      const SizedBox(height: 10),
-                      _BillingOnlySchoolsSection(
-                        organization: organization,
-                        excludeSchoolIds: {
-                          for (final membership
-                              in schoolsByOrganization[organization.organizationId] ??
-                                  const <SchoolMembership>[])
-                            membership.schoolId,
-                        },
-                        organizations: services.organizations!,
-                        billing: services.billing!,
-                      ),
-                    ],
-                    const SizedBox(height: 16),
                   ],
+                  if (organizations.isEmpty && profile.memberships.isEmpty)
+                    const _EmptyAccountCard(),
                 ],
-                if (otherSchools.isNotEmpty) ...[
-                  if (organizations.isNotEmpty) const SizedBox(height: 12),
-                  Text(
-                    organizations.isEmpty ? 'Your schools' : 'Other school access',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    organizations.isEmpty
-                        ? 'Choose the school and role you want to use.'
-                        : 'Schools where you have a role outside the groups you manage.',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _SchoolGrid(
-                    schools: otherSchools,
-                    onOpenSchool: (membership) =>
-                        _openSchool(context, membership),
-                  ),
-                ],
-                if (organizations.isEmpty && profile.memberships.isEmpty)
-                  const _EmptyAccountCard(),
-              ],
+              ),
             ),
           ),
         ),
@@ -175,7 +197,8 @@ class AccountHomePage extends StatelessWidget {
   ) {
     final explicit = profile.memberships
         .where(
-          (membership) => membership.organizationId == organization.organizationId,
+          (membership) =>
+              membership.organizationId == organization.organizationId,
         )
         .toList(growable: false);
     if (explicit.isNotEmpty || organizations.length != 1) return explicit;
@@ -248,7 +271,9 @@ class AccountHomePage extends StatelessWidget {
     if (repository == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Connect SkulGen to the server before creating a school.'),
+          content: Text(
+            'Connect SkulGen to the server before creating a school.',
+          ),
         ),
       );
       return;
@@ -439,10 +464,7 @@ class _OrganizationCard extends StatelessWidget {
                 ),
               )
             else
-              _SchoolGrid(
-                schools: schools,
-                onOpenSchool: onOpenSchool,
-              ),
+              _SchoolGrid(schools: schools, onOpenSchool: onOpenSchool),
           ],
         ),
       ),
@@ -469,10 +491,12 @@ class _BillingOnlySchoolsSection extends StatefulWidget {
   final BillingRepository billing;
 
   @override
-  State<_BillingOnlySchoolsSection> createState() => _BillingOnlySchoolsSectionState();
+  State<_BillingOnlySchoolsSection> createState() =>
+      _BillingOnlySchoolsSectionState();
 }
 
-class _BillingOnlySchoolsSectionState extends State<_BillingOnlySchoolsSection> {
+class _BillingOnlySchoolsSectionState
+    extends State<_BillingOnlySchoolsSection> {
   List<OrganizationSchoolSummary>? _schools;
 
   @override
@@ -483,7 +507,9 @@ class _BillingOnlySchoolsSectionState extends State<_BillingOnlySchoolsSection> 
 
   Future<void> _load() async {
     try {
-      final schools = await widget.organizations.schools(widget.organization.organizationId);
+      final schools = await widget.organizations.schools(
+        widget.organization.organizationId,
+      );
       if (!mounted) return;
       setState(() => _schools = schools);
     } catch (_) {
@@ -509,7 +535,10 @@ class _BillingOnlySchoolsSectionState extends State<_BillingOnlySchoolsSection> 
     final schools = _schools;
     if (schools == null) return const SizedBox.shrink();
     final billingOnly = schools
-        .where((school) => school.isActive && !widget.excludeSchoolIds.contains(school.id))
+        .where(
+          (school) =>
+              school.isActive && !widget.excludeSchoolIds.contains(school.id),
+        )
         .toList(growable: false);
     if (billingOnly.isEmpty) return const SizedBox.shrink();
 
@@ -525,19 +554,26 @@ class _BillingOnlySchoolsSectionState extends State<_BillingOnlySchoolsSection> 
         children: [
           Text(
             'Other schools you bill for',
-            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             "You manage billing for these without a role in their day-to-day workspace.",
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 10),
           for (final school in billingOnly)
             ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: Text(school.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              title: Text(
+                school.name,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
               subtitle: school.location.isEmpty ? null : Text(school.location),
               trailing: const Icon(Icons.arrow_forward_rounded),
               onTap: () => _open(school),
@@ -549,10 +585,7 @@ class _BillingOnlySchoolsSectionState extends State<_BillingOnlySchoolsSection> 
 }
 
 class _SchoolGrid extends StatelessWidget {
-  const _SchoolGrid({
-    required this.schools,
-    required this.onOpenSchool,
-  });
+  const _SchoolGrid({required this.schools, required this.onOpenSchool});
 
   final List<SchoolMembership> schools;
   final Future<void> Function(SchoolMembership membership) onOpenSchool;

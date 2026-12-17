@@ -6,6 +6,7 @@ import '../../../app/demo_people.dart';
 import '../../../app/open_home.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/network/api_exceptions.dart';
+import '../../../shared/brand/skulgen_brand.dart';
 import '../../../shared/layout/app_breakpoints.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../account/presentation/account_home_page.dart';
@@ -42,62 +43,71 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = AppBreakpoints.isPhone(constraints.maxWidth);
-            final card = _LoginCard(
-              demoMemberships: demoMemberships,
-              formKey: _formKey,
-              identityController: _identityController,
-              passwordController: _passwordController,
-              obscurePassword: _obscurePassword,
-              busy: _busy,
-              backend: widget.services.usesBackend,
-              onTogglePassword: () => setState(
-                () => _obscurePassword = !_obscurePassword,
-              ),
-              onSubmit: _submit,
-              onForgotPassword:
-                  widget.services.auth != null ? _openForgotPassword : null,
-              onInvitation:
-                  widget.services.usesBackend ? _openInvitation : null,
-              onRegister: widget.services.auth != null ? _openRegistration : null,
-            );
+      backgroundColor: SkulgenColors.ink,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = AppBreakpoints.isPhone(constraints.maxWidth);
+          final card = _LoginCard(
+            demoMemberships: demoMemberships,
+            formKey: _formKey,
+            identityController: _identityController,
+            passwordController: _passwordController,
+            obscurePassword: _obscurePassword,
+            busy: _busy,
+            backend: widget.services.usesBackend,
+            onTogglePassword: () =>
+                setState(() => _obscurePassword = !_obscurePassword),
+            onSubmit: _submit,
+            onForgotPassword: widget.services.auth != null
+                ? _openForgotPassword
+                : null,
+            onInvitation: widget.services.usesBackend ? _openInvitation : null,
+            onRegister: widget.services.auth != null ? _openRegistration : null,
+          );
 
-            if (compact) {
-              return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _BrandHeader(compact: true),
-                    const SizedBox(height: 40),
-                    card,
-                  ],
+          if (compact) {
+            return SkulgenBackdrop(
+              child: SafeArea(
+                child: SizedBox.expand(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const _BrandHeader(),
+                        const SizedBox(height: 28),
+                        card,
+                      ],
+                    ),
+                  ),
                 ),
-              );
-            }
+              ),
+            );
+          }
 
-            return Row(
-              children: [
-                const Expanded(flex: 5, child: _DesktopBrandPanel()),
-                Expanded(
-                  flex: 4,
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(40),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 460),
-                        child: card,
+          return Row(
+            children: [
+              const Expanded(flex: 5, child: _DesktopBrandPanel()),
+              Expanded(
+                flex: 4,
+                child: ColoredBox(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: SafeArea(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(40),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          child: card,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ],
-            );
-          },
-        ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -111,7 +121,9 @@ class _LoginPageState extends State<LoginPage> {
         widget.services.localAccess?.memberships ?? demoMemberships,
       );
       if (!mounted) return;
-      _chooseSchool(widget.services.localAccess?.memberships ?? demoMemberships);
+      _chooseSchool(
+        widget.services.localAccess?.memberships ?? demoMemberships,
+      );
       return;
     }
 
@@ -139,7 +151,9 @@ class _LoginPageState extends State<LoginPage> {
 
       await _openAfterSignIn(profile);
     } on ApiOfflineException {
-      _showError('Could not reach SkulGen. Check your connection and try again.');
+      _showError(
+        'Could not reach SkulGen. Check your connection and try again.',
+      );
     } on ApiException catch (error) {
       _showError(
         error.statusCode == 401
@@ -157,9 +171,7 @@ class _LoginPageState extends State<LoginPage> {
     final auth = widget.services.auth;
     if (auth == null || _busy) return;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ForgotPasswordPage(auth: auth),
-      ),
+      MaterialPageRoute<void>(builder: (_) => ForgotPasswordPage(auth: auth)),
     );
   }
 
@@ -190,10 +202,8 @@ class _LoginPageState extends State<LoginPage> {
     if (readyProfile.mustChangePassword && auth != null) {
       final updated = await Navigator.of(context).push<AuthProfile>(
         MaterialPageRoute<AuthProfile>(
-          builder: (_) => InitialPasswordChangePage(
-            auth: auth,
-            profile: readyProfile,
-          ),
+          builder: (_) =>
+              InitialPasswordChangePage(auth: auth, profile: readyProfile),
         ),
       );
       if (updated == null || !mounted) return;
@@ -235,8 +245,7 @@ class _LoginPageState extends State<LoginPage> {
       MaterialPageRoute<void>(
         builder: (context) => SchoolSelectionPage(
           memberships: memberships,
-          onSelected: (membership) =>
-              _openMembershipHome(context, membership),
+          onSelected: (membership) => _openMembershipHome(context, membership),
         ),
       ),
     );
@@ -351,7 +360,9 @@ class _LoginCard extends StatelessWidget {
                   labelText: 'Password',
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
-                    tooltip: obscurePassword ? 'Show password' : 'Hide password',
+                    tooltip: obscurePassword
+                        ? 'Show password'
+                        : 'Hide password',
                     onPressed: onTogglePassword,
                     icon: Icon(
                       obscurePassword
@@ -444,9 +455,7 @@ class _LoginCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant,
-                    ),
+                    border: Border.all(color: theme.colorScheme.outlineVariant),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -497,49 +506,17 @@ class _LoginCard extends StatelessWidget {
   }
 }
 
+/// The welcome page's brand block on a phone: emblem above the wordmark.
 class _BrandHeader extends StatelessWidget {
-  const _BrandHeader({required this.compact});
-
-  final bool compact;
+  const _BrandHeader();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Row(
+    return const Column(
       children: [
-        Container(
-          width: compact ? 46 : 56,
-          height: compact ? 46 : 56,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Icon(
-            Icons.school_rounded,
-            color: theme.colorScheme.onPrimary,
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'SkulGen',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                'Work anywhere. Sync when connected.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
+        SkulgenEmblem(size: 84),
+        SizedBox(height: 16),
+        SkulgenWordmark(fontSize: 32, centered: true),
       ],
     );
   }
@@ -552,56 +529,60 @@ class _DesktopBrandPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Container(
-      color: theme.colorScheme.primaryContainer,
-      padding: const EdgeInsets.all(56),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _BrandHeader(compact: false),
-          const Spacer(),
-          Text(
-            'One account.\nEvery school you manage.',
-            style: theme.textTheme.displaySmall?.copyWith(
-              height: 1.08,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Create a school account, add one or many schools, and keep each school isolated while working offline across Android and Windows.',
-            style: theme.textTheme.titleMedium?.copyWith(
-              height: 1.5,
-              color: theme.colorScheme.onPrimaryContainer.withValues(
-                alpha: 0.78,
-              ),
-            ),
-          ),
-          const SizedBox(height: 36),
-          const Wrap(
-            spacing: 12,
-            runSpacing: 12,
+    return SkulgenBackdrop(
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(56),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _CapabilityChip(
-                icon: Icons.cloud_off_rounded,
-                label: 'Offline-first',
+              const SkulgenLockup(emblemSize: 64),
+              const Spacer(),
+              Text(
+                'One account.\nEvery school you manage.',
+                style: theme.textTheme.displaySmall?.copyWith(
+                  height: 1.08,
+                  fontWeight: FontWeight.w800,
+                  color: SkulgenColors.white,
+                ),
               ),
-              _CapabilityChip(
-                icon: Icons.account_tree_rounded,
-                label: 'Multi-school',
+              const SizedBox(height: 20),
+              Text(
+                'Create a school account, add one or many schools, and keep each school isolated while working offline across Android and Windows.',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  height: 1.5,
+                  color: SkulgenColors.white.withValues(alpha: 0.78),
+                ),
               ),
-              _CapabilityChip(
-                icon: Icons.auto_awesome_rounded,
-                label: 'Edge AI ready',
+              const SizedBox(height: 36),
+              const Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  _CapabilityChip(
+                    icon: Icons.cloud_off_rounded,
+                    label: 'Offline-first',
+                  ),
+                  _CapabilityChip(
+                    icon: Icons.account_tree_rounded,
+                    label: 'Multi-school',
+                  ),
+                  _CapabilityChip(
+                    icon: Icons.auto_awesome_rounded,
+                    label: 'Edge AI ready',
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Text(
+                'Work anywhere. Sync when connected.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: SkulgenColors.white.withValues(alpha: 0.6),
+                ),
               ),
             ],
           ),
-          const Spacer(),
-          Text(
-            'SkulGen',
-            style: theme.textTheme.bodySmall,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -615,6 +596,27 @@ class _CapabilityChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Chip(avatar: Icon(icon, size: 18), label: Text(label));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: SkulgenColors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: SkulgenColors.white.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: SkulgenColors.mint),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: SkulgenColors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
