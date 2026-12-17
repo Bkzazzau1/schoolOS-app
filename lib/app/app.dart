@@ -157,7 +157,7 @@ class SchoolOsApp extends StatelessWidget {
           brightness: Brightness.light,
         );
         // With no school open (welcome, registration, invitations, the
-        // Skulgen account home) the app wears Skulgen's own brand; once a
+        // SkulGen account home) the app wears SkulGen's own brand; once a
         // school is open, that school's colours take over.
         final colorScheme = restoredMembership == null
             ? skulgenColorScheme()

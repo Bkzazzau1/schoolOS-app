@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Skulgen launch screen (before Android 12): brand ink with the emblem
+<!-- The SkulGen launch screen (before Android 12): brand ink with the emblem
      and wordmark centred. Android 12+ uses values-v31/styles.xml instead. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/skulgen_ink" />

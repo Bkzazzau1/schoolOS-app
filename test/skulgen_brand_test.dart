@@ -5,7 +5,7 @@ import 'package:schoolos_app/features/account/presentation/account_menu_button.d
 import 'package:schoolos_app/shared/brand/skulgen_brand.dart';
 
 void main() {
-  test('the Skulgen colour scheme uses the brand cobalt and emerald', () {
+  test('the SkulGen colour scheme uses the brand cobalt and emerald', () {
     final scheme = skulgenColorScheme();
     expect(scheme.primary, const Color(0xFF2140AC));
     expect(scheme.secondary, const Color(0xFF0BB88B));
@@ -18,12 +18,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SkulgenEmblem), findsOneWidget);
-    expect(find.text('Skulgen'), findsOneWidget);
+    expect(find.text('SkulGen'), findsOneWidget);
     expect(find.text('YOUR SCHOOL, CONNECTED.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a school workspace account menu carries the Powered by Skulgen mark', (tester) async {
+  testWidgets('a school workspace account menu carries the Powered by SkulGen mark', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: AccountActionsScope(

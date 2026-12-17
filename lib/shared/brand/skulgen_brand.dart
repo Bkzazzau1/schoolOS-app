@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// The Skulgen master brand, from the brand guidelines.
+/// The SkulGen master brand, from the brand guidelines.
 ///
-/// Skulgen's own brand leads wherever no school is in view yet: the welcome
-/// (sign-in) page, registration, invitations and the Skulgen account home.
+/// SkulGen's own brand leads wherever no school is in view yet: the welcome
+/// (sign-in) page, registration, invitations and the SkulGen account home.
 /// Inside a school's workspace the school's own colours and logo lead, and
-/// Skulgen appears only as a quiet "Powered by Skulgen" mark.
+/// SkulGen appears only as a quiet "Powered by SkulGen" mark.
 abstract final class SkulgenColors {
   static const ink = Color(0xFF050913);
   static const navy = Color(0xFF091428);
@@ -20,11 +20,11 @@ abstract final class SkulgenColors {
   static const gradient = LinearGradient(colors: [cobalt, blue, cyan, emerald]);
 }
 
-const skulgenName = 'Skulgen';
+const skulgenName = 'SkulGen';
 const skulgenTagline = 'Your school, connected.';
 const skulgenEmblemAsset = 'assets/brand/skulgen_emblem.png';
 
-/// The colours of Skulgen's own screens (those shown before a school is open).
+/// The colours of SkulGen's own screens (those shown before a school is open).
 ColorScheme skulgenColorScheme() {
   final base = ColorScheme.fromSeed(seedColor: SkulgenColors.cobalt);
   return base.copyWith(
@@ -37,7 +37,7 @@ ColorScheme skulgenColorScheme() {
   );
 }
 
-/// The Skulgen emblem (cap over the ribbon "S"). With [tile] it sits on the
+/// The SkulGen emblem (cap over the ribbon "S"). With [tile] it sits on the
 /// brand's black rounded tile, as on the app icon; without, it is drawn bare
 /// for use on an already dark surface. Never stretched: always square.
 class SkulgenEmblem extends StatelessWidget {
@@ -76,7 +76,7 @@ class SkulgenEmblem extends StatelessWidget {
   }
 }
 
-/// "Skulgen" set in heavy type over the gradient rule, with the tagline.
+/// "SkulGen" set in heavy type over the gradient rule, with the tagline.
 class SkulgenWordmark extends StatelessWidget {
   const SkulgenWordmark({
     super.key,
@@ -193,7 +193,7 @@ class SkulgenBackdrop extends StatelessWidget {
   }
 }
 
-/// The quiet Skulgen mark shown inside a school's own workspace, where the
+/// The quiet SkulGen mark shown inside a school's own workspace, where the
 /// school's brand leads. Colours follow the surrounding (school) theme.
 class PoweredBySkulgen extends StatelessWidget {
   const PoweredBySkulgen({super.key});

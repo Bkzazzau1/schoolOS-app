@@ -30,8 +30,8 @@ class AccountHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The account home belongs to Skulgen, not to any one school, so it always
-    // wears Skulgen's own colours - even when opened from inside a school.
+    // The account home belongs to SkulGen, not to any one school, so it always
+    // wears SkulGen's own colours - even when opened from inside a school.
     final theme = buildSkulGenTheme(skulgenColorScheme());
     final organizations = profile.organizations;
     final hasManagedSchool = profile.onboarding.steps.any(
