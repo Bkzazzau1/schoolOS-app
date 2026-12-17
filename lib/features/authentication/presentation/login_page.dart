@@ -1,5 +1,6 @@
 import '../../../core/legal/privacy_policy_link.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/app_services.dart';
 import '../../../app/demo_people.dart';
@@ -42,72 +43,80 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: SkulgenColors.ink,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = AppBreakpoints.isPhone(constraints.maxWidth);
-          final card = _LoginCard(
-            demoMemberships: demoMemberships,
-            formKey: _formKey,
-            identityController: _identityController,
-            passwordController: _passwordController,
-            obscurePassword: _obscurePassword,
-            busy: _busy,
-            backend: widget.services.usesBackend,
-            onTogglePassword: () =>
-                setState(() => _obscurePassword = !_obscurePassword),
-            onSubmit: _submit,
-            onForgotPassword: widget.services.auth != null
-                ? _openForgotPassword
-                : null,
-            onInvitation: widget.services.usesBackend ? _openInvitation : null,
-            onRegister: widget.services.auth != null ? _openRegistration : null,
-          );
+    // Light status bar icons: the welcome page's backdrop is dark.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: SkulgenColors.ink,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = AppBreakpoints.isPhone(constraints.maxWidth);
+            final card = _LoginCard(
+              demoMemberships: demoMemberships,
+              formKey: _formKey,
+              identityController: _identityController,
+              passwordController: _passwordController,
+              obscurePassword: _obscurePassword,
+              busy: _busy,
+              backend: widget.services.usesBackend,
+              onTogglePassword: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
+              onSubmit: _submit,
+              onForgotPassword: widget.services.auth != null
+                  ? _openForgotPassword
+                  : null,
+              onInvitation: widget.services.usesBackend
+                  ? _openInvitation
+                  : null,
+              onRegister: widget.services.auth != null
+                  ? _openRegistration
+                  : null,
+            );
 
-          if (compact) {
-            return SkulgenBackdrop(
-              child: SafeArea(
-                child: SizedBox.expand(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const _BrandHeader(),
-                        const SizedBox(height: 28),
-                        card,
-                      ],
+            if (compact) {
+              return SkulgenBackdrop(
+                child: SafeArea(
+                  child: SizedBox.expand(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _BrandHeader(),
+                          const SizedBox(height: 28),
+                          card,
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            );
-          }
+              );
+            }
 
-          return Row(
-            children: [
-              const Expanded(flex: 5, child: _DesktopBrandPanel()),
-              Expanded(
-                flex: 4,
-                child: ColoredBox(
-                  color: Theme.of(context).colorScheme.surface,
-                  child: SafeArea(
-                    child: Center(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(40),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 460),
-                          child: card,
+            return Row(
+              children: [
+                const Expanded(flex: 5, child: _DesktopBrandPanel()),
+                Expanded(
+                  flex: 4,
+                  child: ColoredBox(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: SafeArea(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(40),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 460),
+                            child: card,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }

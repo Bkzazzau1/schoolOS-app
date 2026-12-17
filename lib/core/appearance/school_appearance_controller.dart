@@ -33,6 +33,7 @@ class SchoolAppearanceController extends ChangeNotifier {
   SchoolThemePreset _theme = schoolThemePresets.first;
   Uint8List? _logo;
   bool _ready = false;
+  bool _hasSchool = false;
   int _loadGeneration = 0;
 
   SchoolThemePreset get theme => _theme;
@@ -40,6 +41,9 @@ class SchoolAppearanceController extends ChangeNotifier {
   /// The school's logo (a PNG or JPEG), or null when none has been chosen.
   Uint8List? get logo => _logo;
   bool get ready => _ready;
+
+  /// Whether a school is open. With none, the app wears SkulGen's own brand instead of a school's.
+  bool get hasSchool => _hasSchool;
 
   /// The membership acting right now - what the appearance page needs to also keep a real, durable copy of a
   /// newly chosen logo in the shared media service, without this controller having to know anything about
@@ -109,6 +113,7 @@ class SchoolAppearanceController extends ChangeNotifier {
     _theme = theme;
     _logo = logo;
     _ready = true;
+    _hasSchool = true;
     notifyListeners();
   }
 
@@ -124,6 +129,7 @@ class SchoolAppearanceController extends ChangeNotifier {
       _theme = schoolThemePresets.first;
       _logo = null;
       _ready = true;
+      _hasSchool = false;
       notifyListeners();
       return;
     }
@@ -153,7 +159,11 @@ class SchoolAppearanceController extends ChangeNotifier {
     _theme = nextTheme;
     _logo = bytes;
     _ready = true;
-    if (changed || !wasReady) notifyListeners();
+    // Also tell listeners when a school has just opened, even if its colours match the last ones: the app
+    // switches from SkulGen's own brand to the school's at that moment.
+    final opened = !_hasSchool;
+    _hasSchool = true;
+    if (changed || !wasReady || opened) notifyListeners();
   }
 
   @override
