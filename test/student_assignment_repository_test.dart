@@ -121,6 +121,24 @@ void main() {
     expect(items.map((i) => i.assignment.id), ['A-JSS2A']);
   });
 
+  test('a real student device has no school register: the class comes from the student\'s own link', () async {
+    // Exactly what the server sends a Student: their private class link and
+    // their class's assignments - and no registration records at all.
+    await db!.upsertLocalRecord(
+      tenantId: student.schoolId,
+      entityType: 'student_class_link',
+      entityId: student.id,
+      payload: {'studentId': 'PRA-STU-001', 'className': 'Primary 1'},
+    );
+    await publishAssignment(id: 'A-P1', className: 'Primary 1');
+    await publishAssignment(id: 'A-P2', className: 'Primary 2');
+    LocalDatabase.blockDemoSeeds = true;
+
+    final items = await repository.load();
+
+    expect(items.map((i) => i.assignment.id), ['A-P1']);
+  });
+
   test('connected to a real backend, no class link at all means honestly nothing, never every class', () async {
     await publishAssignment(id: 'A-JSS2A', className: 'JSS 2A');
     await publishAssignment(id: 'A-JSS2B', className: 'JSS 2B');

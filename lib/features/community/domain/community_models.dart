@@ -61,12 +61,13 @@ class CommunityComment {
 
   factory CommunityComment.fromJson(Map<String, dynamic> json) {
     return CommunityComment(
-      id: json['id'] as String,
+      id: json['id'] as String? ?? '',
       postId: json['postId'] as String? ?? '',
-      author: json['author'] as String,
+      author: json['author'] as String? ?? 'School member',
       authorMembershipId: json['authorMembershipId'] as String? ?? '',
-      text: json['text'] as String,
-      createdAt: DateTime.parse(json['createdAt'] as String),
+      text: json['text'] as String? ?? '',
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
     );
   }
 }
@@ -135,17 +136,26 @@ class CommunityPost {
 
   /// Parses only the post's own fields; [reactions]/[comments]/[reactedByMe] are attached
   /// separately by the repository once this is built.
+  /// The server keeps its own canonical copy of a post and does not store the
+  /// device's display-only `timeLabel`, so every field a device did not write
+  /// itself is read defensively - one unexpected record must never take the
+  /// whole Community screen down.
   factory CommunityPost.fromJson(Map<String, dynamic> json) {
+    final createdAt = DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+        DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    final storedLabel = (json['timeLabel'] as String? ?? '').trim();
     return CommunityPost(
-      id: json['id'] as String,
-      author: json['author'] as String,
-      role: json['role'] as String,
-      audience: CommunityAudience.values.byName(json['audience'] as String),
-      visibility: CommunityVisibility.values.byName(json['visibility'] as String),
-      title: json['title'] as String,
-      body: json['body'] as String,
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      timeLabel: json['timeLabel'] as String,
+      id: json['id'] as String? ?? '',
+      author: json['author'] as String? ?? 'School member',
+      role: json['role'] as String? ?? '',
+      audience: CommunityAudience.values.asNameMap()[json['audience']] ??
+          CommunityAudience.wholeSchool,
+      visibility: CommunityVisibility.values.asNameMap()[json['visibility']] ??
+          CommunityVisibility.schoolOnly,
+      title: json['title'] as String? ?? '',
+      body: json['body'] as String? ?? '',
+      createdAt: createdAt,
+      timeLabel: storedLabel.isNotEmpty ? storedLabel : communityTimeLabel(createdAt),
       reactions: 0,
       comments: const [],
       reactedByMe: false,
@@ -212,4 +222,22 @@ class CommunityPermissions {
   final bool canPublishPublicShowcase;
   final bool canModerate;
   final List<CommunityAudience> allowedAudiences;
+}
+
+const _communityMonths = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// How long ago a post was made, in words, for a post that carries no label of
+/// its own (every post that came from the school server).
+String communityTimeLabel(DateTime createdAt, {DateTime? now}) {
+  final current = (now ?? DateTime.now()).toLocal();
+  final local = createdAt.toLocal();
+  final elapsed = current.difference(local);
+  if (elapsed.inMinutes < 1) return 'Just now';
+  if (elapsed.inMinutes < 60) return '${elapsed.inMinutes} min ago';
+  if (elapsed.inHours < 24) return '${elapsed.inHours} hr ago';
+  if (elapsed.inDays < 2) return 'Yesterday';
+  if (elapsed.inDays < 7) return '${elapsed.inDays} days ago';
+  return '${local.day} ${_communityMonths[local.month - 1]} ${local.year}';
 }

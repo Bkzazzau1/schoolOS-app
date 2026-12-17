@@ -171,6 +171,11 @@ class StudentAssignmentRepository {
     );
     final studentId = (record?.payload['studentId'] as String? ?? '').trim();
     if (studentId.isEmpty) return null;
+    // The link itself names the pupil's current class. A real school's server
+    // never sends a Student the school-wide register, so looking there first
+    // left this screen permanently empty.
+    final linked = (record?.payload['className'] as String? ?? '').trim();
+    if (linked.isNotEmpty) return linked;
     final roster = (await _students.load()).students;
     for (final student in roster) {
       if (student.id == studentId) return student.className;
@@ -226,7 +231,10 @@ class StudentAssignmentRepository {
       final state = record.payload['state'] as String? ?? '';
       if (state != 'published' && state != 'closed') continue;
       final assignment = StudentAssignment.fromJson(record.payload);
-      if (myClassName != null && assignment.className != myClassName) continue;
+      if (myClassName != null &&
+          assignment.className.trim().toLowerCase() != myClassName.trim().toLowerCase()) {
+        continue;
+      }
       items.add(
         StudentAssignmentItem(
           assignment: assignment,
