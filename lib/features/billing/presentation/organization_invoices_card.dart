@@ -5,6 +5,7 @@ import '../../../core/network/api_exceptions.dart';
 import '../../account/domain/organization_membership.dart';
 import '../data/billing_repository.dart';
 import '../domain/billing_invoice.dart';
+import '../domain/subscription_checkout_policy.dart';
 import '../domain/subscription_summary.dart';
 
 class OrganizationInvoicesCard extends StatefulWidget {
@@ -87,7 +88,7 @@ class _OrganizationInvoicesCardState extends State<OrganizationInvoicesCard> {
   }
 
   Future<void> _pay(BillingInvoice invoice) async {
-    if (_busyInvoiceId != null) return;
+    if (_busyInvoiceId != null || !subscriptionCheckoutAllowed) return;
     setState(() => _busyInvoiceId = invoice.id);
     try {
       final checkout = await widget.repository.initializeCheckout(
@@ -353,16 +354,24 @@ class _InvoiceRow extends StatelessWidget {
                     icon: const Icon(Icons.refresh_rounded),
                     label: const Text('Refresh payment'),
                   ),
-                FilledButton.icon(
-                  onPressed: busy ? null : onPay,
-                  icon: busy
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.open_in_browser_rounded),
-                  label: const Text('Pay with Paystack'),
-                ),
+                if (subscriptionCheckoutAllowed)
+                  FilledButton.icon(
+                    onPressed: busy ? null : onPay,
+                    icon: busy
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.open_in_browser_rounded),
+                    label: const Text('Pay with Paystack'),
+                  )
+                else
+                  Text(
+                    subscriptionCheckoutUnavailableMessage,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
               ],
             )
           else if (invoice.paid)

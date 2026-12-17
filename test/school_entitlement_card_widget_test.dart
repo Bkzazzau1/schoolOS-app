@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:schoolos_app/features/billing/domain/subscription_checkout_policy.dart';
 import 'package:schoolos_app/features/billing/data/billing_repository.dart';
 import 'package:schoolos_app/features/billing/presentation/school_entitlement_card.dart';
 
@@ -840,4 +841,40 @@ void main() {
       );
     },
   );
+
+  testWidgets('on Android the subscription invoice is shown but cannot be paid from the app', (
+    tester,
+  ) async {
+    debugSubscriptionCheckoutAllowedOverride = false;
+    addTearDown(() => debugSubscriptionCheckoutAllowedOverride = null);
+    final api = FakeApiClient()
+      ..respond(
+        'schools/school-1/billing/entitlements/',
+        _entitlementJson(
+          paymentStatus: 'unpaid',
+          canManageBilling: true,
+          billing: {
+            'organizationId': 'org-1',
+            'invoiceId': 'inv-1',
+            'invoiceNumber': 'SOS-1',
+            'status': 'open',
+            'amountDueMinor': 4000000,
+            'amountPaidMinor': 0,
+            'currency': 'NGN',
+            'issuedAt': '2026-01-01T00:00:00Z',
+            'payable': true,
+          },
+        ),
+      );
+    final repository = BillingRepository(api: api);
+
+    await tester.pumpWidget(
+      _wrap(SchoolEntitlementCard(schoolId: 'school-1', repository: repository)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('SOS-1'), findsOneWidget);
+    expect(find.text('Pay with Paystack'), findsNothing);
+    expect(find.text(subscriptionCheckoutUnavailableMessage), findsOneWidget);
+  });
 }

@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/network/api_exceptions.dart';
 import '../data/billing_repository.dart';
 import '../domain/school_entitlement_summary.dart';
+import '../domain/subscription_checkout_policy.dart';
 
 /// This specific school's own subscription and premium-entitlement status - never the
 /// organization-wide [OrganizationSubscriptionCard]'s accessMode, which must not be read as
@@ -91,7 +92,7 @@ class _SchoolEntitlementCardState extends State<SchoolEntitlementCard> {
   Future<void> _pay() async {
     final schoolId = widget.schoolId;
     final billing = _summary?.billing;
-    if (billing == null || _payBusy) return;
+    if (billing == null || _payBusy || !subscriptionCheckoutAllowed) return;
     setState(() => _payBusy = true);
     try {
       final checkout = await widget.repository.initializeCheckout(
@@ -454,15 +455,21 @@ class _BillingSection extends StatelessWidget {
                     icon: const Icon(Icons.refresh_rounded),
                     label: const Text('Refresh payment'),
                   ),
-                FilledButton.icon(
-                  onPressed: payBusy ? null : onPay,
-                  icon: payBusy
-                      ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.open_in_browser_rounded),
-                  label: Text(
-                    attempt != null && attempt.pending ? 'Start a new payment' : 'Pay with Paystack',
+                if (subscriptionCheckoutAllowed)
+                  FilledButton.icon(
+                    onPressed: payBusy ? null : onPay,
+                    icon: payBusy
+                        ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.open_in_browser_rounded),
+                    label: Text(
+                      attempt != null && attempt.pending ? 'Start a new payment' : 'Pay with Paystack',
+                    ),
+                  )
+                else
+                  Text(
+                    subscriptionCheckoutUnavailableMessage,
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
-                ),
               ],
             ),
         ],
