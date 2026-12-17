@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:schoolos_app/core/database/local_database.dart';
 import 'package:schoolos_app/core/security/payload_cipher.dart';
 import 'package:schoolos_app/core/tenancy/school_session_controller.dart';
+import 'package:schoolos_app/features/administrator/data/administrator_attendance_desk.dart' show schoolDay;
 import 'package:schoolos_app/features/administrator/data/administrator_attendance_repository.dart';
 import 'package:schoolos_app/features/administrator/data/administrator_students_repository.dart';
 import 'package:schoolos_app/features/finance_office/data/finance_ledger_repository.dart';
@@ -86,6 +87,75 @@ void main() {
     // Every checked-in child has a matching event; every event corresponds to a checked-in child.
     final checkedInIds = snapshot.children.where((c) => c.checkedInToday).map((c) => c.childId).toSet();
     expect(snapshot.events.map((e) => e.childId).toSet(), checkedInIds);
+  });
+
+  test('a real parent phone, with no school register, shows today\'s check-ins the server sent', () async {
+    // Exactly what the server sends a Parent: the private family link and
+    // their own children's gate events - no student register at all.
+    final database = LocalDatabase(cipher: PayloadCipher(secureStorage: MemorySecureStorage()), databasePath: ':memory:');
+    await database.initialize();
+    db = database;
+    session = SchoolSessionController(store: FakeSessionStore());
+    await session.setMemberships([parent]);
+    await session.selectSchool(parent);
+    await database.upsertLocalRecord(
+      tenantId: parent.schoolId,
+      entityType: 'parent_family_link',
+      entityId: parent.id,
+      payload: {
+        'parentMembershipId': parent.id,
+        'childIds': ['PRA-STU-001', 'PRA-STU-002'],
+        'children': [
+          {'studentId': 'PRA-STU-001', 'name': 'Ada Reviewer', 'className': 'Primary 1', 'academicSection': 'Primary'},
+          {'studentId': 'PRA-STU-002', 'name': 'Tobi Reviewer', 'className': 'Primary 3', 'academicSection': 'Primary'},
+        ],
+      },
+    );
+    final today = schoolDay(DateTime.now());
+    for (final e in [
+      (id: 'gate-1', time: '07:38', student: 'Ada Reviewer', className: 'Primary 1', status: 'Checked in'),
+      (id: 'gate-2', time: '08:14', student: 'Tobi Reviewer', className: 'Primary 3', status: 'Late'),
+    ]) {
+      await database.upsertLocalRecord(
+        tenantId: parent.schoolId,
+        entityType: AdministratorAttendanceRepository.eventEntityType,
+        entityId: e.id,
+        payload: {
+          'time': e.time, 'student': e.student, 'className': e.className, 'device': 'Main Gate',
+          'method': 'Manual check-in', 'status': e.status, 'parentState': '', 'date': today, 'entityKey': e.id,
+        },
+      );
+    }
+    final students = AdministratorStudentsRepository(localDatabase: database, schoolSession: session);
+    final gate = AdministratorAttendanceRepository(localDatabase: database, schoolSession: session);
+    attendance = ParentAttendanceRepository(
+      localDatabase: database,
+      schoolSession: session,
+      children: ParentChildrenRepository(
+        localDatabase: database,
+        schoolSession: session,
+        students: students,
+        attendance: gate,
+        ledger: FinanceLedgerRepository(
+          database: database,
+          session: session,
+          students: students,
+          concessions: ConcessionRepository(localDatabase: database, schoolSession: session),
+        ),
+      ),
+      students: students,
+      attendance: gate,
+    );
+    LocalDatabase.blockDemoSeeds = true;
+    addTearDown(() => LocalDatabase.blockDemoSeeds = false);
+
+    final snapshot = await attendance.load();
+
+    expect(snapshot.children.map((c) => c.name), ['Ada Reviewer', 'Tobi Reviewer']);
+    expect(snapshot.children.every((c) => c.checkedInToday), isTrue);
+    expect(snapshot.children.first.latestCheckInLabel, 'Today · 07:38');
+    expect(snapshot.children.last.lateArrivals, 1);
+    expect(snapshot.events.map((e) => e.checkIn), ['07:38', '08:14']);
   });
 
   test('there is no real push-notification source for attendance check-ins', () async {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/sync/sync_scope.dart';
 import '../data/parent_attendance_demo_data.dart';
 import '../data/parent_attendance_repository.dart';
 import '../domain/parent_attendance_models.dart';
@@ -18,7 +19,8 @@ class ParentAttendancePage extends StatefulWidget {
   State<ParentAttendancePage> createState() => _ParentAttendancePageState();
 }
 
-class _ParentAttendancePageState extends State<ParentAttendancePage> {
+class _ParentAttendancePageState extends State<ParentAttendancePage>
+    with SyncRefresh<ParentAttendancePage> {
   late Future<ParentAttendanceSnapshot> _snapshot;
 
   @override
@@ -30,6 +32,11 @@ class _ParentAttendancePageState extends State<ParentAttendancePage> {
   void _reload() {
     setState(() => _snapshot = widget.repository.load());
   }
+
+  /// Today's check-ins arrive with the first sync after sign-in, often just
+  /// after this page has already loaded an empty day.
+  @override
+  void onSynced() => _reload();
 
   @override
   Widget build(BuildContext context) {
