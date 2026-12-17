@@ -69,6 +69,7 @@ class TeacherClassesRepository {
         );
         sessionName = sessionRecord?.payload['name'] as String? ?? '';
       }
+      if (sessionName.isEmpty) sessionName = assigned.sessionName;
 
       final curriculumTopics = [
         for (final topic in assigned.topics)

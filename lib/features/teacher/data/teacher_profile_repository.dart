@@ -64,6 +64,7 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
     required TeacherRoster roster,
   })  : _localDatabase = localDatabase,
         _schoolSession = schoolSession,
+        _roster = roster,
         _classes = TeacherClassesRepository(
           localDatabase: localDatabase,
           schoolSession: schoolSession,
@@ -77,6 +78,7 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
   final LocalDatabase _localDatabase;
   final SchoolSessionController _schoolSession;
   final TeacherClassesRepository _classes;
+  final TeacherRoster _roster;
 
   @override
   TeacherProfilePermissions permissionsFor(SchoolMembership membership) {
@@ -109,12 +111,14 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
         : AdministratorStaffRecord.fromJson(directoryRecord.payload);
 
     final teachingLoad = await _teachingLoad();
+    final ownName = await _roster.teacherName(membership);
+    final fallbackName = ownName.isEmpty ? 'Teacher' : ownName;
 
     TeacherProfileSnapshotData profile;
     if (staffProfile == null) {
       profile = TeacherProfileSnapshotData(
         hasLinkedStaffRecord: false,
-        displayName: 'Teacher',
+        displayName: fallbackName,
         staffId: '',
         department: '',
         jobTitle: '',
@@ -137,7 +141,7 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
       final payslips = await _payslips(membership, staffProfile.staffId);
       profile = TeacherProfileSnapshotData(
         hasLinkedStaffRecord: true,
-        displayName: directory?.name.trim().isNotEmpty == true ? directory!.name : 'Teacher',
+        displayName: directory?.name.trim().isNotEmpty == true ? directory!.name : fallbackName,
         staffId: staffProfile.staffId,
         department: directory?.section ?? '',
         jobTitle: directory?.role ?? '',

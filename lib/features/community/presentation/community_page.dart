@@ -121,7 +121,7 @@ class _CommunityPageState extends State<CommunityPage> {
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Comment on ${post.id}'),
+        title: Text(post.title.trim().isEmpty ? 'Add a comment' : 'Comment on "${post.title.trim()}"'),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -788,7 +788,6 @@ class _CommunityPostCard extends StatelessWidget {
             children: [
               Text('${post.reactions} reactions'),
               Text('${post.comments.length} comments'),
-              Text(post.id),
             ],
           ),
           const SizedBox(height: 9),

@@ -93,4 +93,24 @@ void main() {
     await session.selectSchool(colleague);
     expect(await roster.studentsIn('Primary 1'), isEmpty);
   });
+
+  test('the teacher is known by the name and session the school server sent', () async {
+    expect(await roster.teacherName(), '');
+    await db.upsertLocalRecord(
+      tenantId: teacher.schoolId,
+      entityType: TeacherRoster.assignmentType,
+      entityId: teacher.id,
+      payload: {
+        'teacherMembershipId': teacher.id,
+        'teacherName': ' Amina Bello ',
+        'classes': [
+          {'className': 'Primary 1', 'subject': 'Mathematics', 'sessionId': 'session-uuid', 'sessionName': '2026/2027 Session'},
+        ],
+      },
+    );
+    expect(await roster.teacherName(), 'Amina Bello');
+    expect((await roster.assignedClasses()).single.sessionName, '2026/2027 Session');
+    // A colleague's record is never read as this teacher's.
+    expect(await roster.teacherName(colleague), '');
+  });
 }

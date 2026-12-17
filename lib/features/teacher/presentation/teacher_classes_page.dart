@@ -392,7 +392,7 @@ class _ClassOverviewCard extends StatelessWidget {
                 icon: Icons.calendar_today_outlined,
                 text: item.sessionName.isNotEmpty
                     ? item.sessionName
-                    : (item.sessionId.isNotEmpty ? item.sessionId : 'Session not published'),
+                    : 'Session not published',
               ),
               _MetaLine(
                 icon: Icons.schedule_outlined,
@@ -487,7 +487,7 @@ class _ClassDetail extends StatelessWidget {
                   label: 'Academic session',
                   value: item.sessionName.isNotEmpty
                       ? item.sessionName
-                      : (item.sessionId.isNotEmpty ? item.sessionId : '—'),
+                      : '—',
                   hint: 'Session',
                 ),
                 _DetailKpi(

@@ -41,6 +41,7 @@ class AssignedClass {
     this.room = '',
     this.time = '',
     this.sessionId = '',
+    this.sessionName = '',
     this.classId = '',
     this.subjectId = '',
     this.subjectCode = '',
@@ -57,6 +58,10 @@ class AssignedClass {
   final String room;
   final String time;
   final String sessionId;
+
+  /// The session's own name ("2026/2027 Session"), sent with the assignment because a
+  /// teacher is not sent the school's session records to look it up in.
+  final String sessionName;
   final String classId;
   final String subjectId;
 
@@ -78,6 +83,7 @@ class AssignedClass {
         'room': room,
         'time': time,
         'sessionId': sessionId,
+        'sessionName': sessionName,
         'classId': classId,
         'subjectId': subjectId,
         'subjectCode': subjectCode,
@@ -95,6 +101,7 @@ class AssignedClass {
         room: json['room'] as String? ?? '',
         time: json['time'] as String? ?? '',
         sessionId: json['sessionId'] as String? ?? '',
+        sessionName: json['sessionName'] as String? ?? '',
         classId: json['classId'] as String? ?? '',
         subjectId: json['subjectId'] as String? ?? '',
         subjectCode: json['subjectCode'] as String? ?? '',
@@ -165,6 +172,18 @@ class TeacherRoster {
 
   /// Server-generated and private to this Teacher: the pupils of their classes.
   static const rosterType = 'teacher_class_roster';
+
+  /// This teacher's own name as the school holds it, or '' when the school server has
+  /// not sent it. The staff directory that otherwise holds it belongs to the office.
+  Future<String> teacherName([SchoolMembership? who]) async {
+    final membership = who ?? session.requireActiveMembership();
+    final record = await database.getLocalRecord(
+      tenantId: membership.schoolId,
+      entityType: assignmentType,
+      entityId: membership.id,
+    );
+    return (record?.payload['teacherName'] as String? ?? '').trim();
+  }
 
   Future<List<AssignedClass>> assignedClasses([SchoolMembership? who]) async {
     final membership = who ?? session.requireActiveMembership();
