@@ -134,7 +134,7 @@ class _AdministratorRegistrationPageState
     final serial =
         RegExp(r'(\d{3})$').firstMatch(current.admissionNumber)?.group(1) ??
             '014';
-    final baseAdmission = admissionNumberForSection(_section);
+    final baseAdmission = admissionNumberForSection(_section, schoolName: widget.schoolName);
     final admission = baseAdmission.replaceFirst(RegExp(r'\d{3}$'), serial);
     return current.copyWith(
       firstName: _firstName.text.trim(),
@@ -345,7 +345,7 @@ class _AdministratorRegistrationPageState
     final serial =
         RegExp(r'(\d{3})$').firstMatch(record.admissionNumber)?.group(1) ??
             '014';
-    final shownAdmission = admissionNumberForSection(_section)
+    final shownAdmission = admissionNumberForSection(_section, schoolName: widget.schoolName)
         .replaceFirst(RegExp(r'\d{3}$'), serial);
     return _SectionCard(
       title: 'Admission identity',

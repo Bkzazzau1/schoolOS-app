@@ -36,10 +36,10 @@ class AdministratorWebsiteSettings {
 
   factory AdministratorWebsiteSettings.fromJson(Map<String, dynamic> json) {
     return AdministratorWebsiteSettings(
-      heroHeadline: json['heroHeadline'] as String,
-      heroSupportingText: json['heroSupportingText'] as String,
-      admissionsOpen: json['admissionsOpen'] as bool,
-      admissionSession: json['admissionSession'] as String,
+      heroHeadline: json['heroHeadline'] as String? ?? '',
+      heroSupportingText: json['heroSupportingText'] as String? ?? '',
+      admissionsOpen: json['admissionsOpen'] as bool? ?? false,
+      admissionSession: json['admissionSession'] as String? ?? '',
     );
   }
 }

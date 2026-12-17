@@ -4,6 +4,7 @@ import '../../../core/sync/sync_mutation.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../domain/administrator_admissions_models.dart';
+import '../domain/administrator_registration_models.dart' show schoolIdentifierCode;
 
 class AdministratorAdmissionsSnapshot {
   const AdministratorAdmissionsSnapshot({
@@ -239,7 +240,7 @@ class AdministratorAdmissionsRepository {
       final digits = int.tryParse(a.reference.replaceAll(RegExp(r'\D'), '')) ?? 0;
       if (digits > highest) highest = digits;
     }
-    final reference = 'BGA-ADM-${highest + 1}';
+    final reference = '${schoolIdentifierCode(_schoolSession.requireActiveMembership().schoolName)}-ADM-${highest + 1}';
     final at = now ?? DateTime.now();
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final applicant = AdmissionApplicant(

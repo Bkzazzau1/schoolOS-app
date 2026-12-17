@@ -3,6 +3,8 @@ import '../../../core/sync/sync_mutation.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../domain/administrator_staff_attendance_models.dart';
+import '../domain/administrator_staff_models.dart';
+import 'administrator_staff_repository.dart';
 
 class AdministratorStaffAttendanceSnapshot {
   const AdministratorStaffAttendanceSnapshot({
@@ -10,9 +12,17 @@ class AdministratorStaffAttendanceSnapshot {
     required this.devices,
     required this.summary,
     required this.permissions,
+    this.awaitingAttendance = const [],
   });
 
   final List<StaffAttendanceRecord> records;
+
+  /// Staff the school has on file who have no attendance recorded for this period yet.
+  /// They are listed so the register is never mistaken for "this school has no staff",
+  /// but they carry no figures: none have been recorded, so none are invented.
+  final List<AdministratorStaffRecord> awaitingAttendance;
+
+  int get staffOnRecord => records.length + awaitingAttendance.length;
   final List<StaffAttendanceDevice> devices;
   final PayrollAttendanceSummary summary;
   final StaffAttendancePermissions permissions;
@@ -78,8 +88,20 @@ class AdministratorStaffAttendanceRepository {
           )
         : PayrollAttendanceSummary.fromJson(storedSummary.payload);
 
+    final recordedIds = {for (final record in records) record.id};
+    final directory = await _localDatabase.getLocalRecords(
+      tenantId: membership.schoolId,
+      entityType: AdministratorStaffRepository.directoryEntityType,
+    );
+    final awaiting = directory
+        .map((item) => AdministratorStaffRecord.fromJson(item.payload))
+        .where((person) => person.id.isNotEmpty && !recordedIds.contains(person.id))
+        .toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
     return AdministratorStaffAttendanceSnapshot(
       records: records,
+      awaitingAttendance: awaiting,
       devices: const [],
       summary: PayrollAttendanceSummary(
         id: summary.id,

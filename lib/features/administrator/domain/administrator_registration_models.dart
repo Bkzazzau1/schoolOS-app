@@ -247,15 +247,43 @@ class RegistrationPermissions {
   final bool canRegisterStudent;
 }
 
-String admissionNumberForSection(String section) {
-  final code = switch (section) {
-    'Primary' => 'PRI',
-    'Secondary' => 'SEC',
-    _ => 'EYR',
-  };
+/// The short code a school's generated identifiers start with.
+///
+/// The standalone demo school keeps the code its sample records were written
+/// with. Every real school gets the initials of its own name ("Play Review
+/// Academy" -> "PRA") - it used to be handed the demo school's code.
+String schoolIdentifierCode(String schoolName) {
+  final name = schoolName.trim();
+  if (name.isEmpty || name.toLowerCase().startsWith('brightgate')) return 'BGA';
+  final words = name.split(RegExp(r'[^A-Za-z0-9]+')).where((word) => word.isNotEmpty).toList();
+  if (words.isEmpty) return 'SCH';
+  if (words.length == 1) {
+    final word = words.single.toUpperCase();
+    return word.length <= 3 ? word : word.substring(0, 3);
+  }
+  final initials = words.map((word) => word[0].toUpperCase()).join();
+  return initials.length <= 5 ? initials : initials.substring(0, 5);
+}
+
+/// "BGA/KD" for the demo school (its sample campus), otherwise the school's own code.
+String admissionPrefixFor(String schoolName) {
+  final code = schoolIdentifierCode(schoolName);
+  final name = schoolName.trim();
+  final demo = name.isEmpty || name.toLowerCase().startsWith('brightgate');
+  return demo ? '$code/KD' : code;
+}
+
+String admissionSectionCode(String section) => switch (section) {
+      'Primary' => 'PRI',
+      'Secondary' => 'SEC',
+      _ => 'EYR',
+    };
+
+String admissionNumberForSection(String section, {String schoolName = ''}) {
+  final code = admissionSectionCode(section);
   final serial = section == 'Primary' ? '014' : '009';
   final year = (DateTime.now().year % 100).toString().padLeft(2, '0');
-  return 'BGA/KD/$code/$year/$serial';
+  return '${admissionPrefixFor(schoolName)}/$code/$year/$serial';
 }
 
 const registrationQrSafetyBoundary =

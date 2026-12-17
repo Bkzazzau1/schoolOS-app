@@ -3,10 +3,14 @@ import 'package:flutter/material.dart';
 import '../data/administrator_staff_attendance_policy_copy.dart';
 import '../data/administrator_staff_attendance_repository.dart';
 import '../domain/administrator_staff_attendance_models.dart';
+import '../domain/administrator_staff_models.dart';
 
 /// Real headline figures computed from the real staff attendance records this period, replacing
 /// a fixed "64 staff" KPI row that was disconnected from the real (4-person) register.
-List<StaffAttendanceKpi> _realKpis(List<StaffAttendanceRecord> records) {
+List<StaffAttendanceKpi> _realKpis(
+  List<StaffAttendanceRecord> records, {
+  int awaiting = 0,
+}) {
   final expected = records.fold<int>(0, (sum, r) => sum + r.expected);
   final present = records.fold<int>(0, (sum, r) => sum + r.present);
   final late = records.fold<int>(0, (sum, r) => sum + r.late);
@@ -14,7 +18,11 @@ List<StaffAttendanceKpi> _realKpis(List<StaffAttendanceRecord> records) {
   final ready = records.where((r) => r.payrollReady).length;
   final rate = expected == 0 ? 0 : (present * 100 / expected).round();
   return [
-    StaffAttendanceKpi('Staff on record', '${records.length}', 'This attendance period'),
+    StaffAttendanceKpi(
+      'Staff on record',
+      '${records.length + awaiting}',
+      awaiting == 0 ? 'This attendance period' : '$awaiting with no attendance recorded yet',
+    ),
     StaffAttendanceKpi('Attendance rate', '$rate%', '$present of $expected expected days'),
     StaffAttendanceKpi('Late arrivals', '$late', 'Across the period'),
     StaffAttendanceKpi('Unexplained absences', '$unexplained', 'Need HR/admin review'),
@@ -84,6 +92,7 @@ class _AdministratorStaffAttendancePageState
       if (result.summary != null) {
         _snapshot = AdministratorStaffAttendanceSnapshot(
           records: snapshot.records,
+          awaitingAttendance: snapshot.awaitingAttendance,
           devices: snapshot.devices,
           summary: result.summary!,
           permissions: snapshot.permissions,
@@ -158,7 +167,7 @@ class _AdministratorStaffAttendancePageState
               onSend: _sendSummary,
             ),
             const SizedBox(height: 18),
-            _KpiGrid(items: _realKpis(snapshot.records)),
+            _KpiGrid(items: _realKpis(snapshot.records, awaiting: snapshot.awaitingAttendance.length)),
             const SizedBox(height: 16),
             _FlowCard(items: administratorStaffAttendanceFlow),
             const SizedBox(height: 16),
@@ -166,13 +175,13 @@ class _AdministratorStaffAttendancePageState
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 3, child: _LedgerCard(records: snapshot.records)),
+                  Expanded(flex: 3, child: _LedgerCard(records: snapshot.records, awaiting: snapshot.awaitingAttendance)),
                   const SizedBox(width: 16),
                   Expanded(flex: 2, child: _DevicesCard(devices: snapshot.devices)),
                 ],
               )
             else ...[
-              _LedgerCard(records: snapshot.records),
+              _LedgerCard(records: snapshot.records, awaiting: snapshot.awaitingAttendance),
               const SizedBox(height: 16),
               _DevicesCard(devices: snapshot.devices),
             ],
@@ -359,24 +368,52 @@ class _FlowCard extends StatelessWidget {
 }
 
 class _LedgerCard extends StatelessWidget {
-  const _LedgerCard({required this.records});
+  const _LedgerCard({required this.records, this.awaiting = const []});
   final List<StaffAttendanceRecord> records;
+  final List<AdministratorStaffRecord> awaiting;
 
   @override
   Widget build(BuildContext context) {
     return _Panel(
       title: 'Staff attendance ledger',
       subtitle: 'Current payroll period summary.',
-      child: records.isEmpty
-          ? const Text('No real staff attendance has been recorded yet.')
+      child: records.isEmpty && awaiting.isEmpty
+          ? const Text('No staff are on record yet. Add staff under Staff Records.')
           : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final record in records) ...[
                   _AttendanceRow(record: record),
-                  if (record != records.last) const Divider(height: 1),
+                  if (record != records.last || awaiting.isNotEmpty) const Divider(height: 1),
+                ],
+                for (final person in awaiting) ...[
+                  _AwaitingRow(person: person),
+                  if (person != awaiting.last) const Divider(height: 1),
                 ],
               ],
             ),
+    );
+  }
+}
+
+class _AwaitingRow extends StatelessWidget {
+  const _AwaitingRow({required this.person});
+  final AdministratorStaffRecord person;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = [person.role, person.section].where((part) => part.trim().isNotEmpty).join(' · ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(person.name, style: const TextStyle(fontWeight: FontWeight.w900)),
+          if (details.isNotEmpty) Text(details),
+          const SizedBox(height: 6),
+          const Text('No attendance recorded for this period yet.'),
+        ],
+      ),
     );
   }
 }

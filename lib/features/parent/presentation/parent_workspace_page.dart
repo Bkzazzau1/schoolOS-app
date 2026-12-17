@@ -778,8 +778,10 @@ class _FamilyAccountSummary extends StatelessWidget {
             ),
           ),
           SizedBox(height: 4),
-          Text('FAM-BGA-0042', style: TextStyle(fontWeight: FontWeight.w900)),
-          Text('2 linked children', style: TextStyle(fontSize: 12)),
+          // No made-up family number or child count: the children themselves
+          // are listed, from the school's own records, under My Children.
+          Text('Parent / guardian', style: TextStyle(fontWeight: FontWeight.w900)),
+          Text('Your children are under My Children', style: TextStyle(fontSize: 12)),
         ],
       ),
     );

@@ -65,6 +65,8 @@ const accessCatalogEntries = <CatalogEntry>[
   CatalogEntry('administrator.academics', 'Academic Structure', 'Administrator', {'administrator'}),
   CatalogEntry('administrator.curriculum', 'Subjects & Curriculum', 'Administrator', {'administrator'}),
   CatalogEntry('administrator.timetable', 'Timetable', 'Administrator', {'administrator'}),
+  CatalogEntry('administrator.assessment-release', 'Assessment Release', 'Administrator', {'administrator'}, sensitive: true),
+  CatalogEntry('administrator.report-cards', 'Report Cards', 'Administrator', {'administrator'}, sensitive: true),
   CatalogEntry('administrator.alumni', 'Alumni Management', 'Administrator', {'administrator'}, sensitive: true),
   CatalogEntry('administrator.staff', 'Staff Records', 'Administrator', {'administrator'}),
   CatalogEntry('administrator.staff-profiles', 'Staff Profiles', 'Administrator', {'administrator'}, sensitive: true),

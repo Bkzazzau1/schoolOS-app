@@ -295,7 +295,9 @@ class _KpiGrid extends StatelessWidget {
       AdministratorWebsiteKpi(
         label: 'Admissions',
         value: admissionsOpen ? 'Open' : 'Closed',
-        detail: '$admissionSession intake',
+        detail: admissionSession.trim().isEmpty
+            ? 'No intake session set yet'
+            : '${admissionSession.trim()} intake',
       ),
     ];
     return Wrap(

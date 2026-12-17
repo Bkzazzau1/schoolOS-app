@@ -187,7 +187,7 @@ class _Header extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'SCHOOL ADMINISTRATION · KADUNA CAMPUS',
+          'SCHOOL ADMINISTRATION',
           style: theme.textTheme.labelMedium?.copyWith(
             color: theme.colorScheme.primary,
             fontWeight: FontWeight.w900,

@@ -209,7 +209,7 @@ class AdministratorRegistrationRepository {
     final admissionNumber = acceptedDraft != null &&
             acceptedDraft.admissionNumber.trim().isNotEmpty
         ? acceptedDraft.admissionNumber
-        : admissionNumberForSection(record.academicSection)
+        : admissionNumberForSection(record.academicSection, schoolName: membership.schoolName)
             .replaceFirst(RegExp(r'\d{3,8}$'), _serialFor(record));
 
     final normalized = record.copyWith(
@@ -290,7 +290,7 @@ class AdministratorRegistrationRepository {
       final serial = stamp.substring(stamp.length - 6);
       final studentSuffix = stamp.substring(stamp.length - 10);
       final year = (now.year % 100).toString().padLeft(2, '0');
-      final admissionNumber = 'BGA/KD/PRI/$year/$serial';
+      final admissionNumber = '${admissionPrefixFor(membership.schoolName)}/PRI/$year/$serial';
       final studentId = 'STU-$studentSuffix';
       if (!usedAdmissionNumbers.contains(admissionNumber) &&
           !usedStudentIds.contains(studentId)) {
@@ -340,7 +340,8 @@ class AdministratorRegistrationRepository {
           ? 'Early Years'
           : applicant.section,
       proposedClass: applicant.className,
-      admissionNumber: 'BGA/KD/$code/$year/$serial',
+      admissionNumber:
+          '${admissionPrefixFor(_schoolSession.requireActiveMembership().schoolName)}/$code/$year/$serial',
       studentId: 'STU-$serial',
       primaryGuardian: applicant.guardian,
       guardianPhone: applicant.phone,
