@@ -32,6 +32,7 @@ import '../features/invitations/presentation/invitation_accept_page.dart';
 import 'announcement_popup_host.dart';
 import 'app_services.dart';
 import 'sync_status_banner.dart';
+import 'theme.dart';
 import '../features/student/presentation/student_workspace_page.dart';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
@@ -237,16 +238,7 @@ class SchoolOsApp extends StatelessWidget {
           navigatorKey: _navigatorKey,
           title: 'SkulGen',
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            useMaterial3: true,
-            colorScheme: colorScheme,
-            scaffoldBackgroundColor: const Color(0xFFF7F9FC),
-            inputDecorationTheme: const InputDecorationTheme(
-              border: OutlineInputBorder(),
-              filled: true,
-              fillColor: Colors.white,
-            ),
-          ),
+          theme: buildSkulGenTheme(colorScheme),
           builder: (context, child) {
             if (child == null) return const SizedBox.shrink();
             final coordinator = services.syncCoordinator;
