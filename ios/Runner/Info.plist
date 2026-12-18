@@ -68,5 +68,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Staff confirm it is them when clocking in. SkulGen never receives your face or fingerprint.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Staff clock-in records where the phone is once, at the moment you clock in or out.</string>
 </dict>
 </plist>

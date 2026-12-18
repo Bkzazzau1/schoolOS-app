@@ -1,3 +1,4 @@
+import '../../staff_clock/presentation/staff_clock_button.dart';
 import '../../account/presentation/account_menu_button.dart';
 import 'package:flutter/material.dart';
 
@@ -469,6 +470,11 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
               memberships: widget.schoolSession.memberships,
               onSelected: _switchSchool,
             ),
+          StaffClockButton(
+            membership: widget.membership,
+            localDatabase: widget.localDatabase,
+            schoolSession: widget.schoolSession,
+          ),
           NotificationsBell(membership: widget.membership),
           IconButton(
             tooltip: _pendingSyncCount == 0
@@ -661,6 +667,11 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
                           ),
                         ],
                         const SizedBox(width: 6),
+                        StaffClockButton(
+                          membership: widget.membership,
+                          localDatabase: widget.localDatabase,
+                          schoolSession: widget.schoolSession,
+                        ),
                         NotificationsBell(membership: widget.membership),
                         const SizedBox(width: 6),
                         OutlinedButton.icon(

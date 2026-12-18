@@ -1,3 +1,4 @@
+import '../../staff_clock/presentation/staff_clock_button.dart';
 import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../proprietor/data/staff_server_api.dart';
@@ -265,6 +266,11 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
           actions: [
             const AccountMenuButton(),
             if (widget.schoolSession.canSwitchSchool) _SchoolSwitcherButton(activeMembership: widget.membership, memberships: widget.schoolSession.memberships, onSelected: _switchSchool),
+            StaffClockButton(
+              membership: widget.membership,
+              localDatabase: widget.localDatabase,
+              schoolSession: widget.schoolSession,
+            ),
             NotificationsBell(membership: widget.membership),
             IconButton(tooltip: _pendingSyncCount == 0 ? 'Sync Center' : 'Sync Center · $_pendingSyncCount pending', onPressed: _openSyncCenter, icon: Badge(isLabelVisible: _pendingSyncCount > 0, label: Text('$_pendingSyncCount'), child: const Icon(Icons.cloud_sync_outlined))),
             Builder(builder: (context) => IconButton(onPressed: () => Scaffold.of(context).openEndDrawer(), icon: const Icon(Icons.menu_rounded), tooltip: 'Principal menu')),

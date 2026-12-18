@@ -1,3 +1,4 @@
+import '../../staff_clock/presentation/staff_clock_button.dart';
 import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../notifications/presentation/notifications_bell.dart';
@@ -267,6 +268,11 @@ class _DriverWorkspacePageState extends State<DriverWorkspacePage> with SyncRefr
               memberships: widget.schoolSession.memberships,
               onSelected: _switchSchool,
             ),
+          StaffClockButton(
+            membership: widget.membership,
+            localDatabase: widget.localDatabase,
+            schoolSession: widget.schoolSession,
+          ),
           NotificationsBell(membership: widget.membership),
           IconButton(
             tooltip: _pendingSyncCount == 0
@@ -432,6 +438,11 @@ class _DriverWorkspacePageState extends State<DriverWorkspacePage> with SyncRefr
                             onSelected: _switchSchool,
                           ),
                         const SizedBox(width: 8),
+                        StaffClockButton(
+                          membership: widget.membership,
+                          localDatabase: widget.localDatabase,
+                          schoolSession: widget.schoolSession,
+                        ),
                         NotificationsBell(membership: widget.membership),
                         const SizedBox(width: 6),
                         OutlinedButton.icon(

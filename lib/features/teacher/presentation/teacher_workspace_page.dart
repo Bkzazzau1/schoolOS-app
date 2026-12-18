@@ -1,3 +1,4 @@
+import '../../staff_clock/presentation/staff_clock_button.dart';
 import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../notifications/presentation/notifications_bell.dart';
@@ -287,6 +288,11 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
             const AccountMenuButton(),
             if (widget.schoolSession.canSwitchSchool)
               _SchoolSwitcherButton(memberships: widget.schoolSession.memberships, onSelected: _switchSchool),
+            StaffClockButton(
+              membership: widget.membership,
+              localDatabase: widget.localDatabase,
+              schoolSession: widget.schoolSession,
+            ),
             NotificationsBell(membership: widget.membership),
             IconButton(
               tooltip: _pendingSyncCount == 0 ? 'Sync Center' : 'Sync Center · $_pendingSyncCount pending',
@@ -430,6 +436,11 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
                         if (widget.schoolSession.canSwitchSchool)
                           _SchoolSwitcherButton(memberships: widget.schoolSession.memberships, onSelected: _switchSchool),
                         const SizedBox(width: 8),
+                        StaffClockButton(
+                          membership: widget.membership,
+                          localDatabase: widget.localDatabase,
+                          schoolSession: widget.schoolSession,
+                        ),
                         NotificationsBell(membership: widget.membership),
                         const SizedBox(width: 6),
                         OutlinedButton.icon(

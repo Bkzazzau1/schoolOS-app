@@ -1,3 +1,4 @@
+import '../../staff_clock/presentation/staff_clock_button.dart';
 import '../../account/presentation/account_menu_button.dart';
 import 'package:flutter/material.dart';
 
@@ -148,6 +149,11 @@ class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefres
         const AccountMenuButton(),
         if (widget.schoolSession.canSwitchSchool)
           _SchoolSwitcherButton(memberships: widget.schoolSession.memberships, onSelected: _switchSchool),
+        StaffClockButton(
+          membership: widget.membership,
+          localDatabase: widget.localDatabase,
+          schoolSession: widget.schoolSession,
+        ),
         NotificationsBell(membership: widget.membership),
         IconButton(
           tooltip: _pendingSyncCount == 0 ? 'Sync Center' : 'Sync Center · $_pendingSyncCount pending',

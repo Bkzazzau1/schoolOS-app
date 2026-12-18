@@ -1,3 +1,4 @@
+import '../../staff_clock/presentation/staff_clock_button.dart';
 import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../data/staff_server_api.dart';
@@ -555,6 +556,11 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
           appBar: AppBar(
             title: Text('${widget.membership.schoolName} · $title'),
             actions: [
+              StaffClockButton(
+                membership: widget.membership,
+                localDatabase: widget.localDatabase,
+                schoolSession: widget.schoolSession,
+              ),
               NotificationsBell(membership: widget.membership),
               IconButton(
                 tooltip: _pendingSyncCount == 0
@@ -850,6 +856,11 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
               memberships: widget.schoolSession.memberships,
               onSelected: _switchSchool,
             ),
+          StaffClockButton(
+            membership: widget.membership,
+            localDatabase: widget.localDatabase,
+            schoolSession: widget.schoolSession,
+          ),
           NotificationsBell(membership: widget.membership),
           IconButton(
             tooltip: _pendingSyncCount == 0
@@ -956,6 +967,11 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
                           ),
                           const SizedBox(width: 8),
                         ],
+                        StaffClockButton(
+                          membership: widget.membership,
+                          localDatabase: widget.localDatabase,
+                          schoolSession: widget.schoolSession,
+                        ),
                         NotificationsBell(membership: widget.membership),
                         const SizedBox(width: 6),
                         OutlinedButton.icon(
