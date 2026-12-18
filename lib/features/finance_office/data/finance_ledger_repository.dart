@@ -113,6 +113,7 @@ class FinanceLedgerRepository {
       for (final s in (await students.load()).students)
         if (s.status != AdministratorStudentStatus.transferredOut) s,
     ];
+    register.addAll(await _ownChildren(register));
     final structs = await structures(term);
     final concessionList = await concessions.loadRequests();
     final payments = await allPayments();
@@ -124,6 +125,26 @@ class FinanceLedgerRepository {
       term: term,
       sectionOf: sectionOfClass,
     );
+  }
+
+  /// A parent has no school register, only their own children, named on the family record the
+  /// server sends them. Their accounts are built from those, with the same sums as the office's.
+  Future<List<AdministratorStudentRecord>> _ownChildren(List<AdministratorStudentRecord> known) async {
+    final m = session.requireActiveMembership();
+    if (m.role != SchoolRole.parent) return const [];
+    final link = await database.getLocalRecord(tenantId: m.schoolId, entityType: 'parent_family_link', entityId: m.id);
+    final have = {for (final s in known) s.id};
+    return [
+      for (final child in (link?.payload['children'] as List? ?? const []))
+        if (child is Map && child['active'] != false && !have.contains(child['studentId']) && (child['studentId'] as String? ?? '').isNotEmpty)
+          AdministratorStudentRecord(
+            id: child['studentId'] as String,
+            name: child['name'] as String? ?? '',
+            className: child['className'] as String? ?? '',
+            primaryGuardian: '',
+            status: AdministratorStudentStatus.active,
+          ),
+    ];
   }
 
   static String _receipt(int n) => 'RCT-${n.toString().padLeft(6, '0')}';

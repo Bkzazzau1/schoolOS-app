@@ -224,7 +224,7 @@ class _Header extends StatelessWidget {
             ),
             const SizedBox(height: 5),
             Text(
-              'Good evening, ${data.guardianName}',
+              '${greetingFor(DateTime.now())}, ${data.guardianName}',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w900,
                     letterSpacing: -.4,
@@ -653,7 +653,7 @@ class _ChildCard extends StatelessWidget {
           Row(
             children: [
               Expanded(child: _Metric(label: 'Attendance', value: '${child.attendancePercent}%')),
-              Expanded(child: _Metric(label: child.academicLabel, value: '${child.academicPercent}%')),
+              Expanded(child: _Metric(label: child.academicLabel, value: child.academicValue)),
               Expanded(child: _Metric(label: 'Fee balance', value: _naira(child.feeBalance))),
             ],
           ),
@@ -1011,3 +1011,10 @@ String _numberWord(int value) => switch (value) {
       4 => 'Four',
       _ => '$value',
     };
+
+/// Morning before noon, afternoon until five, evening after.
+String greetingFor(DateTime now) => now.hour < 12
+    ? 'Good morning'
+    : now.hour < 17
+        ? 'Good afternoon'
+        : 'Good evening';

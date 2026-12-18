@@ -11,6 +11,11 @@ import '../domain/parent_children_models.dart';
 
 const _notRecorded = 'Not recorded yet';
 
+String _orNotRecorded(Object? value) {
+  final text = value is String ? value.trim() : '';
+  return text.isEmpty ? _notRecorded : text;
+}
+
 String _initialsOf(String name) {
   final parts = name
       .trim()
@@ -188,7 +193,7 @@ class ParentChildrenRepository {
           admissionNumber: canonical != null
               ? (canonical['admissionNumber'] as String? ?? _notRecorded)
               : _notRecorded,
-          classTeacher: _notRecorded,
+          classTeacher: _orNotRecorded(canonical?['classTeacher']),
           attendanceLabel: attendanceLabel,
           learningLabel: _notRecorded,
           house: _notRecorded,
@@ -221,6 +226,7 @@ class ParentChildrenRepository {
           ? 'Enrollment history'
           : _notRecorded,
       children: children,
+      guardianName: (familyPayload?['guardianName'] as String? ?? '').trim(),
     );
   }
 

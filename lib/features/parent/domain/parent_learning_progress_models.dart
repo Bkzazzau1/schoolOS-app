@@ -151,6 +151,13 @@ class ParentLearningChild {
   final String className;
   final String section;
   final int averagePercent;
+
+  /// False until a teacher has released at least one score for this child.
+  bool get hasScores => evidence.isNotEmpty || averagePercent > 0;
+
+  /// Never a made-up 0% for a child nobody has scored yet.
+  String get averageLabel => hasScores ? '$averagePercent%' : 'No scores yet';
+
   final int attendancePercent;
   final double trendPercent;
   final ParentLearningStatus status;

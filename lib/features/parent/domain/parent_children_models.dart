@@ -164,8 +164,11 @@ class ParentChildrenSnapshot {
     required this.familyAccountId,
     required this.academicPeriod,
     required this.children,
+    this.guardianName = '',
   });
 
+  /// The guardian's own name as the school recorded it; empty until the family record arrives.
+  final String guardianName;
   final String familyAccountId;
   final String academicPeriod;
   final List<ParentLinkedChild> children;

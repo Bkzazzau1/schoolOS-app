@@ -44,7 +44,9 @@ class ParentDashboardRepository {
   Future<ParentDashboardSnapshot> load() async {
     final membership = _requireParentMembership();
 
-    final linked = (await _children.load()).children;
+    final family = await _children.load();
+    final linked = family.children;
+    final guardianName = family.guardianName;
     final learningSnapshot = await _learning.load();
     final financeView = await _finance.load();
     final financeSnapshot = financeView.snapshot;
@@ -64,6 +66,7 @@ class ParentDashboardRepository {
           // there is no real second attendance source to compute a running percentage from.
           attendancePercent: child.presentToday ? 100 : 0,
           academicPercent: learningSnapshot.childById(child.id)?.averagePercent ?? 0,
+          hasScores: learningSnapshot.childById(child.id)?.hasScores ?? false,
           feeBalance: financeByChildId[child.id]?.balance ?? 0,
           initials: _initials(child.name),
           presentToday: child.presentToday,
@@ -129,10 +132,9 @@ class ParentDashboardRepository {
     ];
 
     return ParentDashboardSnapshot(
-      // No real per-membership guardian display-name directory exists yet (the same reason My
-      // Children's classTeacher field is honestly "Not recorded yet"); "Guardian" is a role label,
-      // the same convention used for Finance Office's own shell identity, not an invented name.
-      guardianName: 'Guardian',
+      // The name the school holds for this guardian, sent on the family's own record; the plain
+      // role label only until that record has arrived.
+      guardianName: guardianName.isEmpty ? 'Guardian' : guardianName,
       familyAccountId: membership.id,
       children: children,
       attentionItems: attentionItems,

@@ -16,6 +16,7 @@ class ParentChildSummary {
     required this.feeBalance,
     required this.initials,
     required this.presentToday,
+    this.hasScores = true,
   });
 
   final String id;
@@ -24,6 +25,12 @@ class ParentChildSummary {
   final String section;
   final int attendancePercent;
   final int academicPercent;
+
+  /// False until a teacher has released at least one score for this child.
+  final bool hasScores;
+
+  /// Never a made-up 0% for a child nobody has scored yet.
+  String get academicValue => hasScores ? '$academicPercent%' : 'No scores yet';
   final int feeBalance;
   final String initials;
   final bool presentToday;
@@ -40,6 +47,7 @@ class ParentChildSummary {
         'feeBalance': feeBalance,
         'initials': initials,
         'presentToday': presentToday,
+        'hasScores': hasScores,
       };
 
   factory ParentChildSummary.fromJson(Map<String, dynamic> json) => ParentChildSummary(
@@ -52,6 +60,7 @@ class ParentChildSummary {
         feeBalance: json['feeBalance'] as int,
         initials: json['initials'] as String,
         presentToday: json['presentToday'] as bool,
+        hasScores: json['hasScores'] as bool? ?? true,
       );
 }
 

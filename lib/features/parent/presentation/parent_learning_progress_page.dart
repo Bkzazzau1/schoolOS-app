@@ -188,9 +188,10 @@ class _KpiGrid extends StatelessWidget {
     final items = <_KpiData>[
       _KpiData(
         label: 'Current average',
-        value: '${child.averagePercent}%',
-        detail:
-            '${child.improving ? 'Improving' : 'Needs review'} · ${child.trendLabel} trend',
+        value: child.hasScores ? '${child.averagePercent}%' : '—',
+        detail: child.hasScores
+            ? '${child.improving ? 'Improving' : 'Needs review'} · ${child.trendLabel} trend'
+            : 'No scores released yet',
         icon: Icons.analytics_outlined,
       ),
       _KpiData(
@@ -420,7 +421,7 @@ class _ChildSelectorTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Avg ${child.averagePercent}% · Attendance ${child.attendancePercent}%',
+                      'Avg ${child.hasScores ? '${child.averagePercent}%' : 'no scores yet'} · Attendance ${child.attendancePercent}%',
                       style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
                     ),
                   ],
