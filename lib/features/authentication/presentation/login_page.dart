@@ -98,8 +98,14 @@ class _LoginPageState extends State<LoginPage> {
                 const Expanded(flex: 5, child: _DesktopBrandPanel()),
                 Expanded(
                   flex: 4,
-                  child: ColoredBox(
-                    color: Theme.of(context).colorScheme.surface,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFF4F7FF), Color(0xFFE3EDFF)],
+                      ),
+                    ),
                     child: SafeArea(
                       child: Center(
                         child: SingleChildScrollView(
@@ -310,6 +316,10 @@ class _LoginCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Card(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shadowColor: const Color(0x331468F5),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
         side: BorderSide(color: theme.colorScheme.outlineVariant),
@@ -321,10 +331,18 @@ class _LoginCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Welcome back',
+              Text.rich(
+                TextSpan(
+                  text: 'Welcome back to ',
+                  children: [
+                    TextSpan(
+                      text: 'SkulGen',
+                      style: TextStyle(color: theme.colorScheme.primary),
+                    ),
+                  ],
+                ),
                 style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 8),
@@ -430,7 +448,7 @@ class _LoginCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 if (onRegister != null)
-                  OutlinedButton.icon(
+                  FilledButton.tonalIcon(
                     onPressed: busy ? null : onRegister,
                     icon: const Icon(Icons.domain_add_rounded),
                     label: const Padding(
@@ -439,11 +457,14 @@ class _LoginCard extends StatelessWidget {
                     ),
                   ),
                 if (onInvitation != null) ...[
-                  const SizedBox(height: 6),
-                  TextButton.icon(
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
                     onPressed: busy ? null : onInvitation,
                     icon: const Icon(Icons.mark_email_read_outlined, size: 18),
-                    label: const Text('I have an invitation link'),
+                    label: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('I have an invitation link'),
+                    ),
                   ),
                 ],
               ],
@@ -531,67 +552,192 @@ class _BrandHeader extends StatelessWidget {
   }
 }
 
+/// What SkulGen does, in the order a school meets it. Shown beside the
+/// sign-in card on a wide screen.
+const _features = <(IconData, Color, String, String)>[
+  (
+    Icons.groups_rounded,
+    SkulgenColors.blue,
+    'Student Management',
+    'Enrol, manage and track students',
+  ),
+  (
+    Icons.school_rounded,
+    Color(0xFF6C5CE7),
+    'Academics & Assessment',
+    'Plan lessons, conduct CBTs and record scores',
+  ),
+  (
+    Icons.account_balance_wallet_rounded,
+    Color(0xFF12A05C),
+    'Smart Fee Collection',
+    'Each family pays school fees into its own account, matched automatically',
+  ),
+  (
+    Icons.bar_chart_rounded,
+    SkulgenColors.emerald,
+    'Reports & Records',
+    'Generate report cards and school reports',
+  ),
+  (
+    Icons.wifi_rounded,
+    Color(0xFF1C8FE3),
+    'Offline-First',
+    'Work anywhere, sync when connected',
+  ),
+];
+
 class _DesktopBrandPanel extends StatelessWidget {
   const _DesktopBrandPanel();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final headline = theme.textTheme.displaySmall?.copyWith(
+      height: 1.1,
+      fontWeight: FontWeight.w800,
+      color: SkulgenColors.white,
+    );
 
     return SkulgenBackdrop(
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(56),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SkulgenLockup(emblemSize: 64),
-              const Spacer(),
-              Text(
-                'One account.\nEvery school you manage.',
-                style: theme.textTheme.displaySmall?.copyWith(
-                  height: 1.08,
-                  fontWeight: FontWeight.w800,
-                  color: SkulgenColors.white,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.all(56),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 112).clamp(
+                  0,
+                  double.infinity,
                 ),
               ),
-              const SizedBox(height: 20),
-              Text(
-                'Create a school account, add one or many schools, and keep each school isolated while working offline across Android and Windows.',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  height: 1.5,
-                  color: SkulgenColors.white.withValues(alpha: 0.78),
-                ),
-              ),
-              const SizedBox(height: 36),
-              const Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _CapabilityChip(
-                    icon: Icons.cloud_off_rounded,
-                    label: 'Offline-first',
+                  const SkulgenLockup(emblemSize: 64),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 36),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text.rich(
+                          const TextSpan(
+                            text: 'Manage your school\nwith ',
+                            children: [
+                              TextSpan(
+                                text: 'confidence',
+                                style: TextStyle(color: SkulgenColors.mint),
+                              ),
+                            ],
+                          ),
+                          style: headline,
+                        ),
+                        const SizedBox(height: 18),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: Text(
+                            'A complete, offline-first school management platform for students, '
+                            'teachers, administrators and school proprietors.',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              height: 1.5,
+                              color: SkulgenColors.white.withValues(
+                                alpha: 0.82,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+                        for (final (icon, color, title, detail) in _features)
+                          _FeatureRow(
+                            icon: icon,
+                            color: color,
+                            title: title,
+                            detail: detail,
+                          ),
+                      ],
+                    ),
                   ),
-                  _CapabilityChip(
-                    icon: Icons.account_tree_rounded,
-                    label: 'Multi-school',
-                  ),
-                  _CapabilityChip(
-                    icon: Icons.auto_awesome_rounded,
-                    label: 'Edge AI ready',
+                  const Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      _CapabilityChip(
+                        icon: Icons.check_circle_rounded,
+                        label: 'Multi-school',
+                      ),
+                      _CapabilityChip(
+                        icon: Icons.check_circle_rounded,
+                        label: 'Secure & Reliable',
+                      ),
+                      _CapabilityChip(
+                        icon: Icons.check_circle_rounded,
+                        label: 'Edge AI Ready',
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const Spacer(),
-              Text(
-                'Work anywhere. Sync when connected.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: SkulgenColors.white.withValues(alpha: 0.6),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _FeatureRow extends StatelessWidget {
+  const _FeatureRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: SkulgenColors.white, size: 28),
+          ),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: SkulgenColors.white,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: text.bodyMedium?.copyWith(
+                    color: SkulgenColors.white.withValues(alpha: 0.78),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
