@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/sync/sync_scope.dart';
 import '../../proprietor/data/staff_server_api.dart';
 import '../../transferverify/data/transfer_verify_network_api.dart';
 import '../../transferverify/presentation/transfer_verify_admission_check.dart';
@@ -30,7 +31,7 @@ class AdministratorRegistrationPage extends StatefulWidget {
 }
 
 class _AdministratorRegistrationPageState
-    extends State<AdministratorRegistrationPage> {
+    extends State<AdministratorRegistrationPage> with SyncRefresh<AdministratorRegistrationPage> {
   final _firstName = TextEditingController();
   final _surname = TextEditingController();
   final _otherName = TextEditingController();
@@ -59,6 +60,18 @@ class _AdministratorRegistrationPageState
   void initState() {
     super.initState();
     _load();
+  }
+
+  /// After a sync the server's confirmed copy replaces what is shown about
+  /// the record itself (logins made, notes stamped) - never what the person
+  /// is typing, which stays exactly as they left it.
+  @override
+  void onSynced() async {
+    final current = _record;
+    if (current == null || _saving) return;
+    final confirmed = await widget.repository.stored(current.registrationId);
+    if (!mounted || confirmed == null || _saving) return;
+    setState(() => _record = confirmed);
   }
 
   @override

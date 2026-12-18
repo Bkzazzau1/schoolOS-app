@@ -93,6 +93,19 @@ class AdministratorRegistrationRepository {
     );
   }
 
+  /// This registration as the device holds it now - after a sync, that is the
+  /// server's own confirmed copy (student activated, logins made, notes
+  /// stamped). Never creates a draft, unlike [load].
+  Future<StudentRegistrationRecord?> stored(String registrationId) async {
+    final membership = _schoolSession.requireActiveMembership();
+    final record = await _localDatabase.getLocalRecord(
+      tenantId: membership.schoolId,
+      entityType: _entityType,
+      entityId: registrationId,
+    );
+    return record == null ? null : StudentRegistrationRecord.fromJson(record.payload);
+  }
+
   Future<AdministratorRegistrationActionResult> saveDraft(
     StudentRegistrationRecord record,
   ) async {
