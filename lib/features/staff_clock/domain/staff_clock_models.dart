@@ -5,7 +5,11 @@ import '../../../shared/models/school_membership.dart';
 /// How the phone made sure the right person was holding it.
 enum ClockCheck {
   biometric('biometric', 'Fingerprint'),
-  deviceLock('device_lock', 'Phone screen lock');
+  deviceLock('device_lock', 'Phone screen lock'),
+
+  /// The website: the person is signed in, but a browser has no fingerprint
+  /// check to make. Always flagged.
+  web('web', 'Website, signed in only');
 
   const ClockCheck(this.wire, this.label);
   final String wire;
@@ -261,6 +265,7 @@ class StaffClockDay {
         if (press.newDevice) '$did on a different phone from last time',
         if (press.sentLate) '$did offline, time is the phone\'s own',
         if (press.check == ClockCheck.deviceLock) '$did with screen lock, not fingerprint',
+        if (press.check == ClockCheck.web) '$did on the website, with no fingerprint check',
       ];
 
   static StaffClockDay? maybeFromJson(Map<String, Object?> json, {bool confirmed = true}) {
@@ -348,6 +353,11 @@ bool staffClockRoleSeesEveryone(SchoolRole role) => const {
 
 bool staffClockRoleSetsPlace(SchoolRole role) =>
     role == SchoolRole.proprietor || role == SchoolRole.administrator;
+
+const staffClockWebNote =
+    'On the website there is no fingerprint check, and the school is told so. Your position is taken once, at the '
+    'moment you press the button, and at no other time. For a clock-in the school can fully rely on, use the '
+    'SkulGen app on your Android phone.';
 
 const staffClockPrivacyNote =
     'Your fingerprint never leaves this phone and the school never receives it. The phone only tells the '

@@ -62,7 +62,9 @@ class PhoneStaffClockDevice implements StaffClockDevice {
 
   @override
   Future<ClockIdentityAnswer> confirmIdentity(String reason) async {
-    if (kIsWeb) return const ClockIdentityAnswer.refused('Clocking in works in the SkulGen phone app.');
+    // A browser cannot ask for a fingerprint. The person is signed in; the record
+    // says "website" so the school knows no fingerprint was checked.
+    if (kIsWeb) return const ClockIdentityAnswer.confirmed(ClockCheck.web);
     try {
       if (!await _auth.isDeviceSupported()) return const ClockIdentityAnswer.refused(_noLock);
       // With a fingerprint (or face) enrolled, only that is accepted. A phone

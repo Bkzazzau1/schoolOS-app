@@ -1,8 +1,6 @@
-import 'dart:io';
 
+import '../../../core/files/save_file.dart';
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../../core/sync/sync_scope.dart';
 import '../../proprietor/data/owner_reports.dart' show ReportDoc;
@@ -53,13 +51,14 @@ class _FinanceReportsPageState extends State<FinanceReportsPage> with SyncRefres
     setState(() => _saving = true);
     try {
       final now = DateTime.now();
-      final dir = await getApplicationDocumentsDirectory();
       final safe = widget.schoolName.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '').toLowerCase();
       final day = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-      final file = File(p.join(dir.path, '${safe}_finance_report_pack_$day.txt'));
-      await file.writeAsString(renderFinancePack(schoolName: widget.schoolName, docs: docs, date: now), flush: true);
+      final saved = await saveTextToDevice(
+        '${safe}_finance_report_pack_$day.txt',
+        renderFinancePack(schoolName: widget.schoolName, docs: docs, date: now),
+      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Finance report pack saved on this device: ${file.path}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Finance report pack saved: $saved')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save the pack: $error')));
     } finally {

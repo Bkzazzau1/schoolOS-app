@@ -1,13 +1,12 @@
 import 'dart:math';
 
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
 
 import '../media/media_queue_models.dart';
 import '../security/payload_cipher.dart';
 import '../sync/sync_mutation.dart';
 import '../sync/sync_store.dart';
+import 'local_database_open.dart';
 
 class LocalDatabase implements SyncStore {
   /// [databasePath] is for tests (use `':memory:'`); the app leaves it out and
@@ -34,9 +33,9 @@ class LocalDatabase implements SyncStore {
   /// Called whenever a file is queued (or asked to retry), so the upload queue can try soon without every
   /// screen having to ask - the same role [onMutationQueued] plays for ordinary sync.
   void Function()? onMediaUploadQueued;
-  Database? _database;
+  CommonDatabase? _database;
 
-  Database get _db {
+  CommonDatabase get _db {
     final database = _database;
     if (database == null) {
       throw StateError('LocalDatabase has not been initialized.');
@@ -48,17 +47,8 @@ class LocalDatabase implements SyncStore {
     if (_database != null) return;
 
     await _cipher.initialize();
-    final databasePath =
-        _databasePath ??
-        p.join(
-          (await getApplicationSupportDirectory()).path,
-          'schoolos_local.db',
-        );
-
-    final db = sqlite3.open(databasePath);
-    db.execute('PRAGMA journal_mode = WAL;');
+    final db = await openLocalDatabase(_databasePath);
     db.execute('PRAGMA foreign_keys = ON;');
-    db.execute('PRAGMA busy_timeout = 5000;');
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS local_records (

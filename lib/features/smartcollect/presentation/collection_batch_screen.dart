@@ -1,9 +1,9 @@
+import 'dart:typed_data';
+
+import '../../../core/files/save_file.dart';
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../../core/network/api_exceptions.dart';
 import '../../../shared/models/school_membership.dart';
@@ -18,12 +18,7 @@ import 'collection_words.dart';
 /// Where an exported file is saved. The default writes it to the app's documents folder and returns the path.
 typedef SaveExport = Future<String> Function(ExportedFile file);
 
-Future<String> saveExportToDocuments(ExportedFile file) async {
-  final directory = await getApplicationDocumentsDirectory();
-  final target = File(p.join(directory.path, file.fileName));
-  await target.writeAsBytes(file.bytes, flush: true);
-  return target.path;
-}
+Future<String> saveExportToDocuments(ExportedFile file) => saveBytesToDevice(file.fileName, Uint8List.fromList(file.bytes));
 
 /// One collection batch, for the maker who prepares it and the checker who approves it.
 ///

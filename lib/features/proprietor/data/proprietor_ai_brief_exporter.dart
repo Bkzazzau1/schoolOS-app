@@ -1,8 +1,6 @@
-import 'dart:io';
 
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import '../../../core/files/save_file.dart';
 import '../domain/proprietor_ai_models.dart';
 import 'proprietor_ai_text.dart';
 
@@ -35,12 +33,12 @@ class ProprietorAiBriefExporter {
   const ProprietorAiBriefExporter();
 
   Future<String> export({required String schoolName, required List<ExecutiveBriefSection> sections}) async {
-    final directory = await getApplicationDocumentsDirectory();
     final safeSchool = schoolName.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '').toLowerCase();
     final now = DateTime.now();
     final date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final file = File(p.join(directory.path, '${safeSchool}_proprietor_ai_brief_$date.txt'));
-    await file.writeAsString(renderAiBrief(schoolName: schoolName, date: now, sections: sections), flush: true);
-    return file.path;
+    return saveTextToDevice(
+      '${safeSchool}_proprietor_ai_brief_$date.txt',
+      renderAiBrief(schoolName: schoolName, date: now, sections: sections),
+    );
   }
 }
