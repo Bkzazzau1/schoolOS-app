@@ -5,6 +5,7 @@ import '../domain/teacher_cbt_models.dart';
 import '../domain/teacher_dashboard_models.dart';
 import '../domain/teacher_lesson_plan_models.dart';
 import '../domain/teacher_performance_models.dart';
+import '../domain/teacher_classes_models.dart';
 import '../domain/teacher_timetable_models.dart';
 import '../domain/teacher_weekly_learning_models.dart';
 import 'teacher_attendance_repository.dart';
@@ -138,6 +139,19 @@ class TeacherDashboardRepository implements TeacherDashboardDataSource {
   final TeacherLearningProgressRepository _learningProgress;
   final TeacherPerformanceRepository _performance;
 
+  /// This week's timetable lessons for one class subject.
+  static List<TeacherTimetableLesson> _lessonsOf(
+    List<TeacherTimetableLesson> lessons,
+    TeacherClassAssignment assignment,
+  ) =>
+      [
+        for (final lesson in lessons)
+          if (assignment.classSubjectId.isNotEmpty && lesson.classSubjectId.isNotEmpty
+              ? lesson.classSubjectId == assignment.classSubjectId
+              : lesson.className == assignment.name && lesson.subject == assignment.subject)
+            lesson,
+      ];
+
   @override
   Future<TeacherDashboardSnapshot> load() async {
     final membership = _schoolSession.requireActiveMembership();
@@ -166,8 +180,14 @@ class TeacherDashboardRepository implements TeacherDashboardDataSource {
           name: assignment.name,
           subject: assignment.subject,
           students: assignment.students,
-          nextLesson: assignment.nextLesson.isEmpty ? 'Not scheduled' : assignment.nextLesson,
-          room: assignment.room,
+          nextLesson: assignment.nextLesson.isNotEmpty
+              ? assignment.nextLesson
+              : nextLessonLabel(_lessonsOf(timetableSnapshot.lessons, assignment), DateTime.now()),
+          room: assignment.room.isNotEmpty
+              ? assignment.room
+              : _lessonsOf(timetableSnapshot.lessons, assignment)
+                  .map((lesson) => lesson.room)
+                  .firstWhere((room) => room.trim().isNotEmpty, orElse: () => ''),
           progress: syllabusPaceByClass[assignment.name] ?? 0,
         ),
     ];
@@ -288,4 +308,32 @@ class TeacherDashboardRepository implements TeacherDashboardDataSource {
         TeacherTimetableLessonStatus.clash => 'Clash',
         TeacherTimetableLessonStatus.cancelled => 'Cancelled',
       };
+}
+
+
+/// When a class subject is next taught, from the week's timetable: the first lesson still
+/// to come this week, or - the timetable repeats weekly - the first one of next week.
+/// "Not scheduled" only when the timetable really has no lesson for it.
+String nextLessonLabel(List<TeacherTimetableLesson> lessons, DateTime now) {
+  final timed = [
+    for (final lesson in lessons)
+      if (lesson.dayOfWeek >= 1 && lesson.dayOfWeek <= 7) lesson,
+  ]..sort((a, b) {
+      final byDay = a.dayOfWeek.compareTo(b.dayOfWeek);
+      return byDay != 0 ? byDay : a.startTime.compareTo(b.startTime);
+    });
+  if (timed.isEmpty) return 'Not scheduled';
+  final clock = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+  TeacherTimetableLesson? next;
+  for (final lesson in timed) {
+    final later = lesson.dayOfWeek > now.weekday ||
+        (lesson.dayOfWeek == now.weekday && lesson.startTime.compareTo(clock) > 0);
+    if (later) {
+      next = lesson;
+      break;
+    }
+  }
+  final lesson = next ?? timed.first;
+  final day = lesson.dayOfWeek == now.weekday && next != null ? 'Today' : lesson.day;
+  return lesson.time.isEmpty ? day : '$day ${lesson.time}';
 }

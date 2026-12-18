@@ -139,6 +139,13 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
     } else {
       final attendance = await _attendanceSummary(membership, staffProfile.staffId);
       final payslips = await _payslips(membership, staffProfile.staffId);
+      final salaryRecord = await _localDatabase.getLocalRecord(
+        tenantId: membership.schoolId,
+        entityType: 'owner_payroll_profile',
+        entityId: staffProfile.staffId,
+      );
+      final gross = (salaryRecord?.payload['gross'] as num?)?.toInt() ?? 0;
+      final deductions = (salaryRecord?.payload['deductions'] as num?)?.toInt() ?? 0;
       profile = TeacherProfileSnapshotData(
         hasLinkedStaffRecord: true,
         displayName: directory?.name.trim().isNotEmpty == true ? directory!.name : fallbackName,
@@ -160,6 +167,7 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
         attendance: attendance,
         payslips: payslips,
         profileCompleteness: _completeness(staffProfile),
+        salaryNet: gross > deductions ? gross - deductions : 0,
         timeline: _timeline(payslips, staffProfile),
       );
     }

@@ -154,7 +154,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
                     style: const TextStyle(fontSize: 12),
                   ),
                   Text(profile.displayName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-                  Text([profile.jobTitle, profile.department, profile.campus].where((v) => v.isNotEmpty).join(' · ')),
+                  Text(<String>{profile.jobTitle, profile.department, profile.campus}.where((v) => v.isNotEmpty).join(' · ')),
                   const SizedBox(height: 8),
                   if (profile.hasLinkedStaffRecord)
                     Wrap(spacing: 6, children: [
@@ -393,7 +393,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
 
   Widget _side(TeacherProfileSnapshotData p) => Column(
         children: [
-          _sideCard('MONTHLY NET PAY', _money(p.netMonthly), 'Most recent real payroll period for this staff member.', p.payslips.isEmpty ? null : () => setState(() => _tab = TeacherProfileTab.payslips), p.payslips.isEmpty ? null : 'View payslip'),
+          _sideCard('MONTHLY NET PAY', _money(p.netMonthly), 'The latest payslip, or the salary on file before any payroll has run.', p.payslips.isEmpty ? null : () => setState(() => _tab = TeacherProfileTab.payslips), p.payslips.isEmpty ? null : 'View payslip'),
           _sideCard('STAFF RECORD', '${p.profileCompleteness}%', 'Real share of requested staff documents marked verified.', null, null),
           _sideCard('PAYROLL PRIVACY', '', 'Salary, bank and deduction data should be visible only to the staff member and specifically authorized HR/finance roles.', null, null),
           Card(

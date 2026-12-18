@@ -161,7 +161,12 @@ class TeacherProfileSnapshotData {
     required this.payslips,
     required this.profileCompleteness,
     required this.timeline,
+    this.salaryNet = 0,
   });
+
+  /// This teacher's own current net salary as the owner set it (gross less deductions),
+  /// 0 when none has been set or the school has not sent it.
+  final int salaryNet;
 
   /// False until this teacher's membership has really been linked to a staff
   /// record (see StaffProfile.linkedMembershipId) - every identity/payroll/HR
@@ -202,7 +207,8 @@ class TeacherProfileSnapshotData {
   /// app can derive (payroll periods that actually reached disbursement).
   final List<(String, String, String)> timeline;
 
-  int get netMonthly => payslips.isEmpty ? 0 : payslips.first.net;
+  /// The latest payslip's net pay; before any payroll has been run, the salary on file.
+  int get netMonthly => payslips.isEmpty ? salaryNet : payslips.first.net;
   int get annualNet => netMonthly * 12;
 
   TeacherProfileSnapshotData copyWith({TeacherProfileContact? contact}) =>
@@ -225,6 +231,7 @@ class TeacherProfileSnapshotData {
         payslips: payslips,
         profileCompleteness: profileCompleteness,
         timeline: timeline,
+        salaryNet: salaryNet,
       );
 }
 

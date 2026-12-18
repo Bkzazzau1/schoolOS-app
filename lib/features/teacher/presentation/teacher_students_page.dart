@@ -514,7 +514,7 @@ class _Roster extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     subtitle: Text(
-                      '${student.id} · ${student.className}\nAvg ${student.average}% · Attendance ${student.attendance}%',
+                      '${student.id} · ${student.className}\nAverage: ${student.averageLabel} · Attendance: ${student.attendanceLabel}',
                     ),
                     isThreeLine: true,
                     trailing: Chip(label: Text(teacherStudentRiskLabel(student.risk))),
@@ -578,8 +578,8 @@ class _SelectedStudentCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _MiniMetric(label: 'Average', value: '${student.average}%'),
-                  _MiniMetric(label: 'Attendance', value: '${student.attendance}%'),
+                  _MiniMetric(label: 'Average', value: student.averageLabel),
+                  _MiniMetric(label: 'Attendance', value: student.attendanceLabel),
                   _MiniMetric(
                     label: 'Trend',
                     value: '${student.trend > 0 ? '+' : ''}${student.trend.toStringAsFixed(1)}%',
@@ -705,8 +705,8 @@ class _TeacherStudentProfileSheet extends StatelessWidget {
             spacing: 10,
             runSpacing: 10,
             children: [
-              _MiniMetric(label: 'Average', value: '${profile.average}%'),
-              _MiniMetric(label: 'Attendance', value: '${profile.attendance}%'),
+              _MiniMetric(label: 'Average', value: profile.averageLabel),
+              _MiniMetric(label: 'Attendance', value: profile.attendanceLabel),
               _MiniMetric(
                 label: 'Trend',
                 value: '${profile.trend > 0 ? '+' : ''}${profile.trend.toStringAsFixed(1)}%',

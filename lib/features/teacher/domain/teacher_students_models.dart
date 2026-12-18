@@ -11,6 +11,8 @@ class TeacherStudentSummary {
     required this.risk,
     required this.intervention,
     required this.attention,
+    this.hasAverage = true,
+    this.hasAttendance = true,
   });
 
   final String id;
@@ -18,6 +20,14 @@ class TeacherStudentSummary {
   final String className;
   final int average;
   final int attendance;
+
+  /// False when no score (or no submitted register) exists for this student yet, so the
+  /// screen says so instead of showing a 0% that reads like a failing mark.
+  final bool hasAverage;
+  final bool hasAttendance;
+
+  String get averageLabel => hasAverage ? '$average%' : 'No scores yet';
+  String get attendanceLabel => hasAttendance ? '$attendance%' : 'Not marked yet';
   final double trend;
   final TeacherStudentRisk risk;
   final String intervention;
@@ -142,7 +152,15 @@ class TeacherStudentProfile {
     required this.subjects,
     required this.attendanceSummary,
     required this.timeline,
+    this.hasAverage = true,
+    this.hasAttendance = true,
   });
+
+  final bool hasAverage;
+  final bool hasAttendance;
+
+  String get averageLabel => hasAverage ? '$average%' : 'No scores yet';
+  String get attendanceLabel => hasAttendance ? '$attendance%' : 'Not marked yet';
 
   final String id;
   final String admissionNo;
