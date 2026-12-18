@@ -8,6 +8,7 @@ import '../../../shared/models/school_membership.dart';
 import '../data/staff_clock_device.dart';
 import '../data/staff_clock_repository.dart';
 import '../domain/staff_clock_models.dart';
+import 'gate_terminal_cards.dart';
 
 /// Clocking in and out with the phone's own fingerprint, and - for school
 /// leadership - who has clocked in today.
@@ -284,6 +285,11 @@ class _StaffClockPageState extends State<StaffClockPage>
                 if (snapshot.seesEveryone) _everyoneCard(context, snapshot),
                 if (snapshot.seesEveryone) _monthCard(context, snapshot),
                 if (snapshot.canSetPlace) _placeCard(context, snapshot),
+                GateTerminalCards(
+                  localDatabase: widget.localDatabase,
+                  schoolSession: widget.schoolSession,
+                  clock: widget.clock,
+                ),
               ],
             ),
     );
