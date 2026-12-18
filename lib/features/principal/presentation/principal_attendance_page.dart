@@ -1,4 +1,5 @@
 import '../../../core/sync/sync_scope.dart';
+import 'principal_trend_label.dart';
 import 'package:flutter/material.dart';
 
 import '../data/principal_attendance_repository.dart';
@@ -536,7 +537,7 @@ class _PrincipalAttendancePageState extends State<PrincipalAttendancePage> with 
       _cell('Late', '${row.late}'),
       _cell('Excused', '${row.excused}'),
       _cell('Rate', '${row.rate}%'),
-      _cell('Trend', '${row.trend > 0 ? '+' : ''}${row.trend}%'),
+      _cell('Trend', principalTrendLabel(row.trend)),
       _cell('Status', row.status.label),
     ];
     return Container(

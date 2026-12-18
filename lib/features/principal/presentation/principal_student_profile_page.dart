@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'principal_trend_label.dart';
 
 import '../data/principal_students_demo_data.dart';
 import '../data/principal_students_repository.dart';
@@ -295,7 +296,7 @@ class _PrincipalStudentProfilePageState extends State<PrincipalStudentProfilePag
             const Divider(height: 24),
             _row('Average', p.summary.averageLabel),
             _row('Attendance', p.summary.attendanceLabel),
-            _row('Trend', '${p.summary.trend > 0 ? '+' : ''}${p.summary.trend}%'),
+            _row('Trend', principalTrendLabel(p.summary.trend)),
             _row('Incidents', '${p.summary.incidents}'),
             _row('Interventions', '${p.summary.interventions}'),
             const SizedBox(height: 8),

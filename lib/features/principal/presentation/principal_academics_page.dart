@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'principal_trend_label.dart';
 
 import '../../administrator/data/administrator_academics_repository.dart';
 import '../../administrator/domain/administrator_academics_models.dart';
@@ -304,7 +305,7 @@ class _PrincipalAcademicsPageState extends State<PrincipalAcademicsPage> {
                   Text('Attendance ${row.attendance}%'),
                   Text('Syllabus ${_syllabusLabel(row)}'),
                   Text('Assessments ${row.assessments}%'),
-                  Text('${row.trend >= 0 ? '+' : ''}${row.trend}%'),
+                  Text(principalTrendLabel(row.trend)),
                 ]),
               ])
             : Row(children: [
@@ -313,7 +314,7 @@ class _PrincipalAcademicsPageState extends State<PrincipalAcademicsPage> {
                 Expanded(child: Text('${row.attendance}%')),
                 Expanded(child: Text(_syllabusLabel(row))),
                 Expanded(child: Text('${row.assessments}%')),
-                Expanded(child: Text('${row.trend >= 0 ? '+' : ''}${row.trend}%')),
+                Expanded(child: Text(principalTrendLabel(row.trend))),
                 Expanded(flex: 2, child: Align(alignment: Alignment.centerLeft, child: _statusChip(context, row.status))),
               ]),
       ),
@@ -348,7 +349,7 @@ class _PrincipalAcademicsPageState extends State<PrincipalAcademicsPage> {
             Wrap(spacing: 12, runSpacing: 8, children: [
               _miniMetric('Students', '${row.students}'),
               _miniMetric('Teachers', '${row.teachers}'),
-              _miniMetric('Trend', '${row.trend >= 0 ? '+' : ''}${row.trend}%'),
+              _miniMetric('Trend', principalTrendLabel(row.trend)),
             ]),
             const SizedBox(height: 14),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -388,7 +389,7 @@ class _PrincipalAcademicsPageState extends State<PrincipalAcademicsPage> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(subject.name, style: const TextStyle(fontWeight: FontWeight.w800)), Text('Target ${subject.target}% · syllabus ${subject.syllabus}%', style: Theme.of(context).textTheme.bodySmall)])), Text('${subject.average}%', style: const TextStyle(fontWeight: FontWeight.w900)), const SizedBox(width: 10), Text('${subject.trend >= 0 ? '+' : ''}${subject.trend}%'), const SizedBox(width: 8), _statusChip(context, subject.status)]),
+                  Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(subject.name, style: const TextStyle(fontWeight: FontWeight.w800)), Text('Target ${subject.target}% · syllabus ${subject.syllabus}%', style: Theme.of(context).textTheme.bodySmall)])), Text('${subject.average}%', style: const TextStyle(fontWeight: FontWeight.w900)), const SizedBox(width: 10), Text(principalTrendLabel(subject.trend)), const SizedBox(width: 8), _statusChip(context, subject.status)]),
                   const SizedBox(height: 5),
                   LinearProgressIndicator(value: subject.average / 100),
                 ]),

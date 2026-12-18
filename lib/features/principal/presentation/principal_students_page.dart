@@ -1,4 +1,5 @@
 import '../../../core/sync/sync_scope.dart';
+import 'principal_trend_label.dart';
 import 'package:flutter/material.dart';
 
 import '../data/principal_students_demo_data.dart';
@@ -215,7 +216,7 @@ class _PrincipalStudentsPageState extends State<PrincipalStudentsPage> with Sync
         Expanded(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: () => _select(student), child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
           SizedBox(width: 68, child: Text(student.id, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900))),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(student.name, style: const TextStyle(fontWeight: FontWeight.w900)), Text('${student.className} · Avg ${student.averageLabel} · Attendance ${student.attendanceLabel}', style: Theme.of(context).textTheme.bodySmall)])),
-          SizedBox(width: 70, child: Text('${student.trend > 0 ? '+' : ''}${student.trend}%', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800))),
+          SizedBox(width: 70, child: Text(principalTrendLabel(student.trend), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800))),
           Chip(label: Text(student.risk.label)),
         ])))),
         IconButton(tooltip: 'Open full student profile', onPressed: () => _openProfile(student), icon: const Icon(Icons.open_in_new_rounded)),
@@ -245,7 +246,7 @@ class _PrincipalStudentsPageState extends State<PrincipalStudentsPage> with Sync
             Wrap(spacing: 8, runSpacing: 8, children: [
               _smallMetric('Average', student.averageLabel),
               _smallMetric('Attendance', student.attendanceLabel),
-              _smallMetric('Trend', '${student.trend > 0 ? '+' : ''}${student.trend}%'),
+              _smallMetric('Trend', principalTrendLabel(student.trend)),
               _smallMetric('Incidents', '${student.incidents}'),
             ]),
             const SizedBox(height: 12),
