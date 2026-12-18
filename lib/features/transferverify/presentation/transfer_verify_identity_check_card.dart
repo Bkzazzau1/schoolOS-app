@@ -3,17 +3,23 @@ import 'package:flutter/material.dart';
 import '../../../shared/models/school_membership.dart';
 import '../data/transfer_verify_network_api.dart';
 import '../domain/network_models.dart';
+import 'transfer_verify_admission_check.dart';
 
 /// The admission draft's own TransferVerify step (§41 of the brief: embedded
 /// here, never a standalone search page). Phone-only for now - clearly
 /// labeled as a weaker, candidate-only signal until biometric matching ships
 /// in a later phase; it never confirms identity by itself.
+///
+/// The registration form runs the same [check] by itself when the
+/// registration is completed, so this card is where the answer is read and
+/// acted on, not a step someone has to remember.
 class TransferVerifyIdentityCheckCard extends StatefulWidget {
   const TransferVerifyIdentityCheckCard({
     super.key,
     required this.membership,
     required this.api,
     required this.guardianPhoneController,
+    this.check,
   });
 
   final SchoolMembership membership;
@@ -22,64 +28,28 @@ class TransferVerifyIdentityCheckCard extends StatefulWidget {
   final TransferVerifyNetworkApi? api;
   final TextEditingController guardianPhoneController;
 
+  /// The form's own check, when the form also needs its answer.
+  final TransferVerifyAdmissionCheck? check;
+
   @override
   State<TransferVerifyIdentityCheckCard> createState() => _TransferVerifyIdentityCheckCardState();
 }
 
 class _TransferVerifyIdentityCheckCardState extends State<TransferVerifyIdentityCheckCard> {
-  bool _checking = false;
-  String? _error;
-  List<TransferVerifyCandidateMatch>? _results;
-  final _requested = <String>{};
+  TransferVerifyAdmissionCheck? _own;
 
-  Future<void> _check() async {
-    final api = widget.api;
-    if (api == null) return;
-    final phone = widget.guardianPhoneController.text.trim();
-    if (phone.isEmpty) {
-      setState(() => _error = 'Enter the guardian phone number above first.');
-      return;
-    }
-    setState(() {
-      _checking = true;
-      _error = null;
-    });
-    try {
-      final results = await api.matchByPhone(widget.membership, phone);
-      if (!mounted) return;
-      setState(() {
-        _results = results;
-        _checking = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = '$error';
-        _checking = false;
-      });
-    }
-  }
+  TransferVerifyAdmissionCheck get _check => widget.check ?? (_own ??= TransferVerifyAdmissionCheck());
 
-  Future<void> _ask(TransferVerifyCandidateMatch candidate) async {
-    final api = widget.api;
-    if (api == null) return;
-    try {
-      await api.sendRequest(
-        widget.membership,
-        transferAlertId: candidate.transferAlertId,
-        note: 'Identity check during admission.',
-      );
-      if (!mounted) return;
-      setState(() => _requested.add(candidate.transferAlertId));
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = '$error');
-    }
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final api = widget.api;
     return Card(
       elevation: 0,
       child: Padding(
@@ -90,8 +60,9 @@ class _TransferVerifyIdentityCheckCardState extends State<TransferVerifyIdentity
             Text('TransferVerify identity check', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
             const Text(
-              'Optional. Checks whether a school in your association network has an unresolved case against this '
-              'guardian phone. Phone alone is only ever a candidate signal, never confirmation on its own.',
+              'Runs by itself when you complete the registration. Checks whether a school in your association '
+              'network has an unresolved case against this guardian phone. Phone alone is only ever a candidate '
+              'signal, never confirmation on its own.',
             ),
             const SizedBox(height: 6),
             Text(
@@ -99,40 +70,62 @@ class _TransferVerifyIdentityCheckCardState extends State<TransferVerifyIdentity
               style: theme.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic, color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 14),
-            if (widget.api == null)
+            if (api == null)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: theme.colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(10)),
                 child: const Text('This check requires a connected school server. This device is running in demo mode.'),
               )
-            else ...[
-              OutlinedButton.icon(
-                onPressed: _checking ? null : _check,
-                icon: _checking
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.search, size: 18),
-                label: const Text('Check TransferVerify'),
+            else
+              ListenableBuilder(
+                listenable: Listenable.merge([_check, widget.guardianPhoneController]),
+                builder: (context, _) {
+                  final check = _check;
+                  final results = check.results;
+                  final stale = results != null && !check.isCurrentFor(widget.guardianPhoneController.text);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: check.checking
+                            ? null
+                            : () => check.run(api, widget.membership, widget.guardianPhoneController.text),
+                        icon: check.checking
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.search, size: 18),
+                        label: const Text('Check TransferVerify'),
+                      ),
+                      if (check.error != null) ...[
+                        const SizedBox(height: 10),
+                        Text(check.error!, style: TextStyle(color: theme.colorScheme.error)),
+                      ],
+                      if (stale) ...[
+                        const SizedBox(height: 10),
+                        const Text('The guardian phone has changed since this check. It will be checked again.'),
+                      ] else if (results != null) ...[
+                        const SizedBox(height: 14),
+                        if (!check.inNetwork)
+                          const Text(
+                            'Your school has not joined an association network yet, so there was nothing to check '
+                            'against. The owner can join one under TransferVerify.',
+                          )
+                        else if (results.isEmpty)
+                          const Text('No matches found for this phone number.')
+                        else
+                          for (final candidate in results) ...[
+                            _CandidateTile(
+                              candidate: candidate,
+                              requested: check.requested.contains(candidate.transferAlertId),
+                              onAsk: () => check.ask(api, widget.membership, candidate),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                      ],
+                    ],
+                  );
+                },
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-              ],
-              if (_results != null) ...[
-                const SizedBox(height: 14),
-                if (_results!.isEmpty)
-                  const Text('No matches found for this phone number.')
-                else
-                  for (final candidate in _results!) ...[
-                    _CandidateTile(
-                      candidate: candidate,
-                      requested: _requested.contains(candidate.transferAlertId),
-                      onAsk: () => _ask(candidate),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-              ],
-            ],
           ],
         ),
       ),

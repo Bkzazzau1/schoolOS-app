@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../proprietor/data/staff_server_api.dart';
 import '../../transferverify/data/transfer_verify_network_api.dart';
+import '../../transferverify/presentation/transfer_verify_admission_check.dart';
 import '../../transferverify/presentation/transfer_verify_identity_check_card.dart';
 import '../data/administrator_registration_demo_data.dart';
 import '../data/administrator_registration_repository.dart';
@@ -40,6 +41,8 @@ class _AdministratorRegistrationPageState
   final _guardianPhone = TextEditingController();
   final _guardianEmail = TextEditingController();
 
+  final _transferCheck = TransferVerifyAdmissionCheck();
+
   StudentRegistrationRecord? _record;
   RegistrationPermissions? _permissions;
   bool _loading = true;
@@ -77,6 +80,7 @@ class _AdministratorRegistrationPageState
     _guardian.dispose();
     _guardianPhone.dispose();
     _guardianEmail.dispose();
+    _transferCheck.dispose();
     super.dispose();
   }
 
@@ -159,6 +163,11 @@ class _AdministratorRegistrationPageState
   Future<void> _save({required bool complete}) async {
     if (_saving) return;
     setState(() => _saving = true);
+    if (complete && !await _clearedByTransferVerify()) {
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
+    if (!mounted) return;
     final draft = _draftFromForm();
     final result = complete
         ? await widget.repository.completeRegistration(draft)
@@ -173,6 +182,59 @@ class _AdministratorRegistrationPageState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(result.message)),
     );
+  }
+
+  /// No student is admitted without the TransferVerify check having been
+  /// run for this guardian phone. It runs here by itself, so it cannot be
+  /// forgotten. What the school does with the answer stays the school's own
+  /// decision: a phone match is a candidate, never a verdict, so the person
+  /// registering may still go on - but only after seeing it.
+  ///
+  /// With no connected server (demo data, or a device that is offline) there
+  /// is nothing to ask, and registration is never held hostage to that: the
+  /// person is told plainly that the check did not happen.
+  Future<bool> _clearedByTransferVerify() async {
+    final api = TransferVerifyNetworkScope.maybeOf(context);
+    final phone = _guardianPhone.text.trim();
+    if (api == null || phone.isEmpty) return true;
+    if (!_transferCheck.isCurrentFor(phone)) {
+      await _transferCheck.run(api, widget.repository.activeMembership, phone);
+    }
+    if (!mounted) return false;
+    if (_transferCheck.error != null) {
+      return await _confirm(
+        title: 'TransferVerify could not be checked',
+        message: 'The check did not go through, so this guardian phone has not been looked up in your '
+            'association network.\n\n${_transferCheck.error}',
+        proceed: 'Register without the check',
+      );
+    }
+    final matches = _transferCheck.results ?? const [];
+    if (matches.isEmpty) return true;
+    final schools = {for (final match in matches) match.sourceSchoolName}.join(', ');
+    return await _confirm(
+      title: 'TransferVerify found a possible match',
+      message: 'This guardian phone matches an unresolved case published by $schools. A phone match is only a '
+          'candidate - it does not prove this is the same family.\n\nYou can go back and ask the school to '
+          'verify from the TransferVerify card before deciding.',
+      proceed: 'Register anyway',
+    );
+  }
+
+  Future<bool> _confirm({required String title, required String message, required String proceed}) async {
+    final answer = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(proceed)),
+          FilledButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Go back and review')),
+        ],
+      ),
+    );
+    return answer ?? false;
   }
 
   @override
@@ -256,6 +318,7 @@ class _AdministratorRegistrationPageState
               membership: membership,
               api: TransferVerifyNetworkScope.maybeOf(context),
               guardianPhoneController: _guardianPhone,
+              check: _transferCheck,
             ),
             if (record.credentialsProvisioned &&
                 record.canonicalStudentId.isNotEmpty) ...[

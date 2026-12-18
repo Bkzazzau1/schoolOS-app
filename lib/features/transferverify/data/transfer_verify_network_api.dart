@@ -17,16 +17,27 @@ class TransferVerifyNetworkApi {
 
   Map<String, String> _who(SchoolMembership membership) => {'membership': membership.id};
 
-  Future<List<TransferVerifyCandidateMatch>> matchByPhone(SchoolMembership membership, String phone) async {
+  Future<List<TransferVerifyCandidateMatch>> matchByPhone(SchoolMembership membership, String phone) async =>
+      (await checkAdmission(membership, phone)).candidates;
+
+  /// The admission check: the candidates, plus whether this school is in any
+  /// association network at all - without that, "no matches" would be
+  /// indistinguishable from "there was nothing to check against".
+  Future<TransferVerifyAdmissionAnswer> checkAdmission(SchoolMembership membership, String phone) async {
     final data = await _api.post(
       'schools/${membership.schoolId}/transferverify/network/match/',
       body: {..._who(membership), 'phone': phone},
     );
     final map = Map<String, dynamic>.from(data as Map);
-    return [
-      for (final item in (map['candidates'] as List? ?? const []))
-        TransferVerifyCandidateMatch.fromJson(Map<String, Object?>.from(item as Map)),
-    ];
+    final associations = map['associations'];
+    return TransferVerifyAdmissionAnswer(
+      candidates: [
+        for (final item in (map['candidates'] as List? ?? const []))
+          TransferVerifyCandidateMatch.fromJson(Map<String, Object?>.from(item as Map)),
+      ],
+      // An older server does not say; assume a network rather than claim there is none.
+      inNetwork: associations is! num || associations > 0,
+    );
   }
 
   Future<TransferVerificationRequestRecord> sendRequest(

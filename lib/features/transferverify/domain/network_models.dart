@@ -102,3 +102,14 @@ class TransferVerificationRequestRecord {
     );
   }
 }
+
+/// What one admission check came back with.
+class TransferVerifyAdmissionAnswer {
+  const TransferVerifyAdmissionAnswer({required this.candidates, required this.inNetwork});
+
+  final List<TransferVerifyCandidateMatch> candidates;
+
+  /// False when this school has not joined any association network, so no
+  /// other school's cases could have been looked at.
+  final bool inNetwork;
+}
