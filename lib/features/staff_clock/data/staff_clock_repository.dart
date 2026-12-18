@@ -105,16 +105,36 @@ class StaffClockRepository {
     return lines;
   }
 
-  Map<String, Object?> _press(String which, DateTime at, ClockCheck check, ClockPosition? position, StaffClockPlace? place) => {
+  Map<String, Object?> _press(
+    String which,
+    DateTime at,
+    ClockCheck check,
+    ClockPosition? position,
+    StaffClockPlace? place,
+    List<ClockWifi>? wifiHeard,
+    String deviceId,
+  ) =>
+      {
         '${which}At': at.toUtc().toIso8601String(),
         '${which}VerifiedBy': check.wire,
         '${which}Place': position?.toJson(),
+        // Every router the phone could hear. The server says whether the school's
+        // was one of them and keeps only that answer. Null: the phone could not look.
+        '${which}WifiHeard': wifiHeard == null
+            ? null
+            : [for (final router in wifiHeard.take(60)) {'bssid': router.bssid, 'level': router.level}],
+        '${which}Device': deviceId,
         // The phone's own working-out, shown until the server replaces it with its own.
         '${which}DistanceM': position == null || place == null ? null : place.metresFrom(position),
         '${which}AtSchool': position == null || place == null ? null : place.holds(position),
       };
 
-  Future<void> clockIn({required ClockCheck check, ClockPosition? position}) async {
+  Future<void> clockIn({
+    required ClockCheck check,
+    ClockPosition? position,
+    List<ClockWifi>? wifiHeard,
+    String deviceId = '',
+  }) async {
     final membership = _session.requireActiveMembership();
     if (!staffClockRoleClocks(membership.role)) {
       throw const StaffClockRefused('This login does not clock in.');
@@ -128,12 +148,17 @@ class StaffClockRepository {
     final payload = <String, Object?>{
       'id': id,
       'date': date,
-      ..._press('in', now, check, position, await place()),
+      ..._press('in', now, check, position, await place(), wifiHeard, deviceId),
     };
     await _save(id, payload, existing: null);
   }
 
-  Future<void> clockOut({required ClockCheck check, ClockPosition? position}) async {
+  Future<void> clockOut({
+    required ClockCheck check,
+    ClockPosition? position,
+    List<ClockWifi>? wifiHeard,
+    String deviceId = '',
+  }) async {
     final membership = _session.requireActiveMembership();
     final now = _clock();
     final id = '${membership.id}_${dateOf(now)}';
@@ -143,7 +168,7 @@ class StaffClockRepository {
 
     final payload = <String, Object?>{
       ...existing.payload,
-      ..._press('out', now, check, position, await place()),
+      ..._press('out', now, check, position, await place(), wifiHeard, deviceId),
     };
     await _save(id, payload, existing: existing);
   }

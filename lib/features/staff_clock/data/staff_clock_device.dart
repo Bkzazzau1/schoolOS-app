@@ -1,6 +1,10 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:wifi_scan/wifi_scan.dart';
 
 import '../domain/staff_clock_models.dart';
 
@@ -29,14 +33,29 @@ class ClockPositionAnswer {
 abstract class StaffClockDevice {
   Future<ClockIdentityAnswer> confirmIdentity(String reason);
   Future<ClockPositionAnswer> position();
+
+  /// Every Wi-Fi router the phone can hear right now, strongest first - it
+  /// does not have to be connected to any of them. Null when the phone could
+  /// not look (Wi-Fi or location off, or not an Android phone).
+  Future<List<ClockWifi>?> wifiInRange();
+
+  /// This installation's own id: made up once, kept in the phone's secure
+  /// storage, and telling the school nothing about the phone except that it
+  /// is the same one as last time.
+  Future<String> deviceId();
 }
 
 /// The real phone. The fingerprint is checked by the phone's own system
 /// screen; the app is only ever told yes or no, and never sees a fingerprint.
 class PhoneStaffClockDevice implements StaffClockDevice {
-  PhoneStaffClockDevice({LocalAuthentication? auth}) : _auth = auth ?? LocalAuthentication();
+  PhoneStaffClockDevice({LocalAuthentication? auth, FlutterSecureStorage? storage})
+      : _auth = auth ?? LocalAuthentication(),
+        _storage = storage ?? const FlutterSecureStorage();
 
   final LocalAuthentication _auth;
+  final FlutterSecureStorage _storage;
+
+  static const _deviceKey = 'staff_clock_device_id';
 
   static const _noLock =
       'This phone has no fingerprint or screen lock set. Add one in the phone\'s Settings, then try again.';
@@ -102,10 +121,52 @@ class PhoneStaffClockDevice implements StaffClockDevice {
             : const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)),
       );
       return ClockPositionAnswer.found(
-        ClockPosition(lat: found.latitude, lng: found.longitude, accuracyM: found.accuracy.round()),
+        ClockPosition(
+          lat: found.latitude,
+          lng: found.longitude,
+          accuracyM: found.accuracy.round(),
+          mocked: found.isMocked,
+        ),
       );
     } catch (_) {
       return const ClockPositionAnswer.unavailable('The phone could not find its position in time.');
+    }
+  }
+
+  @override
+  Future<List<ClockWifi>?> wifiInRange() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      final scan = WiFiScan.instance;
+      // Android only lets an app see nearby routers with the location permission,
+      // so it is asked for here if the person has not been asked already.
+      if (await scan.canStartScan(askPermissions: true) == CanStartScan.yes && await scan.startScan()) {
+        // A fresh scan takes a few seconds. If Android refuses one (it limits how
+        // often an app may scan), its own most recent results are read instead.
+        await scan.onScannedResultsAvailable.first.timeout(const Duration(seconds: 6), onTimeout: () => const []);
+      }
+      if (await scan.canGetScannedResults(askPermissions: false) != CanGetScannedResults.yes) return null;
+      final heard = [
+        for (final point in await scan.getScannedResults())
+          if (point.bssid.isNotEmpty) ClockWifi(bssid: point.bssid.toLowerCase(), name: point.ssid, level: point.level),
+      ]..sort((a, b) => (b.level ?? -200).compareTo(a.level ?? -200));
+      return heard;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<String> deviceId() async {
+    try {
+      final kept = await _storage.read(key: _deviceKey);
+      if (kept != null && kept.isNotEmpty) return kept;
+      final random = Random.secure();
+      final made = [for (var i = 0; i < 16; i++) random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+      await _storage.write(key: _deviceKey, value: made);
+      return made;
+    } catch (_) {
+      return '';
     }
   }
 }

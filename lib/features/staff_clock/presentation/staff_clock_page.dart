@@ -47,6 +47,7 @@ class _StaffClockPageState extends State<StaffClockPage> with SyncRefresh<StaffC
   ClockPosition? _newSpot;
   int? _radius;
   String? _resumes;
+  List<ClockWifi>? _wifi;
 
   @override
   void initState() {
@@ -93,10 +94,12 @@ class _StaffClockPageState extends State<StaffClockPage> with SyncRefresh<StaffC
         return;
       }
       final where = await _device.position();
+      final heard = await _device.wifiInRange();
+      final phone = await _device.deviceId();
       if (arriving) {
-        await _repository.clockIn(check: check, position: where.position);
+        await _repository.clockIn(check: check, position: where.position, wifiHeard: heard, deviceId: phone);
       } else {
-        await _repository.clockOut(check: check, position: where.position);
+        await _repository.clockOut(check: check, position: where.position, wifiHeard: heard, deviceId: phone);
       }
       await _load();
       final press = arriving ? _snapshot?.today?.arrived : _snapshot?.today?.left;
@@ -131,6 +134,47 @@ class _StaffClockPageState extends State<StaffClockPage> with SyncRefresh<StaffC
     }
   }
 
+  Future<void> _addWifi(List<ClockWifi> registered) async {
+    setState(() => _busy = true);
+    final heard = await _device.wifiInRange();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (heard == null) {
+      _say('This phone could not look for Wi-Fi. Turn on Wi-Fi and Location, then try again.', problem: true, aboutPlace: true);
+      return;
+    }
+    final known = {for (final router in registered) router.bssid};
+    final fresh = heard.where((router) => !known.contains(router.bssid)).toList();
+    if (fresh.isEmpty) {
+      _say('No other Wi-Fi is in range of this phone right now.', problem: true, aboutPlace: true);
+      return;
+    }
+    final picked = await showDialog<ClockWifi>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Which one is the school\'s?'),
+        children: [
+          for (final router in fresh)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(router),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.wifi_rounded),
+                title: Text(router.label),
+                subtitle: Text([router.strength, 'Router ${router.bssid}'].where((part) => part.isNotEmpty).join(' · ')),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _wifi = [...registered, picked];
+        _said = null;
+      });
+    }
+  }
+
   Future<void> _pickResumption(String current) async {
     final parts = current.split(':');
     final picked = await showTimePicker(
@@ -155,11 +199,13 @@ class _StaffClockPageState extends State<StaffClockPage> with SyncRefresh<StaffC
         lng: lng,
         radiusM: _radius ?? current?.radiusM ?? 200,
         resumesAt: _resumes ?? current?.resumesAt ?? '',
+        wifi: _wifi ?? current?.wifi ?? const [],
       ));
       setState(() {
         _newSpot = null;
         _radius = null;
         _resumes = null;
+        _wifi = null;
       });
       await _load();
       _say('School location saved.', aboutPlace: true);
@@ -214,7 +260,10 @@ class _StaffClockPageState extends State<StaffClockPage> with SyncRefresh<StaffC
       headline = 'Not clocked in today';
       detail = snapshot.place == null
           ? 'Press the button and confirm with this phone\'s fingerprint.'
-          : 'Press the button at school and confirm with this phone\'s fingerprint.';
+          : snapshot.place!.checksWifi
+              ? 'Press the button at school, with this phone\'s Wi-Fi switched on, and confirm with your fingerprint. '
+                  'The school checks that its Wi-Fi is in range. You do not need the Wi-Fi password.'
+              : 'Press the button at school and confirm with this phone\'s fingerprint.';
     } else if (today.left == null) {
       headline = 'Clocked in at ${today.arrived.time}';
       detail = today.arrived.placeLabel;
@@ -364,7 +413,8 @@ class _StaffClockPageState extends State<StaffClockPage> with SyncRefresh<StaffC
     final place = snapshot.place;
     final radius = _radius ?? place?.radiusM ?? 200;
     final resumes = _resumes ?? place?.resumesAt ?? '';
-    final changed = _newSpot != null || _radius != null || _resumes != null;
+    final wifi = _wifi ?? place?.wifi ?? const <ClockWifi>[];
+    final changed = _newSpot != null || _radius != null || _resumes != null || _wifi != null;
     final hasSpot = _newSpot != null || place != null;
 
     return Card(
@@ -409,7 +459,36 @@ class _StaffClockPageState extends State<StaffClockPage> with SyncRefresh<StaffC
                 TextButton(onPressed: () => _pickResumption(resumes), child: Text(resumes.isEmpty ? 'Set' : 'Change')),
               ],
             ),
-            const SizedBox(height: 8),
+            const Divider(height: 24),
+            Text('The school\'s Wi-Fi', style: text.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              wifi.isEmpty
+                  ? 'Not set. Add the school\'s router and every clock-in is checked against it: the phone must be in '
+                      'range of that exact router. Staff do not need its password, and the router does not need internet.'
+                  : 'Every clock-in is checked for ${wifi.length == 1 ? 'this router' : 'one of these routers'} being in range. '
+                      'A different router with the same name does not count.',
+              style: text.bodySmall,
+            ),
+            for (final router in wifi)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: const Icon(Icons.wifi_rounded),
+                title: Text(router.label),
+                subtitle: Text('Router ${router.bssid}'),
+                trailing: IconButton(
+                  tooltip: 'Remove ${router.label}',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => setState(() => _wifi = wifi.where((item) => item.bssid != router.bssid).toList()),
+                ),
+              ),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _addWifi(wifi),
+              icon: const Icon(Icons.wifi_find_rounded),
+              label: const Text('Add a Wi-Fi this phone can hear'),
+            ),
+            const SizedBox(height: 12),
             FilledButton(
               onPressed: changed && hasSpot ? _savePlace : null,
               child: const Text('Save'),

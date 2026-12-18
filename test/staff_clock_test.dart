@@ -35,6 +35,17 @@ class FakeDevice implements StaffClockDevice {
 
   @override
   Future<ClockPositionAnswer> position() async => where;
+
+  List<ClockWifi>? heard = const [
+    ClockWifi(bssid: 'a4:91:b1:0c:22:fe', name: 'BrightGate Staff', level: -52),
+    ClockWifi(bssid: '10:fe:ed:aa:bb:cc', name: 'Neighbour', level: -80),
+  ];
+
+  @override
+  Future<List<ClockWifi>?> wifiInRange() async => heard;
+
+  @override
+  Future<String> deviceId() async => 'phone-1';
 }
 
 void main() {
@@ -141,12 +152,12 @@ void main() {
       final snapshot = await repository().load();
       final notes = snapshot.today!.notesFor(snapshot.place).join(' | ');
       expect(notes, contains('km from school'));
-      expect(notes, contains('Screen lock, not fingerprint'));
+      expect(notes, contains('screen lock, not fingerprint'));
 
       final late = StaffClockDay.maybeFromJson({
         'id': 'x', 'date': '2026-09-14', 'inAt': '2026-09-14T06:00:00Z', 'inVerifiedBy': 'biometric', 'inSentLate': true,
       })!;
-      expect(late.notesFor(gate).join(), contains('Sent later'));
+      expect(late.notesFor(gate).join(), contains('offline, time is the phone\'s own'));
     });
 
     test('with no position nothing is claimed about where the person was', () async {
@@ -155,6 +166,70 @@ void main() {
       final today = (await repository().load()).today!;
       expect(today.arrived.atSchool, isNull);
       expect(today.arrived.placeLabel, 'Place not checked');
+    });
+  });
+
+  group('making it hard to cheat', () {
+    test('a press carries every router the phone could hear and the phone\'s own id', () async {
+      await repository().clockIn(
+        check: ClockCheck.biometric,
+        position: const ClockPosition(lat: 10.5109, lng: 7.4168, accuracyM: 12, mocked: true),
+        wifiHeard: const [ClockWifi(bssid: 'a4:91:b1:0c:22:fe', name: 'BrightGate Staff', level: -52)],
+        deviceId: 'phone-1',
+      );
+      final sent = (await db.pendingMutations(tenantId: 'school-1')).single.payload;
+      expect(sent['inWifiHeard'], [
+        {'bssid': 'a4:91:b1:0c:22:fe', 'level': -52},
+      ]);
+      expect(sent['inDevice'], 'phone-1');
+      expect((sent['inPlace']! as Map)['mocked'], isTrue);
+    });
+
+    test('a phone that could not look for Wi-Fi says so instead of sending an empty list', () async {
+      await repository().clockIn(check: ClockCheck.biometric);
+      final sent = (await db.pendingMutations(tenantId: 'school-1')).single.payload;
+      expect(sent.containsKey('inWifiHeard'), isTrue);
+      expect(sent['inWifiHeard'], isNull);
+    });
+
+    test('everything the server flags is said in plain words', () {
+      final day = StaffClockDay.maybeFromJson({
+        'id': 'x',
+        'date': '2026-09-14',
+        'inAt': '2026-09-14T06:00:00Z',
+        'inVerifiedBy': 'biometric',
+        'inAtSchool': true,
+        'inWifi': 'not_seen',
+        'inMocked': true,
+        'inNewDevice': true,
+        'inSharedWith': 'Musa Driver',
+        'outAt': '2026-09-14T14:00:00Z',
+        'outVerifiedBy': 'biometric',
+        'outAtSchool': true,
+        'outWifi': 'not_checked',
+      })!;
+      expect(day.notesFor(gate), [
+        'Clocked in away from the school Wi-Fi',
+        'Clocked in with a fake-location app on',
+        'Clocked in on the same phone as Musa Driver',
+        'Clocked in on a different phone from last time',
+        'Clocked out without checking for the school Wi-Fi',
+      ]);
+    });
+
+    test('a clean day at school on the usual phone has nothing to look at', () {
+      final day = StaffClockDay.maybeFromJson({
+        'id': 'x', 'date': '2026-09-14', 'inAt': DateTime(2026, 9, 14, 7, 10).toUtc().toIso8601String(),
+        'inVerifiedBy': 'biometric', 'inAtSchool': true, 'inWifi': 'seen',
+      })!;
+      expect(day.notesFor(gate), isEmpty);
+    });
+
+    test('staff are told the school checks Wi-Fi without being sent the router', () async {
+      await fromServer('staff_clock_place', 'school', {'id': 'school', 'lat': 10.5, 'lng': 7.4, 'radiusM': 200, 'checksWifi': true});
+      final place = (await repository().load()).place!;
+      expect(place.checksWifi, isTrue);
+      expect(place.wifi, isEmpty);
     });
   });
 
@@ -289,6 +364,38 @@ void main() {
       await tester.pumpAndSettle();
       final place = await tester.runAsync(() => repository().place());
       expect((place!.lat, place.radiusM), (carPark.lat, 200));
+    });
+
+    testWidgets('the administrator registers the school\'s router from the ones the phone can hear', (tester) async {
+      await tester.runAsync(placeIsSet);
+      await open(tester, admin);
+      await tester.scrollUntilVisible(find.text('Add a Wi-Fi this phone can hear'), 300);
+      await tester.ensureVisible(find.text('Add a Wi-Fi this phone can hear'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a Wi-Fi this phone can hear'));
+      await tester.pumpAndSettle();
+      expect(find.text('Which one is the school\'s?'), findsOneWidget);
+      expect(find.text('Neighbour'), findsOneWidget);
+      await tester.tap(find.text('BrightGate Staff'));
+      await tester.pumpAndSettle();
+      expect(find.text('Router a4:91:b1:0c:22:fe'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final place = await tester.runAsync(() => repository().place());
+      expect(place!.wifi.single.bssid, 'a4:91:b1:0c:22:fe');
+      expect(place.checksWifi, isTrue);
+    });
+
+    testWidgets('the screen sends the Wi-Fi reading and the phone id with the press', (tester) async {
+      await open(tester, teacher);
+      await tester.tap(find.byIcon(Icons.fingerprint_rounded));
+      await tester.pumpAndSettle();
+      final sent = (await tester.runAsync(() => db.pendingMutations(tenantId: 'school-1')))!.single.payload;
+      expect((sent['inWifiHeard']! as List).length, 2);
+      expect(sent['inDevice'], 'phone-1');
     });
   });
 }

@@ -21,13 +21,46 @@ enum ClockCheck {
 
 /// Where the phone was, once, at the moment of a press.
 class ClockPosition {
-  const ClockPosition({required this.lat, required this.lng, this.accuracyM});
+  const ClockPosition({required this.lat, required this.lng, this.accuracyM, this.mocked = false});
 
   final double lat;
   final double lng;
   final int? accuracyM;
 
-  Map<String, Object?> toJson() => {'lat': lat, 'lng': lng, 'accuracyM': accuracyM};
+  /// The phone says this position came from a fake-location app, not its GPS.
+  final bool mocked;
+
+  Map<String, Object?> toJson() => {'lat': lat, 'lng': lng, 'accuracyM': accuracyM, 'mocked': mocked};
+}
+
+/// A Wi-Fi router, known by its hardware address. A home router or a phone
+/// hotspot can copy a network's name; it does not have the same address.
+class ClockWifi {
+  const ClockWifi({required this.bssid, this.name = '', this.level});
+
+  final String bssid;
+  final String name;
+
+  /// Signal strength in dBm when the phone heard it (nearer to 0 is stronger).
+  final int? level;
+
+  String get label => name.isEmpty ? 'Hidden network' : name;
+
+  String get strength => switch (level) {
+        null => '',
+        >= -60 => 'Strong signal',
+        >= -75 => 'Fair signal',
+        _ => 'Weak signal',
+      };
+
+  Map<String, Object?> toJson() => {'bssid': bssid, 'name': name};
+
+  static List<ClockWifi> listFromJson(Object? raw) => [
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map && item['bssid'] is String)
+              ClockWifi(bssid: item['bssid'] as String, name: item['name'] as String? ?? ''),
+      ];
 }
 
 /// Where the school is, how near counts as being there, and when the day starts.
@@ -38,7 +71,16 @@ class StaffClockPlace {
     required this.radiusM,
     this.resumesAt = '',
     this.setByName = '',
+    this.wifi = const [],
+    this.checksWifi = false,
   });
+
+  /// The school's own routers. Only school leadership is sent this list.
+  final List<ClockWifi> wifi;
+
+  /// Whether the school checks for its Wi-Fi at each press. Staff are told
+  /// that much, and not which router it is.
+  final bool checksWifi;
 
   final double lat;
   final double lng;
@@ -65,6 +107,8 @@ class StaffClockPlace {
       radiusM: radius.toInt(),
       resumesAt: json?['resumesAt'] as String? ?? '',
       setByName: json?['setByName'] as String? ?? '',
+      wifi: ClockWifi.listFromJson(json?['wifi']),
+      checksWifi: json?['checksWifi'] == true || ClockWifi.listFromJson(json?['wifi']).isNotEmpty,
     );
   }
 
@@ -74,6 +118,7 @@ class StaffClockPlace {
         'lng': lng,
         'radiusM': radiusM,
         'resumesAt': resumesAt,
+        'wifi': [for (final router in wifi) router.toJson()],
       };
 }
 
@@ -95,7 +140,25 @@ class StaffClockPress {
     this.atSchool,
     this.distanceM,
     this.sentLate = false,
+    this.wifi,
+    this.mocked = false,
+    this.newDevice = false,
+    this.sharedWith = '',
   });
+
+  /// The server's answer about the school Wi-Fi: 'seen', 'not_seen',
+  /// 'not_checked', or null when the school has registered none (or the
+  /// server has not answered yet).
+  final String? wifi;
+
+  /// A fake-location app was supplying the phone's position.
+  final bool mocked;
+
+  /// Not the phone this person clocked with last time.
+  final bool newDevice;
+
+  /// Whoever else clocked with this same phone today, or empty.
+  final String sharedWith;
 
   /// In the phone's own time zone.
   final DateTime at;
@@ -131,6 +194,10 @@ class StaffClockPress {
       atSchool: json['${which}AtSchool'] as bool?,
       distanceM: distance is num ? distance.toInt() : null,
       sentLate: json['${which}SentLate'] == true,
+      wifi: json['${which}Wifi'] as String?,
+      mocked: json['${which}Mocked'] == true,
+      newDevice: json['${which}NewDevice'] == true,
+      sharedWith: json['${which}SharedWith'] as String? ?? '',
     );
   }
 }
@@ -180,10 +247,20 @@ class StaffClockDay {
   /// What a person reviewing the day should notice, in plain words.
   List<String> notesFor(StaffClockPlace? place) => [
         if (lateFor(place)) 'After ${place!.resumesAt}',
-        if (arrived.atSchool == false) 'Clocked in ${arrived.placeLabel}',
-        if (left?.atSchool == false) 'Clocked out ${left!.placeLabel}',
-        if (arrived.sentLate || (left?.sentLate ?? false)) 'Sent later, time is the phone\'s own',
-        if (arrived.check == ClockCheck.deviceLock || left?.check == ClockCheck.deviceLock) 'Screen lock, not fingerprint',
+        ..._pressNotes(arrived, 'Clocked in', place),
+        if (left != null) ..._pressNotes(left!, 'Clocked out', place),
+      ];
+
+  static List<String> _pressNotes(StaffClockPress press, String did, StaffClockPlace? place) => [
+        if (press.wifi == 'not_seen') '$did away from the school Wi-Fi',
+        if (press.wifi == 'not_checked') '$did without checking for the school Wi-Fi',
+        if (press.atSchool == false) '$did ${press.placeLabel}',
+        if (press.atSchool == null && place != null) '$did with no position',
+        if (press.mocked) '$did with a fake-location app on',
+        if (press.sharedWith.isNotEmpty) '$did on the same phone as ${press.sharedWith}',
+        if (press.newDevice) '$did on a different phone from last time',
+        if (press.sentLate) '$did offline, time is the phone\'s own',
+        if (press.check == ClockCheck.deviceLock) '$did with screen lock, not fingerprint',
       ];
 
   static StaffClockDay? maybeFromJson(Map<String, Object?> json, {bool confirmed = true}) {
