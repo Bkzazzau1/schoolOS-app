@@ -164,7 +164,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
               ),
             ),
             _metric('Net salary', _money(profile.netMonthly)),
-            _metric('Attendance', '${profile.attendance.presentPercent}%'),
+            _metric('Attendance', profile.attendance.presentLabel),
             _metric('Classes taught', '$periodsPerWeek'),
           ],
         ),
@@ -281,7 +281,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
         children: [
           _sectionHead('Attendance & leave', 'Operational attendance and approved leave record.', 'Current term'),
           _infoGrid([
-            ('Attendance', '${p.attendance.presentPercent}%'),
+            ('Attendance', p.attendance.presentLabel),
             ('Late arrivals', '${p.attendance.lateArrivals}'),
             ('Approved leave', '${p.attendance.approvedLeaveDays} days'),
             ('Unapproved absence', '${p.attendance.unapprovedAbsence}'),

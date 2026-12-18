@@ -133,7 +133,14 @@ class TeacherAttendanceSummary {
     this.lateArrivals = 0,
     this.approvedLeaveDays = 0,
     this.unapprovedAbsence = 0,
+    this.hasRecord = false,
   });
+
+  /// False until the office has taken this teacher's attendance at least once.
+  final bool hasRecord;
+
+  /// Never a made-up 0% when nothing has been recorded.
+  String get presentLabel => hasRecord || presentPercent > 0 ? '$presentPercent%' : 'Not recorded';
 
   final int presentPercent;
   final int lateArrivals;

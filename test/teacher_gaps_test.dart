@@ -6,6 +6,7 @@ import 'package:schoolos_app/features/administrator/data/administrator_students_
 import 'package:schoolos_app/features/teacher/data/teacher_dashboard_repository.dart';
 import 'package:schoolos_app/features/teacher/data/teacher_roster.dart';
 import 'package:schoolos_app/features/teacher/data/teacher_students_repository.dart';
+import 'package:schoolos_app/features/teacher/domain/teacher_profile_models.dart';
 import 'package:schoolos_app/features/teacher/domain/teacher_timetable_models.dart';
 import 'package:schoolos_app/shared/models/school_membership.dart';
 
@@ -142,5 +143,11 @@ void main() {
       expect(bola.hasAttendance, isFalse);
       expect(bola.attendanceLabel, 'Not marked yet');
     });
+  });
+
+  test('a teacher whose attendance was never taken is not shown a made-up 0%', () {
+    expect(const TeacherAttendanceSummary().presentLabel, 'Not recorded');
+    expect(const TeacherAttendanceSummary(hasRecord: true).presentLabel, '0%');
+    expect(const TeacherAttendanceSummary(presentPercent: 96).presentLabel, '96%');
   });
 }

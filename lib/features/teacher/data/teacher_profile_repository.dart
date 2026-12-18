@@ -255,6 +255,7 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
       final expected = record.payload['expected'] as int? ?? 0;
       final present = record.payload['present'] as int? ?? 0;
       return TeacherAttendanceSummary(
+        hasRecord: expected > 0,
         presentPercent: expected == 0 ? 0 : ((present / expected) * 100).round(),
         lateArrivals: record.payload['late'] as int? ?? 0,
         approvedLeaveDays: record.payload['leave'] as int? ?? 0,
