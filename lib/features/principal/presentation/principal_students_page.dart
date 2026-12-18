@@ -164,7 +164,7 @@ class _PrincipalStudentsPageState extends State<PrincipalStudentsPage> with Sync
       ('Active students', '${students.length}', 'Current Secondary section'),
       ('At risk', '${students.where((s) => s.risk == PrincipalStudentRisk.atRisk).length}', 'Flagged from real evidence'),
       ('Watch list', '${students.where((s) => s.risk == PrincipalStudentRisk.watch).length}', 'Needs monitoring'),
-      ('Attendance risk', '${students.where((s) => s.hasAttendance && s.attendance < 85).length}', 'Below 85%'),
+      ('Attendance risk', '${students.where((s) => s.isAttendanceRisk).length}', 'Below 85%'),
       ('Behaviour flags', '${students.where((s) => s.behaviour == PrincipalStudentBehaviour.needsAttention).length}', 'Needs attention'),
     ];
     final cards = data.map((row) => Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(row.$1), const SizedBox(height: 4), Text(row.$2, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)), Text(row.$3, style: Theme.of(context).textTheme.bodySmall)]))));

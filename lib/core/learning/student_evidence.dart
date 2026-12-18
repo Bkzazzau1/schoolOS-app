@@ -46,3 +46,24 @@ Future<Map<String, int>> studentAttendanceRates(LocalDatabase database, String s
     for (final entry in marked.entries) entry.key: ((attended[entry.key] ?? 0) * 100 / entry.value).round(),
   };
 }
+
+/// How many submitted lesson registers have marked each student at all. A rate drawn from one or
+/// two lessons says little, so callers use this to decide whether a rate is worth acting on.
+Future<Map<String, int>> studentMarkedLessons(LocalDatabase database, String schoolId) async {
+  final records = await database.getLocalRecords(tenantId: schoolId, entityType: 'teacher_lesson_attendance_register');
+  final marked = <String, int>{};
+  for (final record in records) {
+    final state = record.payload['state'] as String? ?? record.payload['submissionState'] as String? ?? 'draft';
+    if (state == 'draft') continue;
+    for (final raw in (record.payload['entries'] as List? ?? const [])) {
+      if (raw is! Map) continue;
+      final studentId = raw['studentId'] as String? ?? '';
+      if (studentId.isEmpty || (raw['status'] as String? ?? 'unmarked') == 'unmarked') continue;
+      marked[studentId] = (marked[studentId] ?? 0) + 1;
+    }
+  }
+  return marked;
+}
+
+/// Fewer marked lessons than this is too little to call a student an attendance concern.
+const minimumLessonsForAttendanceConcern = 5;

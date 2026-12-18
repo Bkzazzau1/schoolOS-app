@@ -74,15 +74,18 @@ class PrincipalStudentsRepository {
     AdministratorStudentRecord s,
     Map<String, int> averages,
     Map<String, int> attendance,
+    Map<String, int> markedLessons,
   ) {
     final hasAverage = averages.containsKey(s.id);
     final hasAttendance = attendance.containsKey(s.id);
     final average = averages[s.id] ?? 0;
     final rate = attendance[s.id] ?? 0;
+    // One absence in a couple of lessons is not a pattern; wait for enough marked lessons.
+    final enough = (markedLessons[s.id] ?? 0) >= minimumLessonsForAttendanceConcern;
     // Flagged only from real evidence: a low average or a low share of marked lessons attended.
-    final risk = (hasAverage && average < 40) || (hasAttendance && rate < 70)
+    final risk = (hasAverage && average < 40) || (hasAttendance && enough && rate < 70)
         ? PrincipalStudentRisk.atRisk
-        : (hasAverage && average < 50) || (hasAttendance && rate < 85)
+        : (hasAverage && average < 50) || (hasAttendance && enough && rate < 85)
             ? PrincipalStudentRisk.watch
             : PrincipalStudentRisk.stable;
     return PrincipalStudentSummary(
@@ -93,6 +96,7 @@ class PrincipalStudentsRepository {
       attendance: rate,
       hasAverage: hasAverage,
       hasAttendance: hasAttendance,
+      enoughAttendanceEvidence: enough,
       trend: 0,
       behaviour: PrincipalStudentBehaviour.good,
       risk: risk,
@@ -113,7 +117,8 @@ class PrincipalStudentsRepository {
     final register = await _secondaryRegister();
     final averages = await studentAverages(_localDatabase, membership.schoolId);
     final attendance = await studentAttendanceRates(_localDatabase, membership.schoolId);
-    final summaries = [for (final s in register) _summaryOf(s, averages, attendance)]..sort((a, b) => a.id.compareTo(b.id));
+    final marked = await studentMarkedLessons(_localDatabase, membership.schoolId);
+    final summaries = [for (final s in register) _summaryOf(s, averages, attendance, marked)]..sort((a, b) => a.id.compareTo(b.id));
     final classOptions = {for (final s in summaries) s.className}.toList()..sort();
     return PrincipalStudentsSnapshot(
       students: summaries,
@@ -134,6 +139,7 @@ class PrincipalStudentsRepository {
         s,
         await studentAverages(_localDatabase, membership.schoolId),
         await studentAttendanceRates(_localDatabase, membership.schoolId),
+        await studentMarkedLessons(_localDatabase, membership.schoolId),
       ),
       admissionNo: 'Not recorded yet',
       campus: 'Not recorded yet',

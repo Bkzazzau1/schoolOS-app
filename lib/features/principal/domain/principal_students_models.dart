@@ -51,7 +51,13 @@ class PrincipalStudentSummary {
     required this.concern,
     this.hasAverage = true,
     this.hasAttendance = true,
+    this.enoughAttendanceEvidence = true,
   });
+
+  /// False while too few lessons have been marked to read anything into the rate.
+  final bool enoughAttendanceEvidence;
+
+  bool get isAttendanceRisk => hasAttendance && enoughAttendanceEvidence && attendance < 85;
 
   final String id;
   final String name;

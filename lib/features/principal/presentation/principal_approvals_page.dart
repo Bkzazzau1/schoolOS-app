@@ -523,7 +523,7 @@ class _ReviewPanel extends StatelessWidget {
                         fontSize: 22,
                       ),
                     ),
-                    Text('${item.teacher} · ${item.className} · ${item.id}'),
+                    Text('${item.teacher} · ${item.className} · ${approvalWhen(item.submitted)}'),
                   ],
                 ),
               ),
