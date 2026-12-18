@@ -15,6 +15,7 @@ import 'core/local_database_queue_test.dart' show MemorySecureStorage;
 const teacher = SchoolMembership(id: 'm-teacher', schoolId: 'school-1', schoolName: 'BrightGate', role: SchoolRole.teacher);
 const admin = SchoolMembership(id: 'm-admin', schoolId: 'school-1', schoolName: 'BrightGate', role: SchoolRole.administrator);
 const principal = SchoolMembership(id: 'm-principal', schoolId: 'school-1', schoolName: 'BrightGate', role: SchoolRole.principal);
+const owner = SchoolMembership(id: 'm-owner', schoolId: 'school-1', schoolName: 'BrightGate', role: SchoolRole.proprietor);
 const parent = SchoolMembership(id: 'm-parent', schoolId: 'school-1', schoolName: 'BrightGate', role: SchoolRole.parent);
 
 void main() {
@@ -74,7 +75,7 @@ void main() {
     db = LocalDatabase(cipher: PayloadCipher(secureStorage: MemorySecureStorage()), databasePath: ':memory:');
     await db.initialize();
     session = SchoolSessionController(store: FakeSessionStore());
-    await session.setMemberships([teacher, admin, principal, parent]);
+    await session.setMemberships([teacher, admin, principal, owner, parent]);
     await session.selectSchool(admin);
   });
 
@@ -123,34 +124,78 @@ void main() {
   });
 
   group('setting up', () {
-    test('the administrator registers a terminal by its serial number', () async {
-      await repository().addTerminal(serial: ' ckjf 201260123 ', name: '  Main   gate ');
+    test('the owner orders terminals from SkulGen, and nobody else can', () async {
+      for (final who in [admin, principal, teacher]) {
+        await session.selectSchool(who);
+        expect(
+          () => repository().placeOrder(quantity: 1, contactPhone: '08031234567'),
+          throwsA(isA<StaffClockRefused>()),
+        );
+      }
+      await session.selectSchool(owner);
+      await repository().placeOrder(quantity: 2, contactPhone: '0803 123 4567', note: '  Main  and back gate ');
       final sent = (await db.pendingMutations(tenantId: 'school-1')).single;
-      expect((sent.entityType, sent.entityId, sent.operation), ('staff_gate_terminal', 'CKJF201260123', SyncOperation.create));
-      expect(sent.payload, {'id': 'CKJF201260123', 'name': 'Main gate'});
-      final terminal = (await repository().load()).terminals.single;
-      expect(terminal.statusAt(now), 'Waiting to reach the school\'s server');
-      expect(() => repository().addTerminal(serial: 'CKJF201260123'), throwsA(isA<StaffClockRefused>()));
-      expect(() => repository().addTerminal(serial: 'no good!'), throwsA(isA<StaffClockRefused>()));
+      expect((sent.entityType, sent.operation), ('staff_gate_order', SyncOperation.create));
+      expect(sent.entityId, startsWith('ORDER-'));
+      expect(
+        (sent.payload['quantity'], sent.payload['contactPhone'], sent.payload['note']),
+        (2, '08031234567', 'Main and back gate'),
+      );
+      final order = (await repository().load()).orders.single;
+      expect(order.progress, 'Waiting to reach SkulGen. It is sent as soon as this device is online.');
+      expect(order.cancellable, isFalse);
     });
 
-    test('nobody else can register or remove one, or change a number', () async {
-      await schoolWithTerminal();
-      for (final who in [teacher, principal]) {
-        await session.selectSchool(who);
-        expect(() => repository().addTerminal(serial: 'ABCD1234'), throwsA(isA<StaffClockRefused>()));
-        expect(() => repository().removeTerminal('CKJF201260123'), throwsA(isA<StaffClockRefused>()));
-        expect(() => repository().setNumber(membershipId: 'm-teacher', number: '9'), throwsA(isA<StaffClockRefused>()));
+    test('an order must say how many and give a phone number', () async {
+      await session.selectSchool(owner);
+      for (final quantity in [0, 11]) {
+        expect(
+          () => repository().placeOrder(quantity: quantity, contactPhone: '08031234567'),
+          throwsA(isA<StaffClockRefused>()),
+        );
       }
+      expect(() => repository().placeOrder(quantity: 1, contactPhone: '123'), throwsA(isA<StaffClockRefused>()));
       expect(await db.pendingMutations(tenantId: 'school-1'), isEmpty);
     });
 
-    test('removing a terminal takes it off the list and tells the server', () async {
-      await schoolWithTerminal();
-      await repository().removeTerminal('CKJF201260123');
+    test('the owner and administrator follow the order as SkulGen moves it on', () async {
+      await fromServer('staff_gate_order', 'ORDER-1', {
+        'id': 'ORDER-1', 'quantity': 2, 'contactPhone': '08031234567', 'status': 'requested',
+        'orderedAt': at(9, 0), 'activatedSerials': <String>[],
+      });
+      expect((await repository().load()).orders.single.progress,
+          'SkulGen will call you on 08031234567 to agree the price and delivery.');
+      await fromServer('staff_gate_order', 'ORDER-1', {
+        'id': 'ORDER-1', 'quantity': 2, 'status': 'in_progress', 'statusNote': 'Delivery on Monday',
+        'activatedSerials': ['CKJF201260123'],
+      });
+      final order = (await repository().load()).orders.single;
+      expect((order.progress, order.statusNote, order.cancellable),
+          ('SkulGen is arranging this order. 1 of 2 active.', 'Delivery on Monday', false));
+      await session.selectSchool(principal);
+      expect((await repository().load()).orders, isEmpty);
+    });
+
+    test('the owner cancels an order until SkulGen starts on it', () async {
+      await fromServer('staff_gate_order', 'ORDER-1', {
+        'id': 'ORDER-1', 'quantity': 1, 'contactPhone': '08031234567', 'status': 'requested',
+      });
+      await fromServer('staff_gate_order', 'ORDER-2', {'id': 'ORDER-2', 'quantity': 1, 'status': 'in_progress'});
+      await session.selectSchool(owner);
+      expect(() => repository().cancelOrder('ORDER-2'), throwsA(isA<StaffClockRefused>()));
+      await repository().cancelOrder('ORDER-1');
       final sent = (await db.pendingMutations(tenantId: 'school-1')).single;
-      expect((sent.entityId, sent.operation, sent.baseVersion), ('CKJF201260123', SyncOperation.delete, 1));
-      expect((await repository().load()).terminals, isEmpty);
+      expect((sent.entityId, sent.operation, sent.payload['status'], sent.baseVersion),
+          ('ORDER-1', SyncOperation.update, 'cancelled', 1));
+    });
+
+    test('nobody but the owner or administrator changes a number', () async {
+      await schoolWithTerminal();
+      for (final who in [teacher, principal]) {
+        await session.selectSchool(who);
+        expect(() => repository().setNumber(membershipId: 'm-teacher', number: '9'), throwsA(isA<StaffClockRefused>()));
+      }
+      expect(await db.pendingMutations(tenantId: 'school-1'), isEmpty);
     });
 
     test('changing a number sends the whole list, and two people cannot share one', () async {
@@ -179,7 +224,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: GateTerminalCards(localDatabase: db, schoolSession: session, clock: () => now, serverHost: 'api.skulgen.com'),
+            child: GateTerminalCards(localDatabase: db, schoolSession: session, clock: () => now),
           ),
         ),
       ));
@@ -201,28 +246,64 @@ void main() {
       expect(find.text('Gate terminals'), findsNothing);
     });
 
-    testWidgets('the administrator sees the terminal, how to set it up, the numbers and the flags', (tester) async {
+    testWidgets('the administrator sees the terminal, the numbers and the flags, but cannot add or order one', (tester) async {
       await tester.runAsync(schoolWithTerminal);
       await open(tester, admin);
       expect(find.text('Main gate'), findsOneWidget);
       expect(find.textContaining('Connected'), findsWidgets);
-      expect(find.textContaining('Server address: api.skulgen.com'), findsOneWidget);
+      expect(find.textContaining('Server address'), findsNothing);
       expect(find.text('Clocked in on a phone, not seen at the terminal'), findsOneWidget);
       expect(find.text('Dan Driver'), findsNWidgets(2)); // in the flag, and in the numbers list
       expect(find.text('• Number 77: seen 2 times'), findsOneWidget);
+      expect(find.textContaining('Order'), findsNothing);
+      expect(find.byTooltip('Remove Main gate'), findsNothing);
     });
 
-    testWidgets('the administrator adds a terminal and changes a number from the screen', (tester) async {
+    testWidgets('at a school with no terminal the administrator is told the owner orders one', (tester) async {
+      await open(tester, admin);
+      expect(find.textContaining('It is an add-on, priced separately'), findsOneWidget);
+      expect(find.text('The school owner can order a terminal from SkulGen in the app.'), findsOneWidget);
+      expect(find.text('Order a terminal'), findsNothing);
+    });
+
+    testWidgets('the owner orders a terminal from the screen and can cancel it once SkulGen has it', (tester) async {
+      await open(tester, owner);
+      await tester.tap(find.text('Order a terminal'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('placing an order does not charge you anything'), findsOneWidget);
+      await tester.tap(find.text('Send order'));
+      await tester.pumpAndSettle();
+      expect(find.text('Give a phone number SkulGen can call you on.'), findsOneWidget);
+
+      await tester.tap(find.text('Order a terminal'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Phone number SkulGen should call'), '08031234567');
+      await tester.tap(find.text('Send order'));
+      await tester.pumpAndSettle();
+      expect(find.text('Order sent. SkulGen will call you to agree the price and delivery.'), findsOneWidget);
+      expect(find.textContaining('Waiting to reach SkulGen'), findsOneWidget);
+      expect(find.text('Order another terminal'), findsOneWidget);
+      expect(find.byTooltip('Cancel this order'), findsNothing); // not until SkulGen has it
+
+      await tester.runAsync(() async {
+        final pending = (await db.pendingMutations(tenantId: 'school-1')).single;
+        await fromServer('staff_gate_order', pending.entityId, {
+          ...pending.payload, 'contactPhone': '08031234567', 'status': 'requested',
+        });
+      });
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, owner);
+      expect(find.textContaining('SkulGen will call you on 08031234567'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cancel this order'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel order'));
+      await tester.pumpAndSettle();
+      expect(find.text('Order cancelled.'), findsOneWidget);
+    });
+
+    testWidgets('the administrator changes a number from the screen', (tester) async {
       await tester.runAsync(schoolWithTerminal);
       await open(tester, admin);
-      await tester.tap(find.text('Add a terminal'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Serial number'), 'abcd1234');
-      await tester.tap(find.text('Add'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Terminal added.'), findsOneWidget);
-      expect(find.text('Terminal ABCD1234'), findsOneWidget);
-
       await tester.tap(find.byTooltip('Change Dan Driver\'s number'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Number on the terminal'), '2');

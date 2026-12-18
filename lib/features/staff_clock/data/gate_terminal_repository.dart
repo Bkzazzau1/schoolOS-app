@@ -1,13 +1,15 @@
 import '../../../core/database/local_database.dart';
 import '../../../core/sync/sync_mutation.dart';
 import '../../../core/tenancy/school_session_controller.dart';
+import '../../../shared/models/school_membership.dart';
 import '../domain/gate_terminal_models.dart';
 import '../domain/staff_clock_models.dart';
 import 'staff_clock_repository.dart';
 
-/// The school's gate terminals as the app sees them. The terminals talk to
-/// the school's server by themselves; the app registers them, keeps the list
-/// of who has which number, and reads what they recorded.
+/// The school's gate terminals as the app sees them. Terminals are an add-on:
+/// the owner orders them here, SkulGen activates them, and from then on they
+/// talk to the school's server by themselves. The app keeps the list of who
+/// has which number and reads what the terminals recorded.
 class GateTerminalRepository {
   GateTerminalRepository({
     required LocalDatabase localDatabase,
@@ -21,10 +23,9 @@ class GateTerminalRepository {
   static const numbersEntityType = 'staff_gate_numbers';
   static const dayEntityType = 'staff_gate_day';
   static const statusEntityType = 'staff_gate_status';
+  static const orderEntityType = 'staff_gate_order';
   static const schoolId = 'school';
   static const maxTerminals = 10;
-
-  static final _serial = RegExp(r'^[A-Z0-9]{4,32}$');
   static final _number = RegExp(r'^[1-9][0-9]{0,8}$');
 
   final LocalDatabase _db;
@@ -54,7 +55,6 @@ class GateTerminalRepository {
           lastHeardAt: moment('lastHeardAt'),
           lastPunchAt: moment('lastPunchAt'),
           clockAhead: said is Map && said['clockAhead'] == true,
-          confirmed: record.serverVersion != null && !record.isDirty,
         ),
       );
     }
@@ -82,12 +82,23 @@ class GateTerminalRepository {
       phoneOnly.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     }
 
+    final orders = <GateOrder>[];
+    if (staffClockRoleSetsPlace(membership.role)) {
+      for (final record in await _db.getLocalRecords(tenantId: tenant, entityType: orderEntityType)) {
+        final order = GateOrder.maybeFromJson(record.payload, confirmed: record.serverVersion != null && !record.isDirty);
+        if (order != null) orders.add(order);
+      }
+      orders.sort((a, b) => b.id.compareTo(a.id));
+    }
+
     final unmatched = status?['unmatched'];
     return GateSnapshot(
       todayDate: today,
       clocks: staffClockRoleClocks(membership.role),
       seesEveryone: seesEveryone,
       canManage: staffClockRoleSetsPlace(membership.role),
+      canOrder: membership.role == SchoolRole.proprietor,
+      orders: orders,
       myNumber: numbers.where((item) => item.membershipId == membership.id).firstOrNull?.number,
       myToday: mine.where((day) => day.date == today).firstOrNull,
       myDays: mine.where((day) => day.date != today).take(14).toList(),
@@ -107,31 +118,40 @@ class GateTerminalRepository {
 
   void _requireManager() {
     if (!staffClockRoleSetsPlace(_session.requireActiveMembership().role)) {
-      throw const StaffClockRefused('Only the owner or the administrator sets up the gate terminals.');
+      throw const StaffClockRefused('Only the owner or the administrator changes terminal numbers.');
     }
   }
 
-  /// Register a terminal by the serial number printed on it.
-  Future<void> addTerminal({required String serial, String name = ''}) async {
-    _requireManager();
+  /// The owner orders terminals from SkulGen. SkulGen calls back with the
+  /// price, then delivers and activates them; nothing is charged by ordering.
+  Future<void> placeOrder({required int quantity, required String contactPhone, String note = ''}) async {
     final membership = _session.requireActiveMembership();
-    final id = serial.replaceAll(RegExp(r'\s'), '').toUpperCase();
-    if (!_serial.hasMatch(id)) {
-      throw const StaffClockRefused(
-        'Type the serial number exactly as it is printed on the terminal: letters and numbers only.',
-      );
+    if (membership.role != SchoolRole.proprietor) {
+      throw const StaffClockRefused('Only the school owner orders terminals from SkulGen.');
     }
-    final listed = await _db.getLocalRecords(tenantId: membership.schoolId, entityType: terminalEntityType);
-    if (listed.any((record) => record.entityId == id)) {
-      throw const StaffClockRefused('That terminal is already on the list.');
+    if (quantity < 1 || quantity > maxTerminals) {
+      throw const StaffClockRefused('Order between 1 and $maxTerminals terminals.');
     }
-    if (listed.length >= maxTerminals) {
-      throw const StaffClockRefused('A school can register up to $maxTerminals terminals.');
+    final phone = contactPhone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (phone.length < 7 || phone.length > 16) {
+      throw const StaffClockRefused('Give a phone number SkulGen can call you on.');
     }
-    final payload = <String, Object?>{'id': id, 'name': name.trim().replaceAll(RegExp(r'\s+'), ' ')};
+    final open = (await load()).orders.where((order) => order.isOpen || !order.confirmed);
+    if (open.length >= 3) {
+      throw const StaffClockRefused('You already have orders waiting for SkulGen. SkulGen will be in touch about those first.');
+    }
+    final id = 'ORDER-${_clock().microsecondsSinceEpoch}';
+    final payload = <String, Object?>{
+      'id': id,
+      'quantity': quantity,
+      'contactPhone': phone,
+      'note': note.trim().replaceAll(RegExp(r'\s+'), ' '),
+      'status': 'requested',
+      'orderedAt': _clock().toUtc().toIso8601String(),
+    };
     await _db.upsertLocalRecord(
       tenantId: membership.schoolId,
-      entityType: terminalEntityType,
+      entityType: orderEntityType,
       entityId: id,
       payload: payload,
       isDirty: true,
@@ -139,31 +159,42 @@ class GateTerminalRepository {
     await _db.queueMutation(
       tenantId: membership.schoolId,
       membershipId: membership.id,
-      entityType: terminalEntityType,
+      entityType: orderEntityType,
       entityId: id,
       operation: SyncOperation.create,
       payload: payload,
     );
   }
 
-  /// Take a terminal off the list. Whatever it sends afterwards is refused.
-  Future<void> removeTerminal(String serial) async {
-    _requireManager();
+  /// Cancel an order SkulGen has not started on yet.
+  Future<void> cancelOrder(String id) async {
     final membership = _session.requireActiveMembership();
-    final existing = await _db.getLocalRecord(
+    if (membership.role != SchoolRole.proprietor) {
+      throw const StaffClockRefused('Only the school owner can cancel an order.');
+    }
+    final existing = await _db.getLocalRecord(tenantId: membership.schoolId, entityType: orderEntityType, entityId: id);
+    final order = existing == null
+        ? null
+        : GateOrder.maybeFromJson(existing.payload, confirmed: existing.serverVersion != null && !existing.isDirty);
+    if (existing == null || order == null || !order.cancellable) {
+      throw const StaffClockRefused('SkulGen has already started on this order. Call SkulGen to change it.');
+    }
+    final payload = <String, Object?>{...existing.payload, 'status': 'cancelled'};
+    await _db.upsertLocalRecord(
       tenantId: membership.schoolId,
-      entityType: terminalEntityType,
-      entityId: serial,
+      entityType: orderEntityType,
+      entityId: id,
+      payload: payload,
+      serverVersion: existing.serverVersion,
+      isDirty: true,
     );
-    if (existing == null) return;
-    await _db.deleteLocalRecord(tenantId: membership.schoolId, entityType: terminalEntityType, entityId: serial);
     await _db.queueMutation(
       tenantId: membership.schoolId,
       membershipId: membership.id,
-      entityType: terminalEntityType,
-      entityId: serial,
-      operation: SyncOperation.delete,
-      payload: const {},
+      entityType: orderEntityType,
+      entityId: id,
+      operation: SyncOperation.update,
+      payload: payload,
       baseVersion: existing.serverVersion,
     );
   }

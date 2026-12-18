@@ -96,7 +96,6 @@ class GateTerminal {
     this.lastHeardAt,
     this.lastPunchAt,
     this.clockAhead = false,
-    this.confirmed = true,
   });
 
   final String serial;
@@ -107,15 +106,11 @@ class GateTerminal {
   /// The terminal sent a time in the future: its own clock is wrong.
   final bool clockAhead;
 
-  /// False while the registration is still waiting to reach the school's server.
-  final bool confirmed;
-
   String get label => name.isEmpty ? 'Terminal $serial' : name;
 
   /// The server notes that a terminal is alive every ten minutes or so, so
   /// anything inside half an hour is a terminal that is talking.
   String statusAt(DateTime now) {
-    if (!confirmed) return 'Waiting to reach the school\'s server';
     final heard = lastHeardAt;
     if (heard == null) return 'Not heard from yet';
     if (now.difference(heard).inMinutes < 30) return 'Connected';
@@ -154,6 +149,87 @@ class GateNumber {
       ];
 }
 
+/// The owner's order for terminals from SkulGen. Terminals are an add-on,
+/// priced separately; SkulGen agrees the price, delivers and activates them.
+class GateOrder {
+  const GateOrder({
+    required this.id,
+    required this.quantity,
+    required this.status,
+    this.contactPhone = '',
+    this.note = '',
+    this.statusNote = '',
+    this.activated = 0,
+    this.orderedByName = '',
+    this.orderedAt,
+    this.confirmed = true,
+  });
+
+  final String id;
+  final int quantity;
+
+  /// requested, in_progress, activated, declined or cancelled.
+  final String status;
+  final String contactPhone;
+  final String note;
+
+  /// What SkulGen said about it, if anything.
+  final String statusNote;
+  final int activated;
+  final String orderedByName;
+  final DateTime? orderedAt;
+
+  /// False while the order is still waiting to leave this device.
+  final bool confirmed;
+
+  bool get isOpen => status == 'requested' || status == 'in_progress';
+
+  /// The owner may cancel only until SkulGen starts on it.
+  bool get cancellable => confirmed && status == 'requested';
+
+  String get headline =>
+      '$quantity terminal${quantity == 1 ? '' : 's'}${orderedAt == null ? '' : ' · ordered ${gateDate(orderedAt!)}'}';
+
+  String get progress {
+    if (!confirmed) return 'Waiting to reach SkulGen. It is sent as soon as this device is online.';
+    return switch (status) {
+      'requested' =>
+        'SkulGen will call ${contactPhone.isEmpty ? 'you' : 'you on $contactPhone'} to agree the price and delivery.',
+      'in_progress' => [
+          'SkulGen is arranging this order.',
+          if (activated > 0) '$activated of $quantity active.',
+        ].join(' '),
+      'activated' => 'Delivered and activated.',
+      'declined' => 'SkulGen declined this order.',
+      'cancelled' => 'You cancelled this order.',
+      _ => status,
+    };
+  }
+
+  static GateOrder? maybeFromJson(Map<String, Object?> json, {bool confirmed = true}) {
+    final id = json['id'], quantity = json['quantity'];
+    if (id is! String || quantity is! num) return null;
+    final serials = json['activatedSerials'];
+    return GateOrder(
+      id: id,
+      quantity: quantity.toInt(),
+      status: json['status'] as String? ?? 'requested',
+      contactPhone: json['contactPhone'] as String? ?? '',
+      note: json['note'] as String? ?? '',
+      statusNote: json['statusNote'] as String? ?? '',
+      activated: serials is List ? serials.length : 0,
+      orderedByName: json['orderedByName'] as String? ?? '',
+      orderedAt: DateTime.tryParse(json['orderedAt'] as String? ?? '')?.toLocal(),
+      confirmed: confirmed,
+    );
+  }
+}
+
+String gateDate(DateTime at) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${at.day} ${months[at.month - 1]} ${at.year}';
+}
+
 /// A number a terminal keeps sending that belongs to nobody on the staff list.
 class GateUnmatched {
   const GateUnmatched({required this.number, required this.count});
@@ -168,6 +244,8 @@ class GateSnapshot {
     required this.clocks,
     required this.seesEveryone,
     required this.canManage,
+    this.canOrder = false,
+    this.orders = const [],
     this.myNumber,
     this.myToday,
     this.myDays = const [],
@@ -183,8 +261,14 @@ class GateSnapshot {
   final bool clocks;
   final bool seesEveryone;
 
-  /// The owner and the administrator register terminals and change numbers.
+  /// The owner and the administrator see the terminals and orders, and change numbers.
   final bool canManage;
+
+  /// Only the owner orders terminals: they are paid for separately.
+  final bool canOrder;
+
+  /// The school's orders, newest first.
+  final List<GateOrder> orders;
 
   /// This person's own number, or null where the school has no terminal.
   final String? myNumber;
@@ -201,6 +285,8 @@ class GateSnapshot {
   final List<GateNumber> numbers;
   final bool numbersConfirmed;
   final List<GateUnmatched> unmatched;
+
+  bool get hasOpenOrder => orders.any((order) => order.isOpen || !order.confirmed);
 
   /// Whether this school uses terminals at all, as far as this person can tell.
   bool get inUse => terminals.isNotEmpty || myNumber != null || numbers.isNotEmpty;
