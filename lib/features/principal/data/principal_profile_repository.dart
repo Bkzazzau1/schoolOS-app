@@ -118,12 +118,43 @@ class PrincipalProfileRepository {
       entityId: _preferencesId,
     );
     return PrincipalProfileSnapshot(
-      account: PrincipalAccountProfile.fromJson(accountRecord!.payload),
-      preferences: PrincipalNotificationPreferences.fromJson(prefRecord!.payload),
+      // Nothing saved yet (a real school never gets a sample row): start from the Principal's
+      // own staff file, and from the standard preferences.
+      account: accountRecord != null
+          ? PrincipalAccountProfile.fromJson(accountRecord.payload)
+          : await _fromStaffFile(membership),
+      preferences: prefRecord != null
+          ? PrincipalNotificationPreferences.fromJson(prefRecord.payload)
+          : principalDefaultPreferences,
       activity: await _recentActivity(membership),
       schoolIdentity: PrincipalSchoolIdentity(name: membership.schoolName),
       permissions: permissionsFor(membership),
     );
+  }
+
+  /// The name, email and phone the school holds on this Principal's own staff file.
+  Future<PrincipalAccountProfile> _fromStaffFile(SchoolMembership membership) async {
+    final files = await _localDatabase.getLocalRecords(tenantId: membership.schoolId, entityType: 'owner_staff_profile');
+    for (final file in files) {
+      if (file.payload['linkedMembershipId'] != membership.id) continue;
+      final personal = file.payload['personal'];
+      final directory = await _localDatabase.getLocalRecord(
+        tenantId: membership.schoolId,
+        entityType: 'administrator_staff_directory',
+        entityId: file.entityId,
+      );
+      final name = (directory?.payload['name'] as String? ?? '').trim();
+      String field(String key) => personal is Map ? (personal[key] as String? ?? '').trim() : '';
+      return PrincipalAccountProfile(
+        fullName: name,
+        displayName: name,
+        email: field('email'),
+        phone: field('phone'),
+        role: principalDefaultProfile.role,
+        academicSection: principalDefaultProfile.academicSection,
+      );
+    }
+    return principalDefaultProfile;
   }
 
   Future<PrincipalProfileActionResult> saveAccount(PrincipalAccountProfile account) async {

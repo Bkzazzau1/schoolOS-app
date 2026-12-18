@@ -1,3 +1,4 @@
+import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
 import '../../../shared/models/school_membership.dart';
@@ -20,7 +21,11 @@ class PrincipalPerformancePage extends StatefulWidget {
   State<PrincipalPerformancePage> createState() => _PrincipalPerformancePageState();
 }
 
-class _PrincipalPerformancePageState extends State<PrincipalPerformancePage> {
+class _PrincipalPerformancePageState extends State<PrincipalPerformancePage> with SyncRefresh<PrincipalPerformancePage> {
+  /// Reload once the first sync (or a later one) brings this school's records to the device.
+  @override
+  void onSynced() => _load();
+
   PrincipalPerformanceSnapshot? _snapshot;
   String? _error;
 

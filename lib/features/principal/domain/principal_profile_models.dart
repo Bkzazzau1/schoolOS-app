@@ -84,6 +84,8 @@ class PrincipalNotificationPreferences {
       );
 
   Map<String, Object?> toJson() => {
+        // The server files this record by its kind; the switches follow.
+        'kind': 'notificationPreferences',
         for (final entry in values.entries) entry.key.name: entry.value,
       };
 

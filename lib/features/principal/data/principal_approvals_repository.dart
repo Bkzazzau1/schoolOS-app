@@ -56,6 +56,9 @@ class PrincipalApprovalsRepository {
   static const lessonPlanType = 'teacher_lesson_plan';
   static const assessmentType = 'teacher_assessment_score_sheet';
 
+  /// The server's own assessment record: the score sheet a Teacher hands in from Assessments.
+  static const canonicalAssessmentType = 'academic_assessment';
+
   final LocalDatabase _db;
   final SchoolSessionController _session;
 
@@ -265,6 +268,103 @@ class PrincipalApprovalsRepository {
         ),
       );
     }
+
+    // Score sheets handed in through the server's assessment record. The Principal's review is
+    // kept on that record by the server, so it is read from there and never guessed locally.
+    final canonical = await _db.getLocalRecords(
+      tenantId: membership.schoolId,
+      entityType: canonicalAssessmentType,
+    );
+    for (final record in canonical) {
+      final payload = record.payload;
+      if ((payload['section'] as String? ?? '').trim().toLowerCase() != 'secondary') continue;
+      final review = payload['principalReview'];
+      final reviewed = review is Map;
+      final state = payload['state'];
+      if (state != 'submitted' && !(state == 'locked' && reviewed)) continue;
+      final entries = payload['entries'] as List? ?? const [];
+      final average = payload['averagePercent'];
+      items.add(
+        PrincipalApprovalItem(
+          id: '$canonicalAssessmentType:${record.entityId}',
+          type: 'Assessment',
+          title: payload['title'] as String? ?? 'Assessment',
+          teacher: payload['currentTeacher'] as String? ?? payload['author'] as String? ?? '',
+          className: payload['className'] as String? ?? '',
+          submitted: payload['submittedAt'] as String? ?? payload['updatedAt'] as String? ?? '',
+          priority: PrincipalApprovalPriority.normal,
+          status: !reviewed
+              ? PrincipalApprovalStatus.pending
+              : review['decision'] == 'returned'
+                  ? PrincipalApprovalStatus.returned
+                  : PrincipalApprovalStatus.approved,
+          summary: 'Submitted score sheet; review does not alter marks or publish results.',
+          details: [
+            PrincipalApprovalDetail(label: 'Subject', value: payload['subject'] as String? ?? ''),
+            PrincipalApprovalDetail(label: 'Maximum score', value: '${payload['maximumScore'] ?? ''}'),
+            PrincipalApprovalDetail(
+              label: 'Scores entered',
+              value: '${payload['entered'] ?? entries.length} of ${payload['totalStudents'] ?? entries.length}',
+            ),
+            if (average is num) PrincipalApprovalDetail(label: 'Class average', value: '${average.round()}%'),
+          ],
+          lastReviewedByMembershipId: reviewed ? review['reviewedByMembershipId'] as String? : null,
+          lastReviewedAt: reviewed ? review['reviewedAt'] as String? : null,
+          lastComment: reviewed ? review['comment'] as String? : null,
+        ),
+      );
+    }
+  }
+
+  /// Sends the Principal's review of a server assessment record as that record's own action.
+  Future<PrincipalApprovalActionResult> _reviewCanonicalAssessment({
+    required SchoolMembership membership,
+    required String assessmentId,
+    required PrincipalApprovalStatus status,
+    required String comment,
+  }) async {
+    final existing = await _db.getLocalRecord(
+      tenantId: membership.schoolId,
+      entityType: canonicalAssessmentType,
+      entityId: assessmentId,
+    );
+    if (existing == null || existing.serverVersion == null) {
+      return const PrincipalApprovalActionResult(
+        success: false,
+        message: 'Synchronize this assessment before reviewing it.',
+      );
+    }
+    if (existing.isDirty) {
+      return const PrincipalApprovalActionResult(
+        success: false,
+        message: 'A review decision for this submission is already queued for synchronization.',
+      );
+    }
+    await _db.upsertLocalRecord(
+      tenantId: membership.schoolId,
+      entityType: canonicalAssessmentType,
+      entityId: assessmentId,
+      payload: existing.payload,
+      serverVersion: existing.serverVersion,
+      isDirty: true,
+    );
+    await _db.queueMutation(
+      tenantId: membership.schoolId,
+      membershipId: membership.id,
+      entityType: canonicalAssessmentType,
+      entityId: assessmentId,
+      operation: SyncOperation.update,
+      payload: {
+        'id': assessmentId,
+        'action': status == PrincipalApprovalStatus.approved ? 'principalReview' : 'principalReturn',
+        'comment': comment.trim(),
+      },
+      baseVersion: existing.serverVersion,
+    );
+    return const PrincipalApprovalActionResult(
+      success: true,
+      message: 'Assessment review queued. It remains Pending until the server acknowledges the decision.',
+    );
   }
 
   Future<PrincipalApprovalActionResult> decide({
@@ -306,6 +406,16 @@ class PrincipalApprovalsRepository {
       return const PrincipalApprovalActionResult(
         success: false,
         message: 'School membership changed. Reload before reviewing.',
+      );
+    }
+
+    const canonicalPrefix = '$canonicalAssessmentType:';
+    if (approvalId.startsWith(canonicalPrefix)) {
+      return _reviewCanonicalAssessment(
+        membership: membership,
+        assessmentId: approvalId.substring(canonicalPrefix.length),
+        status: status,
+        comment: comment,
       );
     }
 

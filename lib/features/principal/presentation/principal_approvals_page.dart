@@ -1,3 +1,4 @@
+import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
 import '../data/principal_approvals_demo_data.dart';
@@ -20,7 +21,11 @@ class PrincipalApprovalsPage extends StatefulWidget {
   State<PrincipalApprovalsPage> createState() => _PrincipalApprovalsPageState();
 }
 
-class _PrincipalApprovalsPageState extends State<PrincipalApprovalsPage> {
+class _PrincipalApprovalsPageState extends State<PrincipalApprovalsPage> with SyncRefresh<PrincipalApprovalsPage> {
+  /// Reload once the first sync (or a later one) brings this school's records to the device.
+  @override
+  void onSynced() => _load();
+
   final _commentController = TextEditingController();
   PrincipalApprovalsSnapshot? _snapshot;
   String? _error;
@@ -288,9 +293,9 @@ class _Kpis extends StatelessWidget {
         note: 'Review first',
       ),
       _Kpi(
-        label: 'Approved today',
+        label: 'Approved',
         value: '${snapshot.approvedCount}',
-        note: 'Sample count',
+        note: 'Reviewed and accepted',
       ),
       _Kpi(
         label: 'Returned',
@@ -454,7 +459,7 @@ class _ApprovalTile extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(
-                    '${item.teacher} · ${item.className} · ${item.submitted}',
+                    '${item.teacher} · ${item.className} · ${approvalWhen(item.submitted)}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -612,7 +617,7 @@ class _ReviewPanel extends StatelessWidget {
           if (item.lastReviewedAt != null) ...[
             const SizedBox(height: 10),
             Text(
-              'Last decision: ${item.lastReviewedAt}',
+              'Last decision: ${approvalWhen(item.lastReviewedAt ?? '')}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if ((item.lastComment ?? '').isNotEmpty)
@@ -746,4 +751,14 @@ class _BoundaryCard extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// A server timestamp as a person reads it ("18 Dec 2026, 08:57"); anything else is shown as given.
+String approvalWhen(String raw) {
+  final parsed = DateTime.tryParse(raw);
+  if (parsed == null) return raw;
+  final t = parsed.toLocal();
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${t.day} ${months[t.month - 1]} ${t.year}, ${two(t.hour)}:${two(t.minute)}';
 }

@@ -1,3 +1,4 @@
+import '../../../core/learning/student_evidence.dart';
 import '../../administrator/data/administrator_students_repository.dart';
 import '../../administrator/domain/administrator_students_models.dart';
 import '../../../core/database/local_database.dart';
@@ -69,25 +70,50 @@ class PrincipalStudentsRepository {
     ];
   }
 
-  PrincipalStudentSummary _summaryOf(AdministratorStudentRecord s) => PrincipalStudentSummary(
-        id: s.id,
-        name: s.name,
-        className: s.className,
-        average: 0,
-        attendance: 0,
-        trend: 0,
-        behaviour: PrincipalStudentBehaviour.good,
-        risk: PrincipalStudentRisk.stable,
-        incidents: 0,
-        interventions: 0,
-        guardian: s.primaryGuardian,
-        concern: 'No assessment, attendance or incident history has been recorded for this student yet.',
-      );
+  PrincipalStudentSummary _summaryOf(
+    AdministratorStudentRecord s,
+    Map<String, int> averages,
+    Map<String, int> attendance,
+  ) {
+    final hasAverage = averages.containsKey(s.id);
+    final hasAttendance = attendance.containsKey(s.id);
+    final average = averages[s.id] ?? 0;
+    final rate = attendance[s.id] ?? 0;
+    // Flagged only from real evidence: a low average or a low share of marked lessons attended.
+    final risk = (hasAverage && average < 40) || (hasAttendance && rate < 70)
+        ? PrincipalStudentRisk.atRisk
+        : (hasAverage && average < 50) || (hasAttendance && rate < 85)
+            ? PrincipalStudentRisk.watch
+            : PrincipalStudentRisk.stable;
+    return PrincipalStudentSummary(
+      id: s.id,
+      name: s.name,
+      className: s.className,
+      average: average,
+      attendance: rate,
+      hasAverage: hasAverage,
+      hasAttendance: hasAttendance,
+      trend: 0,
+      behaviour: PrincipalStudentBehaviour.good,
+      risk: risk,
+      incidents: 0,
+      interventions: 0,
+      guardian: s.primaryGuardian,
+      concern: hasAverage || hasAttendance
+          ? [
+              if (hasAverage) 'Average $average% across recorded assessments.',
+              if (hasAttendance) 'Present for $rate% of marked lessons.',
+            ].join(' ')
+          : 'No assessment, attendance or incident history has been recorded for this student yet.',
+    );
+  }
 
   Future<PrincipalStudentsSnapshot> load() async {
     final membership = _schoolSession.requireActiveMembership();
     final register = await _secondaryRegister();
-    final summaries = register.map(_summaryOf).toList()..sort((a, b) => a.id.compareTo(b.id));
+    final averages = await studentAverages(_localDatabase, membership.schoolId);
+    final attendance = await studentAttendanceRates(_localDatabase, membership.schoolId);
+    final summaries = [for (final s in register) _summaryOf(s, averages, attendance)]..sort((a, b) => a.id.compareTo(b.id));
     final classOptions = {for (final s in summaries) s.className}.toList()..sort();
     return PrincipalStudentsSnapshot(
       students: summaries,
@@ -104,7 +130,11 @@ class PrincipalStudentsRepository {
     if (matches.isEmpty) return null;
     final s = matches.first;
     return PrincipalStudentProfile(
-      summary: _summaryOf(s),
+      summary: _summaryOf(
+        s,
+        await studentAverages(_localDatabase, membership.schoolId),
+        await studentAttendanceRates(_localDatabase, membership.schoolId),
+      ),
       admissionNo: 'Not recorded yet',
       campus: 'Not recorded yet',
       enrollmentStatus: s.status == AdministratorStudentStatus.transferPending

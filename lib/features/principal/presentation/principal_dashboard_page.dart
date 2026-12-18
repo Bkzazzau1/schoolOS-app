@@ -1,3 +1,4 @@
+import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
 import '../data/principal_dashboard_demo_data.dart';
@@ -21,7 +22,11 @@ class PrincipalDashboardPage extends StatefulWidget {
   State<PrincipalDashboardPage> createState() => _PrincipalDashboardPageState();
 }
 
-class _PrincipalDashboardPageState extends State<PrincipalDashboardPage> {
+class _PrincipalDashboardPageState extends State<PrincipalDashboardPage> with SyncRefresh<PrincipalDashboardPage> {
+  /// Reload once the first sync (or a later one) brings this school's records to the device.
+  @override
+  void onSynced() => _load();
+
   final _queryController = TextEditingController();
   String _query = '';
   PrincipalDashboardSnapshot? _snapshot;

@@ -17,7 +17,11 @@ class PrincipalAssignmentsSnapshot {
     required this.curriculumRequirements,
     required this.activeSessionId,
     required this.permissions,
+    this.activeSessionName = '',
   });
+
+  /// The session as the school names it ("2026/2027 Session"), never its internal id.
+  final String activeSessionName;
 
   final List<PrincipalTeachingAssignment> assignments;
   final List<PrincipalAssignmentTeacher> teachers;
@@ -90,6 +94,20 @@ class PrincipalAssignmentsRepository {
         canTransferWork: membership.role == SchoolRole.principal,
         canManagePrimary: false,
       );
+
+  Future<String> _activeSessionName(SchoolMembership membership) async {
+    final records = await _localDatabase.getLocalRecords(
+      tenantId: membership.schoolId,
+      entityType: _sessionType,
+    );
+    for (final record in records) {
+      if (record.payload['status'] == 'active') {
+        final name = (record.payload['name'] as String? ?? '').trim();
+        return name.isNotEmpty ? name : (record.payload['code'] as String? ?? '').trim();
+      }
+    }
+    return '';
+  }
 
   Future<String> _activeSessionId(SchoolMembership membership) async {
     final records = await _localDatabase.getLocalRecords(
@@ -218,6 +236,8 @@ class PrincipalAssignmentsRepository {
           item.sessionId != activeSessionId) {
         continue;
       }
+      // The Principal leads Secondary only; another section's teaching is not theirs to list.
+      if (!classNames.containsValue(item.className)) continue;
       assignments.add(item);
     }
     assignments.sort((a, b) {
@@ -243,6 +263,7 @@ class PrincipalAssignmentsRepository {
       classOptions: classOptions,
       curriculumRequirements: curriculum,
       activeSessionId: activeSessionId,
+      activeSessionName: await _activeSessionName(membership),
       permissions: permissionsFor(membership),
     );
   }

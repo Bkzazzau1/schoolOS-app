@@ -1,3 +1,4 @@
+import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
 import '../data/principal_attendance_repository.dart';
@@ -19,7 +20,11 @@ class PrincipalAttendancePage extends StatefulWidget {
   State<PrincipalAttendancePage> createState() => _PrincipalAttendancePageState();
 }
 
-class _PrincipalAttendancePageState extends State<PrincipalAttendancePage> {
+class _PrincipalAttendancePageState extends State<PrincipalAttendancePage> with SyncRefresh<PrincipalAttendancePage> {
+  /// Reload once the first sync (or a later one) brings this school's records to the device.
+  @override
+  void onSynced() => _load();
+
   PrincipalAttendanceSnapshot? _snapshot;
   String? _error;
   bool _students = true;

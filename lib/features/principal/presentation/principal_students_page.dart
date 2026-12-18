@@ -1,3 +1,4 @@
+import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
 import '../data/principal_students_demo_data.dart';
@@ -21,7 +22,11 @@ class PrincipalStudentsPage extends StatefulWidget {
   State<PrincipalStudentsPage> createState() => _PrincipalStudentsPageState();
 }
 
-class _PrincipalStudentsPageState extends State<PrincipalStudentsPage> {
+class _PrincipalStudentsPageState extends State<PrincipalStudentsPage> with SyncRefresh<PrincipalStudentsPage> {
+  /// Reload once the first sync (or a later one) brings this school's records to the device.
+  @override
+  void onSynced() => _load();
+
   PrincipalStudentsSnapshot? _snapshot;
   String? _error;
   String _query = '';
@@ -159,7 +164,7 @@ class _PrincipalStudentsPageState extends State<PrincipalStudentsPage> {
       ('Active students', '${students.length}', 'Current Secondary section'),
       ('At risk', '${students.where((s) => s.risk == PrincipalStudentRisk.atRisk).length}', 'Flagged from real evidence'),
       ('Watch list', '${students.where((s) => s.risk == PrincipalStudentRisk.watch).length}', 'Needs monitoring'),
-      ('Attendance risk', '${students.where((s) => s.attendance < 85).length}', 'Below 85%'),
+      ('Attendance risk', '${students.where((s) => s.hasAttendance && s.attendance < 85).length}', 'Below 85%'),
       ('Behaviour flags', '${students.where((s) => s.behaviour == PrincipalStudentBehaviour.needsAttention).length}', 'Needs attention'),
     ];
     final cards = data.map((row) => Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(row.$1), const SizedBox(height: 4), Text(row.$2, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)), Text(row.$3, style: Theme.of(context).textTheme.bodySmall)]))));
@@ -209,7 +214,7 @@ class _PrincipalStudentsPageState extends State<PrincipalStudentsPage> {
       child: Row(children: [
         Expanded(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: () => _select(student), child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
           SizedBox(width: 68, child: Text(student.id, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900))),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(student.name, style: const TextStyle(fontWeight: FontWeight.w900)), Text('${student.className} · Avg ${student.average}% · Attendance ${student.attendance}%', style: Theme.of(context).textTheme.bodySmall)])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(student.name, style: const TextStyle(fontWeight: FontWeight.w900)), Text('${student.className} · Avg ${student.averageLabel} · Attendance ${student.attendanceLabel}', style: Theme.of(context).textTheme.bodySmall)])),
           SizedBox(width: 70, child: Text('${student.trend > 0 ? '+' : ''}${student.trend}%', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800))),
           Chip(label: Text(student.risk.label)),
         ])))),
@@ -238,8 +243,8 @@ class _PrincipalStudentsPageState extends State<PrincipalStudentsPage> {
             Text('${student.className} · ${student.guardian}'),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              _smallMetric('Average', '${student.average}%'),
-              _smallMetric('Attendance', '${student.attendance}%'),
+              _smallMetric('Average', student.averageLabel),
+              _smallMetric('Attendance', student.attendanceLabel),
               _smallMetric('Trend', '${student.trend > 0 ? '+' : ''}${student.trend}%'),
               _smallMetric('Incidents', '${student.incidents}'),
             ]),

@@ -1,3 +1,4 @@
+import '../../../core/learning/student_evidence.dart';
 import '../../../core/database/local_database.dart';
 import '../../../core/sync/sync_mutation.dart';
 import '../../../core/tenancy/school_session_controller.dart';
@@ -66,63 +67,10 @@ class TeacherStudentsRepository {
     );
   }
 
-  static const _assessmentType = 'academic_assessment';
-  static const _registerType = 'teacher_lesson_attendance_register';
-
-  /// Each student's mean score, as a percentage, across the assessments held on this device.
-  Future<Map<String, int>> _averages(SchoolMembership membership) async {
-    final records = await _localDatabase.getLocalRecords(
-      tenantId: membership.schoolId,
-      entityType: _assessmentType,
-    );
-    final percents = <String, List<double>>{};
-    for (final record in records) {
-      final maximum = (record.payload['maximumScore'] as num?)?.toDouble() ?? 0;
-      for (final raw in (record.payload['entries'] as List? ?? const [])) {
-        if (raw is! Map) continue;
-        final studentId = raw['studentId'] as String? ?? '';
-        final score = (raw['score'] as num?)?.toDouble();
-        var percent = (raw['percent'] as num?)?.toDouble();
-        if (percent == null && score != null && maximum > 0) percent = score * 100 / maximum;
-        if (studentId.isEmpty || percent == null) continue;
-        percents.putIfAbsent(studentId, () => []).add(percent);
-      }
-    }
-    return {
-      for (final entry in percents.entries)
-        entry.key: (entry.value.reduce((a, b) => a + b) / entry.value.length).round(),
-    };
-  }
-
-  /// Each student's share of submitted lesson registers in which they were present or late.
-  Future<Map<String, int>> _attendanceRates(SchoolMembership membership) async {
-    final records = await _localDatabase.getLocalRecords(
-      tenantId: membership.schoolId,
-      entityType: _registerType,
-    );
-    final attended = <String, int>{};
-    final marked = <String, int>{};
-    for (final record in records) {
-      final state = record.payload['state'] as String? ?? record.payload['submissionState'] as String? ?? 'draft';
-      if (state == 'draft') continue;
-      for (final raw in (record.payload['entries'] as List? ?? const [])) {
-        if (raw is! Map) continue;
-        final studentId = raw['studentId'] as String? ?? '';
-        final status = raw['status'] as String? ?? 'unmarked';
-        if (studentId.isEmpty || status == 'unmarked') continue;
-        marked[studentId] = (marked[studentId] ?? 0) + 1;
-        if (status == 'present' || status == 'late') attended[studentId] = (attended[studentId] ?? 0) + 1;
-      }
-    }
-    return {
-      for (final entry in marked.entries) entry.key: ((attended[entry.key] ?? 0) * 100 / entry.value).round(),
-    };
-  }
-
   Future<List<TeacherStudentSummary>> _roll(SchoolMembership membership) async {
     final classes = await _roster.assignedClasses(membership);
-    final averages = await _averages(membership);
-    final attendance = await _attendanceRates(membership);
+    final averages = await studentAverages(_localDatabase, membership.schoolId);
+    final attendance = await studentAttendanceRates(_localDatabase, membership.schoolId);
     final seen = <String>{};
     final result = <TeacherStudentSummary>[];
     for (final c in classes) {

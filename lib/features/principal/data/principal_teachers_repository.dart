@@ -37,6 +37,23 @@ String _initialsOf(String name) =>
 /// decides it (StaffOverviewPerson.teaches): their role names them as one.
 bool _teaches(AdministratorStaffRecord record) => record.role.toLowerCase().contains('teacher');
 
+class _TeachingEvidence {
+  const _TeachingEvidence({
+    required this.membershipOf,
+    required this.assignments,
+    required this.assessments,
+    required this.studentClasses,
+  });
+
+  /// Staff id -> the login (membership) that staff member signs in with.
+  final Map<String, String> membershipOf;
+  final List<Map<String, Object?>> assignments;
+  final List<Map<String, Object?>> assessments;
+
+  /// One entry per active student: the class they are in.
+  final List<String> studentClasses;
+}
+
 class PrincipalTeachersRepository {
   PrincipalTeachersRepository({
     required LocalDatabase localDatabase,
@@ -63,24 +80,75 @@ class PrincipalTeachersRepository {
     return [for (final s in all) if (s.section == 'Secondary' && _teaches(s)) s];
   }
 
-  PrincipalTeacher _summaryOf(AdministratorStaffRecord s) => PrincipalTeacher(
-        id: s.id,
-        name: s.name,
-        initials: _initialsOf(s.name),
-        department: 'Not recorded yet',
-        subjects: 'Not recorded yet',
-        classes: 0,
-        students: 0,
-        attendance: 0,
-        punctuality: 0,
-        lessonPlans: 0,
-        syllabus: 0,
-        assessments: 0,
-        workload: 'Not recorded yet',
-        status: 'Not evaluated',
-        pending: 0,
-        note: _notEvaluatedNote,
-      );
+  /// What the school's own records say about one teacher: the classes and subjects they are
+  /// assigned, the students in those classes, and the score sheets they have handed in.
+  Future<PrincipalTeacher> _summaryOf(AdministratorStaffRecord s, _TeachingEvidence evidence) async {
+    final membershipId = evidence.membershipOf[s.id] ?? '';
+    final mine = [for (final a in evidence.assignments) if (a['teacherId'] == membershipId) a];
+    final classes = {for (final a in mine) a['className'] as String? ?? ''}..remove('');
+    final subjects = {for (final a in mine) a['subject'] as String? ?? ''}..remove('');
+    final periods = mine.fold<int>(0, (n, a) => n + ((a['periodsPerWeek'] as num?)?.toInt() ?? 0));
+    final students = evidence.studentClasses.where(classes.contains).length;
+    final sheets = [for (final a in evidence.assessments) if (a['currentTeacherId'] == membershipId) a];
+    const handedIn = {'submitted', 'locked', 'released'};
+    final done = sheets.where((a) => handedIn.contains(a['state'])).length;
+    final pending = sheets.where((a) => a['state'] == 'submitted' && a['principalReview'] is! Map).length;
+    final rate = (await _staff.view(s)).attendanceRate;
+    final hasEvidence = mine.isNotEmpty || sheets.isNotEmpty;
+    return PrincipalTeacher(
+      id: s.id,
+      name: s.name,
+      initials: _initialsOf(s.name),
+      // A job title is not a department; nothing records departments yet.
+      department: 'Not recorded yet',
+      subjects: subjects.isEmpty ? 'Not recorded yet' : (subjects.toList()..sort()).join(', '),
+      classes: classes.length,
+      students: students,
+      attendance: rate == null ? 0 : rate.round(),
+      punctuality: 0,
+      lessonPlans: 0,
+      syllabus: 0,
+      assessments: sheets.isEmpty ? 0 : (done * 100 / sheets.length).round(),
+      hasAttendance: rate != null,
+      hasPunctuality: false,
+      hasLessonPlans: false,
+      hasSyllabus: false,
+      hasAssessments: sheets.isNotEmpty,
+      workload: periods == 0 ? 'Not recorded yet' : '$periods periods/week',
+      status: hasEvidence ? (pending > 0 ? 'Work awaiting review' : 'Up to date') : 'Not evaluated',
+      pending: pending,
+      note: hasEvidence
+          ? [
+              if (mine.isNotEmpty) 'Teaches ${subjects.length} subject${subjects.length == 1 ? '' : 's'} across ${classes.length} class${classes.length == 1 ? '' : 'es'}.',
+              if (sheets.isNotEmpty) '$done of ${sheets.length} score sheet${sheets.length == 1 ? '' : 's'} handed in.',
+              if (pending > 0) '$pending awaiting your review.',
+            ].join(' ')
+          : _notEvaluatedNote,
+    );
+  }
+
+  Future<_TeachingEvidence> _evidence(SchoolMembership membership) async {
+    Future<List<Map<String, Object?>>> payloads(String type) async => [
+          for (final r in await _localDatabase.getLocalRecords(tenantId: membership.schoolId, entityType: type))
+            Map<String, Object?>.from(r.payload),
+        ];
+    final files = await _localDatabase.getLocalRecords(tenantId: membership.schoolId, entityType: 'owner_staff_profile');
+    return _TeachingEvidence(
+      membershipOf: {
+        for (final f in files)
+          if ((f.payload['linkedMembershipId'] as String? ?? '').isNotEmpty) f.entityId: f.payload['linkedMembershipId'] as String,
+      },
+      assignments: [
+        for (final a in await payloads('principal_teaching_assignment'))
+          if (a['endedAt'] == null) a,
+      ],
+      assessments: await payloads('academic_assessment'),
+      studentClasses: [
+        for (final r in await payloads('student_registration'))
+          if (r['canonicalActive'] != false && (r['status'] as String? ?? 'Active') == 'Active') r['proposedClass'] as String? ?? '',
+      ],
+    );
+  }
 
   PrincipalTeacherProfile _profileOf(StaffProfileView view) {
     final s = view.person;
@@ -125,7 +193,8 @@ class PrincipalTeachersRepository {
   Future<PrincipalTeachersSnapshot> load() async {
     final membership = _schoolSession.requireActiveMembership();
     final secondaryTeachers = await _secondaryTeachers();
-    final teachers = secondaryTeachers.map(_summaryOf).toList()..sort((a, b) => a.id.compareTo(b.id));
+    final evidence = await _evidence(membership);
+    final teachers = [for (final t in secondaryTeachers) await _summaryOf(t, evidence)]..sort((a, b) => a.id.compareTo(b.id));
 
     final profiles = <PrincipalTeacherProfile>[];
     for (final record in secondaryTeachers) {

@@ -343,10 +343,10 @@ class _TeacherRow extends StatelessWidget {
             final compact = constraints.maxWidth < 720;
             final person = Row(children: [CircleAvatar(child: Text(teacher.initials)), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(teacher.name, style: const TextStyle(fontWeight: FontWeight.w900)), Text(teacher.subjects, style: Theme.of(context).textTheme.bodySmall)]))]);
             final stats = Wrap(spacing: 14, runSpacing: 6, children: [
-              _MiniStat(label: 'Attendance', value: '${teacher.attendance}%'),
-              _MiniStat(label: 'Lesson plans', value: '${teacher.lessonPlans}%'),
-              _MiniStat(label: 'Syllabus', value: '${teacher.syllabus}%'),
-              _MiniStat(label: 'Assessments', value: '${teacher.assessments}%'),
+              _MiniStat(label: 'Attendance', value: PrincipalTeacher.percentLabel(teacher.hasAttendance, teacher.attendance)),
+              _MiniStat(label: 'Lesson plans', value: PrincipalTeacher.percentLabel(teacher.hasLessonPlans, teacher.lessonPlans)),
+              _MiniStat(label: 'Syllabus', value: PrincipalTeacher.percentLabel(teacher.hasSyllabus, teacher.syllabus)),
+              _MiniStat(label: 'Assessments', value: PrincipalTeacher.percentLabel(teacher.hasAssessments, teacher.assessments)),
               Chip(label: Text(teacher.status)),
               OutlinedButton(onPressed: onProfile, child: const Text('Profile')),
             ]);
@@ -392,11 +392,11 @@ class _TeacherDetail extends StatelessWidget {
               _Summary(label: 'Pending work', value: '${teacher.pending}'),
             ]),
             const SizedBox(height: 14),
-            _Progress(label: 'Attendance', value: teacher.attendance),
-            _Progress(label: 'Punctuality', value: teacher.punctuality),
-            _Progress(label: 'Lesson-plan compliance', value: teacher.lessonPlans),
-            _Progress(label: 'Syllabus pace', value: teacher.syllabus),
-            _Progress(label: 'Assessment completion', value: teacher.assessments),
+            _Progress(label: 'Attendance', value: teacher.attendance, has: teacher.hasAttendance),
+            _Progress(label: 'Punctuality', value: teacher.punctuality, has: teacher.hasPunctuality),
+            _Progress(label: 'Lesson-plan compliance', value: teacher.lessonPlans, has: teacher.hasLessonPlans),
+            _Progress(label: 'Syllabus pace', value: teacher.syllabus, has: teacher.hasSyllabus),
+            _Progress(label: 'Assessment completion', value: teacher.assessments, has: teacher.hasAssessments),
             const SizedBox(height: 12),
             Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Current principal insight', style: TextStyle(fontWeight: FontWeight.w900)), const SizedBox(height: 4), Text(teacher.note)])),
             const SizedBox(height: 12),
@@ -451,9 +451,10 @@ class _Summary extends StatelessWidget {
 }
 
 class _Progress extends StatelessWidget {
-  const _Progress({required this.label, required this.value});
+  const _Progress({required this.label, required this.value, this.has = true});
   final String label;
   final int value;
+  final bool has;
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Column(children: [Row(children: [Expanded(child: Text(label)), Text('$value%', style: const TextStyle(fontWeight: FontWeight.w900))]), const SizedBox(height: 4), LinearProgressIndicator(value: value / 100)]));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Column(children: [Row(children: [Expanded(child: Text(label)), Text(has ? '$value%' : 'Not recorded', style: const TextStyle(fontWeight: FontWeight.w900))]), if (has) ...[const SizedBox(height: 4), LinearProgressIndicator(value: value / 100)]]));
 }

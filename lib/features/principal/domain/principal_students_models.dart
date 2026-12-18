@@ -49,6 +49,8 @@ class PrincipalStudentSummary {
     required this.interventions,
     required this.guardian,
     required this.concern,
+    this.hasAverage = true,
+    this.hasAttendance = true,
   });
 
   final String id;
@@ -56,6 +58,14 @@ class PrincipalStudentSummary {
   final String className;
   final int average;
   final int attendance;
+
+  /// False until a score sheet (or a submitted lesson register) names this student.
+  final bool hasAverage;
+  final bool hasAttendance;
+
+  /// Never a made-up 0% for a student with no evidence yet.
+  String get averageLabel => hasAverage ? '$average%' : 'No scores yet';
+  String get attendanceLabel => hasAttendance ? '$attendance%' : 'Not marked yet';
   final double trend;
   final PrincipalStudentBehaviour behaviour;
   final PrincipalStudentRisk risk;
@@ -77,6 +87,8 @@ class PrincipalStudentSummary {
         'interventions': interventions,
         'guardian': guardian,
         'concern': concern,
+        'hasAverage': hasAverage,
+        'hasAttendance': hasAttendance,
       };
 
   factory PrincipalStudentSummary.fromJson(Map<String, Object?> json) => PrincipalStudentSummary(
@@ -92,6 +104,8 @@ class PrincipalStudentSummary {
         interventions: json['interventions']! as int,
         guardian: json['guardian']! as String,
         concern: json['concern']! as String,
+        hasAverage: json['hasAverage'] as bool? ?? true,
+        hasAttendance: json['hasAttendance'] as bool? ?? true,
       );
 }
 

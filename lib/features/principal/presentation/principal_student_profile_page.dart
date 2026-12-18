@@ -194,12 +194,12 @@ class _PrincipalStudentProfilePageState extends State<PrincipalStudentProfilePag
       ]);
 
   Widget _academics(BuildContext context, PrincipalStudentProfile p) => _card('Academics', 'Current subject evidence. Results remain governed by the dedicated result workflow.', [
-        _metric('Overall average', p.summary.average),
+        p.summary.hasAverage ? _metric('Overall average', p.summary.average) : _row('Overall average', p.summary.averageLabel),
         for (final subject in p.subjects) ListTile(contentPadding: EdgeInsets.zero, title: Text(subject.name, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: LinearProgressIndicator(value: subject.score / 100), trailing: Text('${subject.score}% · ${subject.trend}')),
       ]);
 
   Widget _attendance(BuildContext context, PrincipalStudentProfile p) => _card('Attendance', 'Attendance evidence should be reviewed in context; absence must not be used to infer family or medical cause.', [
-        _metric('Attendance rate', p.summary.attendance),
+        p.summary.hasAttendance ? _metric('Attendance rate', p.summary.attendance) : _row('Attendance rate', p.summary.attendanceLabel),
         Wrap(spacing: 8, runSpacing: 8, children: [for (final item in p.attendanceSummary) Chip(label: Text('${item.label}: ${item.value}'))]),
       ]);
 
@@ -293,8 +293,8 @@ class _PrincipalStudentProfilePageState extends State<PrincipalStudentProfilePag
             Text(p.admissionNo),
             Text(p.summary.className),
             const Divider(height: 24),
-            _row('Average', '${p.summary.average}%'),
-            _row('Attendance', '${p.summary.attendance}%'),
+            _row('Average', p.summary.averageLabel),
+            _row('Attendance', p.summary.attendanceLabel),
             _row('Trend', '${p.summary.trend > 0 ? '+' : ''}${p.summary.trend}%'),
             _row('Incidents', '${p.summary.incidents}'),
             _row('Interventions', '${p.summary.interventions}'),

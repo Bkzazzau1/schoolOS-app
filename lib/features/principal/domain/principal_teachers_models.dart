@@ -16,7 +16,22 @@ class PrincipalTeacher {
     required this.status,
     required this.pending,
     required this.note,
+    this.hasAttendance = true,
+    this.hasPunctuality = true,
+    this.hasLessonPlans = true,
+    this.hasSyllabus = true,
+    this.hasAssessments = true,
   });
+
+  /// Whether each figure has real evidence behind it. Without it the screen says so,
+  /// never a made-up 0%.
+  final bool hasAttendance;
+  final bool hasPunctuality;
+  final bool hasLessonPlans;
+  final bool hasSyllabus;
+  final bool hasAssessments;
+
+  static String percentLabel(bool has, int value) => has ? '$value%' : 'Not recorded';
 
   final String id;
   final String name;

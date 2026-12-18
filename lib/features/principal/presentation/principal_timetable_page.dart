@@ -1,3 +1,4 @@
+import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
 import '../data/principal_timetable_repository.dart';
@@ -19,7 +20,11 @@ class PrincipalTimetablePage extends StatefulWidget {
   State<PrincipalTimetablePage> createState() => _PrincipalTimetablePageState();
 }
 
-class _PrincipalTimetablePageState extends State<PrincipalTimetablePage> {
+class _PrincipalTimetablePageState extends State<PrincipalTimetablePage> with SyncRefresh<PrincipalTimetablePage> {
+  /// Reload once the first sync (or a later one) brings this school's records to the device.
+  @override
+  void onSynced() => _load();
+
   PrincipalTimetableSnapshot? _snapshot;
   String? _error;
 
