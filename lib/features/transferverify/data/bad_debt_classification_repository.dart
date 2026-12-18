@@ -3,6 +3,7 @@ import '../../../core/sync/sync_mutation.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../administrator/data/administrator_students_repository.dart';
+import '../../administrator/domain/administrator_registration_models.dart';
 import '../../administrator/domain/administrator_students_models.dart';
 import '../domain/bad_debt_classification_models.dart';
 
@@ -63,6 +64,32 @@ class BadDebtClassificationRepository {
     return BadDebtClassificationPermissions(canClassify: canClassify, canPublish: owner);
   }
 
+  /// Read straight from each student's registration, where the server keeps
+  /// the note. Owner only: the office already sees it on the student's file.
+  Future<List<TransferVerifyAdmissionOverride>> _admissionOverrides(SchoolMembership membership) async {
+    if (membership.role != SchoolRole.proprietor) return const [];
+    final records = await _localDatabase.getLocalRecords(
+      tenantId: membership.schoolId,
+      entityType: AdministratorStudentsRepository.registrationEntityType,
+    );
+    final found = <({String at, TransferVerifyAdmissionOverride entry})>[];
+    for (final record in records) {
+      final registration = StudentRegistrationRecord.fromJson(record.payload);
+      final note = registration.transferVerifyOverride;
+      if (note == null) continue;
+      found.add((
+        at: note.at,
+        entry: TransferVerifyAdmissionOverride(
+          student: registration.fullName,
+          className: registration.proposedClass,
+          note: note.summary,
+        ),
+      ));
+    }
+    found.sort((a, b) => b.at.compareTo(a.at));
+    return [for (final item in found) item.entry];
+  }
+
   Future<BadDebtClassificationSnapshot> load() async {
     final membership = _schoolSession.requireActiveMembership();
     final records = await _localDatabase.getLocalRecords(tenantId: membership.schoolId, entityType: entityType);
@@ -71,7 +98,12 @@ class BadDebtClassificationRepository {
         .toList()
       ..sort((a, b) => b.classifiedAt.compareTo(a.classifiedAt));
     final permissions = await _permissionsFor(membership);
-    return BadDebtClassificationSnapshot(items: items, permissions: permissions, canonical: LocalDatabase.blockDemoSeeds);
+    return BadDebtClassificationSnapshot(
+      items: items,
+      permissions: permissions,
+      canonical: LocalDatabase.blockDemoSeeds,
+      admissionOverrides: await _admissionOverrides(membership),
+    );
   }
 
   Future<BadDebtClassificationActionResult> classify({

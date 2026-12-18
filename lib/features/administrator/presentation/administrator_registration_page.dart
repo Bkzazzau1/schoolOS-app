@@ -163,12 +163,17 @@ class _AdministratorRegistrationPageState
   Future<void> _save({required bool complete}) async {
     if (_saving) return;
     setState(() => _saving = true);
-    if (complete && !await _clearedByTransferVerify()) {
-      if (mounted) setState(() => _saving = false);
-      return;
+    TransferVerifyAdmissionNote? note;
+    if (complete) {
+      final decision = await _clearedByTransferVerify();
+      if (!decision.proceed) {
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
+      note = decision.note;
     }
     if (!mounted) return;
-    final draft = _draftFromForm();
+    final draft = _draftFromForm().copyWith(transferVerifyOverride: note);
     final result = complete
         ? await widget.repository.completeRegistration(draft)
         : await widget.repository.saveDraft(draft);
@@ -193,31 +198,51 @@ class _AdministratorRegistrationPageState
   /// With no connected server (demo data, or a device that is offline) there
   /// is nothing to ask, and registration is never held hostage to that: the
   /// person is told plainly that the check did not happen.
-  Future<bool> _clearedByTransferVerify() async {
+  ///
+  /// Going ahead past a possible match, or past a check that never ran, is
+  /// written onto the student's file as a note the server then stamps and
+  /// keeps for good.
+  Future<({bool proceed, TransferVerifyAdmissionNote? note})> _clearedByTransferVerify() async {
     final api = TransferVerifyNetworkScope.maybeOf(context);
     final phone = _guardianPhone.text.trim();
-    if (api == null || phone.isEmpty) return true;
+    if (api == null || phone.isEmpty) return (proceed: true, note: null);
     if (!_transferCheck.isCurrentFor(phone)) {
       await _transferCheck.run(api, widget.repository.activeMembership, phone);
     }
-    if (!mounted) return false;
+    if (!mounted) return (proceed: false, note: null);
     if (_transferCheck.error != null) {
-      return await _confirm(
+      final proceed = await _confirm(
         title: 'TransferVerify could not be checked',
         message: 'The check did not go through, so this guardian phone has not been looked up in your '
-            'association network.\n\n${_transferCheck.error}',
+            'association network.\n\n${_transferCheck.error}\n\nRegistering without it will be noted on '
+            'the student\'s file.',
         proceed: 'Register without the check',
+      );
+      return (
+        proceed: proceed,
+        note: proceed ? const TransferVerifyAdmissionNote(kind: TransferVerifyAdmissionNote.checkUnavailable) : null,
       );
     }
     final matches = _transferCheck.results ?? const [];
-    if (matches.isEmpty) return true;
-    final schools = {for (final match in matches) match.sourceSchoolName}.join(', ');
-    return await _confirm(
+    if (matches.isEmpty) return (proceed: true, note: null);
+    final schools = {for (final match in matches) match.sourceSchoolName}.toList();
+    final proceed = await _confirm(
       title: 'TransferVerify found a possible match',
-      message: 'This guardian phone matches an unresolved case published by $schools. A phone match is only a '
-          'candidate - it does not prove this is the same family.\n\nYou can go back and ask the school to '
-          'verify from the TransferVerify card before deciding.',
+      message: 'This guardian phone matches an unresolved case published by ${schools.join(', ')}. A phone match '
+          'is only a candidate - it does not prove this is the same family.\n\nYou can go back and ask the school '
+          'to verify from the TransferVerify card before deciding. Registering anyway will be noted on the '
+          'student\'s file, with your name and the date.',
       proceed: 'Register anyway',
+    );
+    return (
+      proceed: proceed,
+      note: proceed
+          ? TransferVerifyAdmissionNote(
+              kind: TransferVerifyAdmissionNote.matchOverridden,
+              schools: schools,
+              alertIds: [for (final match in matches) match.transferAlertId],
+            )
+          : null,
     );
   }
 
@@ -320,6 +345,14 @@ class _AdministratorRegistrationPageState
               guardianPhoneController: _guardianPhone,
               check: _transferCheck,
             ),
+            if (record.transferVerifyOverride != null) ...[
+              const SizedBox(height: 16),
+              _SectionCard(
+                title: 'TransferVerify note on this file',
+                subtitle: 'Kept permanently. It cannot be edited or removed.',
+                child: Text(record.transferVerifyOverride!.summary),
+              ),
+            ],
             if (record.credentialsProvisioned &&
                 record.canonicalStudentId.isNotEmpty) ...[
               const SizedBox(height: 16),

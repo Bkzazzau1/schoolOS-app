@@ -282,6 +282,32 @@ class _BadDebtClassificationPageState extends State<BadDebtClassificationPage> w
                 ),
                 const SizedBox(height: 12),
               ],
+            if (data.admissionOverrides.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Card(
+                elevation: 0,
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Admitted past TransferVerify', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Students your office registered after TransferVerify showed a possible match, or when the '
+                        'check could not run. Each note is kept permanently on the student\'s file.',
+                      ),
+                      for (final entry in data.admissionOverrides) ...[
+                        const Divider(height: 24),
+                        Text('${entry.student} · ${entry.className}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        Text(entry.note),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         );
       },

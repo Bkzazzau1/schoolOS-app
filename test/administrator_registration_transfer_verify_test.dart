@@ -4,6 +4,7 @@ import 'package:schoolos_app/core/database/local_database.dart';
 import 'package:schoolos_app/core/security/payload_cipher.dart';
 import 'package:schoolos_app/core/tenancy/school_session_controller.dart';
 import 'package:schoolos_app/features/administrator/data/administrator_registration_repository.dart';
+import 'package:schoolos_app/features/administrator/domain/administrator_registration_models.dart';
 import 'package:schoolos_app/features/administrator/presentation/administrator_registration_page.dart';
 import 'package:schoolos_app/features/transferverify/data/transfer_verify_network_api.dart';
 import 'package:schoolos_app/shared/models/school_membership.dart';
@@ -25,6 +26,7 @@ Map<String, Object?> candidate() => {
 
 void main() {
   late AdministratorRegistrationRepository registration;
+  late LocalDatabase db;
   late int searches;
   late int changes;
 
@@ -33,7 +35,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
-      final db = LocalDatabase(cipher: PayloadCipher(secureStorage: MemorySecureStorage()), databasePath: ':memory:');
+      db = LocalDatabase(cipher: PayloadCipher(secureStorage: MemorySecureStorage()), databasePath: ':memory:');
       await db.initialize();
       final session = SchoolSessionController(store: FakeSessionStore());
       await session.setMemberships([admin]);
@@ -60,7 +62,19 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
     }
+    await tester.enterText(find.widgetWithText(TextField, 'First name'), 'Sample');
+    await tester.enterText(find.widgetWithText(TextField, 'Surname'), 'Newcomer');
+    await tester.enterText(find.widgetWithText(TextField, 'Primary guardian'), 'Sample Guardian');
     await tester.enterText(find.widgetWithText(TextField, 'Phone'), '08031234567');
+  }
+
+  /// The note on the one registration this test saved, or null.
+  Future<TransferVerifyAdmissionNote?> savedNote(WidgetTester tester) async {
+    final records = await tester.runAsync(
+      () => db.getLocalRecords(tenantId: admin.schoolId, entityType: 'student_registration'),
+    );
+    expect(records, hasLength(1), reason: 'the registration should have been saved');
+    return StudentRegistrationRecord.fromJson(records!.single.payload).transferVerifyOverride;
   }
 
   Future<void> settle(WidgetTester tester) async {
@@ -105,6 +119,13 @@ void main() {
 
     expect(find.text('TransferVerify found a possible match'), findsNothing);
     expect(searches, 1);
+
+    final note = await savedNote(tester);
+    expect(note, isNotNull, reason: 'going ahead past a match is written on the student\'s file');
+    expect(note!.kind, TransferVerifyAdmissionNote.matchOverridden);
+    expect(note.schools, ['Greenwood Academy']);
+    expect(note.alertIds, ['alert-1']);
+    expect(find.text('TransferVerify note on this file'), findsOneWidget);
   });
 
   testWidgets('a clean answer does not interrupt the registration', (tester) async {
@@ -116,6 +137,7 @@ void main() {
     expect(searches, 1);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('No matches found for this phone number.'), findsOneWidget);
+    expect(await savedNote(tester), isNull, reason: 'an ordinary admission carries no note');
   });
 
   testWidgets('a school in no network is told there was nothing to check against', (tester) async {
@@ -139,5 +161,24 @@ void main() {
     await tester.tap(find.text('Go back and review'));
     await settle(tester);
     expect(changes, 0);
+
+    await tester.tap(find.text('Complete registration'));
+    await settle(tester);
+    await tester.tap(find.text('Register without the check'));
+    await settle(tester);
+    expect((await savedNote(tester))?.kind, TransferVerifyAdmissionNote.checkUnavailable);
+  });
+
+  test('the note reads plainly, and says so while the server has not confirmed it', () {
+    const fresh = TransferVerifyAdmissionNote(kind: TransferVerifyAdmissionNote.matchOverridden, schools: ['Greenwood Academy']);
+    expect(fresh.summary, contains('possible match with Greenwood Academy'));
+    expect(fresh.summary, contains('Not yet confirmed'));
+
+    final stamped = TransferVerifyAdmissionNote.maybeFromJson({
+      'kind': 'match_overridden', 'schools': ['Greenwood Academy'], 'alertIds': ['alert-1'],
+      'byName': 'Review Admin', 'at': '2026-12-18T10:00:00Z',
+    })!;
+    expect(stamped.summary, contains('Decided by Review Admin on 2026-12-18'));
+    expect(TransferVerifyAdmissionNote.maybeFromJson({'kind': 'all_clear'}), isNull);
   });
 }

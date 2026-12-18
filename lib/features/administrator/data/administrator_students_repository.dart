@@ -59,11 +59,14 @@ class AdministratorStudentsRepository {
       tenantId: membership.schoolId,
       entityType: _registrationEntityType,
     );
+    final admissionNotes = <String, String>{};
     for (final record in registrations) {
       final registration = StudentRegistrationRecord.fromJson(record.payload);
       if (!registration.isActive || registration.studentId.trim().isEmpty) {
         continue;
       }
+      final note = registration.transferVerifyOverride;
+      if (note != null) admissionNotes[registration.studentId] = note.summary;
       if (LocalDatabase.blockDemoSeeds && !registration.isCanonicalActive) {
         // A local Active value can still be queued or rejected. The server-owned
         // canonical marker is returned only after Student + Enrollment creation
@@ -84,6 +87,10 @@ class AdministratorStudentsRepository {
       );
     }
 
+    for (var i = 0; i < students.length; i++) {
+      final note = admissionNotes[students[i].id];
+      if (note != null) students[i] = students[i].copyWith(admissionNote: note);
+    }
     students.sort((a, b) => a.id.compareTo(b.id));
 
     final lifecycle = (await _localDatabase.getLocalRecords(

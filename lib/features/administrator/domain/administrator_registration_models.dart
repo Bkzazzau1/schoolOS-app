@@ -45,6 +45,7 @@ class StudentRegistrationRecord {
     this.credentialsProvisioned = false,
     this.studentLoginId = '',
     this.parentLoginId = '',
+    this.transferVerifyOverride,
   });
 
   final String registrationId;
@@ -88,6 +89,10 @@ class StudentRegistrationRecord {
   final String studentLoginId;
   final String parentLoginId;
 
+  /// Set when this student was registered after TransferVerify showed a
+  /// possible match, or could not be reached. Kept on the file for good.
+  final TransferVerifyAdmissionNote? transferVerifyOverride;
+
   String get fullName => [firstName, otherName, surname]
       .where((part) => part.trim().isNotEmpty)
       .join(' ');
@@ -126,6 +131,7 @@ class StudentRegistrationRecord {
     bool? credentialsProvisioned,
     String? studentLoginId,
     String? parentLoginId,
+    TransferVerifyAdmissionNote? transferVerifyOverride,
   }) {
     return StudentRegistrationRecord(
       registrationId: registrationId ?? this.registrationId,
@@ -163,6 +169,7 @@ class StudentRegistrationRecord {
           credentialsProvisioned ?? this.credentialsProvisioned,
       studentLoginId: studentLoginId ?? this.studentLoginId,
       parentLoginId: parentLoginId ?? this.parentLoginId,
+      transferVerifyOverride: transferVerifyOverride ?? this.transferVerifyOverride,
     );
   }
 
@@ -197,6 +204,7 @@ class StudentRegistrationRecord {
         'credentialsProvisioned': credentialsProvisioned,
         'studentLoginId': studentLoginId,
         'parentLoginId': parentLoginId,
+        if (transferVerifyOverride != null) 'transferVerifyOverride': transferVerifyOverride!.toJson(),
       };
 
   factory StudentRegistrationRecord.fromJson(Map<String, Object?> json) {
@@ -238,6 +246,72 @@ class StudentRegistrationRecord {
       credentialsProvisioned: json['credentialsProvisioned'] as bool? ?? false,
       studentLoginId: json['studentLoginId'] as String? ?? '',
       parentLoginId: json['parentLoginId'] as String? ?? '',
+      transferVerifyOverride: TransferVerifyAdmissionNote.maybeFromJson(json['transferVerifyOverride']),
+    );
+  }
+}
+
+/// What the person registering saw from TransferVerify and went ahead anyway.
+///
+/// The device records what was seen; the server adds who decided and when,
+/// and never lets a later edit change or remove it.
+class TransferVerifyAdmissionNote {
+  const TransferVerifyAdmissionNote({
+    required this.kind,
+    this.schools = const [],
+    this.alertIds = const [],
+    this.byName = '',
+    this.at = '',
+  });
+
+  static const matchOverridden = 'match_overridden';
+  static const checkUnavailable = 'check_unavailable';
+
+  final String kind;
+  final List<String> schools;
+  final List<String> alertIds;
+
+  /// Server-stamped. Empty until the registration has synced.
+  final String byName;
+  final String at;
+
+  bool get isMatchOverride => kind == matchOverridden;
+
+  String get summary {
+    final what = isMatchOverride
+        ? 'Registered after TransferVerify showed a possible match with ${schools.join(', ')}.'
+        : 'Registered without a TransferVerify check - it could not be reached at the time.';
+    if (byName.isEmpty) return '$what Not yet confirmed by the school server.';
+    final when = DateTime.tryParse(at)?.toLocal();
+    final day = when == null
+        ? ''
+        : ' on ${when.year}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
+    return '$what Decided by $byName$day.';
+  }
+
+  Map<String, Object?> toJson() => {
+        'kind': kind,
+        'schools': schools,
+        'alertIds': alertIds,
+        if (byName.isNotEmpty) 'byName': byName,
+        if (at.isNotEmpty) 'at': at,
+      };
+
+  static TransferVerifyAdmissionNote? maybeFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final kind = raw['kind'];
+    if (kind != matchOverridden && kind != checkUnavailable) return null;
+    List<String> strings(Object? value) => [
+          if (value is List)
+            for (final item in value)
+              if (item is String) item,
+        ];
+    return TransferVerifyAdmissionNote(
+      kind: kind as String,
+      schools: strings(raw['schools']),
+      alertIds: strings(raw['alertIds']),
+      byName: raw['byName'] as String? ?? '',
+      at: raw['at'] as String? ?? '',
     );
   }
 }

@@ -80,6 +80,8 @@ class _AdministratorStudentsPageState extends State<AdministratorStudentsPage> {
                 const SizedBox(height: 18),
                 _DetailRow(label: 'Primary guardian', value: student.primaryGuardian),
                 _DetailRow(label: 'Status', value: student.status.label),
+                if (student.admissionNote.isNotEmpty)
+                  _DetailRow(label: 'TransferVerify at admission', value: student.admissionNote),
                 _DetailRow(
                   label: 'Website Open destination',
                   value: student.leadershipDestination,

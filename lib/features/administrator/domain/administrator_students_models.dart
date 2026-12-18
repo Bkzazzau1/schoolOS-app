@@ -22,6 +22,7 @@ class AdministratorStudentRecord {
     required this.className,
     required this.primaryGuardian,
     required this.status,
+    this.admissionNote = '',
   });
 
   final String id;
@@ -30,12 +31,18 @@ class AdministratorStudentRecord {
   final String primaryGuardian;
   final AdministratorStudentStatus status;
 
-  AdministratorStudentRecord copyWith({String? className, AdministratorStudentStatus? status}) => AdministratorStudentRecord(
+  /// What TransferVerify showed when this student was admitted, when the
+  /// office went ahead anyway. Empty for an ordinary admission. Read from
+  /// the registration each time, never stored on this directory record.
+  final String admissionNote;
+
+  AdministratorStudentRecord copyWith({String? className, AdministratorStudentStatus? status, String? admissionNote}) => AdministratorStudentRecord(
         id: id,
         name: name,
         className: className ?? this.className,
         primaryGuardian: primaryGuardian,
         status: status ?? this.status,
+        admissionNote: admissionNote ?? this.admissionNote,
       );
 
   bool get isPrimary => id.startsWith('PRI');

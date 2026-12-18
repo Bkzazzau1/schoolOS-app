@@ -256,7 +256,12 @@ class BadDebtClassificationSnapshot {
     required this.items,
     required this.permissions,
     this.canonical = false,
+    this.admissionOverrides = const [],
   });
+
+  /// Students this school admitted after TransferVerify showed a possible
+  /// match, or without the check - for the owner to look over.
+  final List<TransferVerifyAdmissionOverride> admissionOverrides;
 
   final List<BadDebtClassification> items;
   final BadDebtClassificationPermissions permissions;
@@ -272,4 +277,13 @@ class BadDebtClassificationActionResult {
   final bool success;
   final String message;
   final BadDebtClassification? item;
+}
+
+/// One admission that went ahead past TransferVerify, as the owner reads it.
+class TransferVerifyAdmissionOverride {
+  const TransferVerifyAdmissionOverride({required this.student, required this.className, required this.note});
+
+  final String student;
+  final String className;
+  final String note;
 }
