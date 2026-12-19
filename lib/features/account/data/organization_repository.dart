@@ -45,16 +45,24 @@ class CreateSchoolDraft {
     required this.name,
     required this.kind,
     required this.location,
+    this.state = '',
+    this.lga = '',
   });
 
   final String name;
   final SchoolKind kind;
   final String location;
 
+  /// The state's value from [nigerianStates], and the LGA as typed.
+  final String state;
+  final String lga;
+
   Map<String, Object?> toJson() => {
         'name': name.trim(),
         'schoolType': kind.apiValue,
         'location': location.trim(),
+        if (state.isNotEmpty) 'state': state,
+        if (lga.trim().isNotEmpty) 'lga': lga.trim(),
       };
 }
 
@@ -119,6 +127,23 @@ class OrganizationRepository {
         ),
       ),
     );
+  }
+
+  /// Records which state and LGA one of the organization's schools is in.
+  Future<OrganizationSchoolSummary> setSchoolPlace(
+    String organizationId,
+    String schoolId, {
+    required String state,
+    required String lga,
+  }) async {
+    final data = await _api.put(
+      'organizations/$organizationId/schools/$schoolId/place/',
+      body: {'state': state, 'lga': lga.trim()},
+    );
+    if (data is! Map || data['school'] is! Map) {
+      throw const ApiException(500, 'The server sent an unexpected answer.');
+    }
+    return OrganizationSchoolSummary.fromJson(Map<String, dynamic>.from(data['school'] as Map));
   }
 
   /// Every school in this organization's own roster - for a billing administrator who may

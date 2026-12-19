@@ -294,6 +294,7 @@ class AuthRepository {
     required String email,
     required String password,
     required String organizationName,
+    String phone = '',
   }) async {
     final data = await _api.post(
       'auth/register/',
@@ -304,6 +305,7 @@ class AuthRepository {
         'email': email.trim().toLowerCase(),
         'password': password,
         'organizationName': organizationName.trim(),
+        if (phone.trim().isNotEmpty) 'phone': phone.trim(),
       },
     );
     await _storeTokenPair(data);

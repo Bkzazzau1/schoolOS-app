@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_exceptions.dart';
 import '../../../shared/models/school_membership.dart';
 import '../data/organization_repository.dart';
+import '../domain/nigerian_states.dart';
 import '../domain/organization_membership.dart';
+import 'school_place_fields.dart';
 
 class CreateSchoolPage extends StatefulWidget {
   const CreateSchoolPage({
@@ -24,8 +26,10 @@ class _CreateSchoolPageState extends State<CreateSchoolPage> {
   final _locationKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _locationController = TextEditingController();
+  final _lgaController = TextEditingController();
 
   SchoolKind? _kind;
+  String? _state;
   int _step = 0;
   bool _busy = false;
   String? _error;
@@ -34,6 +38,7 @@ class _CreateSchoolPageState extends State<CreateSchoolPage> {
   void dispose() {
     _nameController.dispose();
     _locationController.dispose();
+    _lgaController.dispose();
     super.dispose();
   }
 
@@ -158,21 +163,32 @@ class _CreateSchoolPageState extends State<CreateSchoolPage> {
                       state: _step > 1 ? StepState.complete : StepState.indexed,
                       content: Form(
                         key: _locationKey,
-                        child: TextFormField(
-                          controller: _locationController,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.done,
-                          decoration: const InputDecoration(
-                            labelText: 'School location',
-                            hintText: 'City, state or campus address',
-                            prefixIcon: Icon(Icons.location_on_outlined),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().length < 2) {
-                              return 'Enter the school location';
-                            }
-                            return null;
-                          },
+                        child: Column(
+                          children: [
+                            SchoolPlaceFields(
+                              state: _state,
+                              onStateChanged: (value) => setState(() => _state = value),
+                              lgaController: _lgaController,
+                              enabled: !_busy,
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _locationController,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.done,
+                              decoration: const InputDecoration(
+                                labelText: 'Address',
+                                hintText: 'Street, town or campus',
+                                prefixIcon: Icon(Icons.location_on_outlined),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().length < 2) {
+                                  return 'Enter the school address';
+                                }
+                                return null;
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -183,7 +199,11 @@ class _CreateSchoolPageState extends State<CreateSchoolPage> {
                       content: _ReviewCard(
                         schoolName: _nameController.text.trim(),
                         schoolType: _kind?.label ?? 'Not selected',
-                        location: _locationController.text.trim(),
+                        location: [
+                          _locationController.text.trim(),
+                          _lgaController.text.trim(),
+                          nigerianStateLabel(_state ?? ''),
+                        ].where((part) => part.isNotEmpty).join(', '),
                         organization: widget.organization.organizationName,
                       ),
                     ),
@@ -270,6 +290,8 @@ class _CreateSchoolPageState extends State<CreateSchoolPage> {
           name: _nameController.text,
           kind: kind,
           location: _locationController.text,
+          state: _state ?? '',
+          lga: _lgaController.text,
         ),
       );
       if (!mounted) return;

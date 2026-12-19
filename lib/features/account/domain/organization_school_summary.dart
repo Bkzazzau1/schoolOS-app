@@ -8,6 +8,8 @@ class OrganizationSchoolSummary {
     this.organizationId,
     this.schoolType = '',
     this.location = '',
+    this.state = '',
+    this.lga = '',
     this.isActive = true,
   });
 
@@ -16,7 +18,13 @@ class OrganizationSchoolSummary {
   final String name;
   final String schoolType;
   final String location;
+
+  /// Which state (a value from nigerianStates) and LGA it is in; empty until given.
+  final String state;
+  final String lga;
   final bool isActive;
+
+  bool get placeMissing => state.isEmpty || lga.isEmpty;
 
   factory OrganizationSchoolSummary.fromJson(Map<String, dynamic> json) =>
       OrganizationSchoolSummary(
@@ -25,6 +33,8 @@ class OrganizationSchoolSummary {
         name: json['name'] as String? ?? 'School',
         schoolType: json['schoolType'] as String? ?? '',
         location: json['location'] as String? ?? '',
+        state: json['state'] as String? ?? '',
+        lga: json['lga'] as String? ?? '',
         isActive: json['isActive'] as bool? ?? true,
       );
 }

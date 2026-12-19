@@ -15,6 +15,7 @@ import 'account_menu_button.dart';
 import 'account_readiness_card.dart';
 import 'create_school_page.dart';
 import 'school_billing_only_page.dart';
+import 'school_place_prompt.dart';
 
 class AccountHomePage extends StatelessWidget {
   const AccountHomePage({
@@ -134,6 +135,14 @@ class AccountHomePage extends StatelessWidget {
                         onCreateSchool: () =>
                             _createSchool(context, organization),
                       ),
+                      if (services.organizations != null &&
+                          organization.canCreateSchools) ...[
+                        const SizedBox(height: 10),
+                        SchoolPlacePrompt(
+                          organization: organization,
+                          repository: services.organizations!,
+                        ),
+                      ],
                       if (organization.canManageBilling &&
                           services.organizations != null &&
                           services.billing != null) ...[

@@ -2,6 +2,7 @@ import '../../../core/legal/privacy_policy_link.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/auth/auth_repository.dart';
+import '../../../core/identity/identity_normalizer.dart';
 import '../../../core/network/api_exceptions.dart';
 
 class ProprietorRegistrationPage extends StatefulWidget {
@@ -24,6 +25,7 @@ class _ProprietorRegistrationPageState
   final _lastNameController = TextEditingController();
   final _organizationController = TextEditingController();
   final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
@@ -37,6 +39,7 @@ class _ProprietorRegistrationPageState
     _lastNameController.dispose();
     _organizationController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -164,6 +167,26 @@ class _ProprietorRegistrationPageState
                                 !text.contains('@') ||
                                 !text.contains('.')) {
                               return 'Enter a valid email address';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _phoneController,
+                          keyboardType: TextInputType.phone,
+                          autofillHints: const [AutofillHints.telephoneNumber],
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Phone number (optional)',
+                            hintText: '080...',
+                            prefixIcon: Icon(Icons.phone_outlined),
+                            helperText: 'So SkulGen can reach you about your account by SMS.',
+                          ),
+                          validator: (value) {
+                            final text = value?.trim() ?? '';
+                            if (text.isNotEmpty && normalizeNigerianPhone(text) == null) {
+                              return 'Enter an 11-digit number, e.g. 08031234567';
                             }
                             return null;
                           },
@@ -305,6 +328,7 @@ class _ProprietorRegistrationPageState
         email: _emailController.text,
         password: _passwordController.text,
         organizationName: _organizationController.text,
+        phone: _phoneController.text,
       );
       if (!mounted) return;
       Navigator.of(context).pop(profile);

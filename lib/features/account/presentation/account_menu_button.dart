@@ -5,8 +5,9 @@ import '../../../core/legal/privacy_policy_link.dart';
 import '../../../shared/brand/skulgen_brand.dart';
 import 'account_actions_scope.dart';
 import 'delete_account_page.dart';
+import 'message_preferences_page.dart';
 
-enum _AccountAction { privacy, signOut, delete }
+enum _AccountAction { messages, privacy, signOut, delete }
 
 /// The "my account" menu in every workspace's top bar: the privacy policy,
 /// signing out of this device, and deleting the account.
@@ -24,6 +25,15 @@ class AccountMenuButton extends StatelessWidget {
       icon: const Icon(Icons.account_circle_outlined),
       onSelected: (action) => _run(context, actions, action),
       itemBuilder: (_) => [
+        if (actions.messagePreferences != null)
+          const PopupMenuItem(
+            value: _AccountAction.messages,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.campaign_outlined),
+              title: Text('SkulGen messages'),
+            ),
+          ),
         const PopupMenuItem(
           value: _AccountAction.privacy,
           child: ListTile(
@@ -62,6 +72,12 @@ class AccountMenuButton extends StatelessWidget {
 
   Future<void> _run(BuildContext context, AccountActions actions, _AccountAction action) async {
     switch (action) {
+      case _AccountAction.messages:
+        final api = actions.messagePreferences;
+        if (api == null) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => MessagePreferencesPage(api: api)),
+        );
       case _AccountAction.privacy:
         await openLegalPage(context, privacyPolicyUrl);
       case _AccountAction.signOut:

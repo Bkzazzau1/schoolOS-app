@@ -330,6 +330,7 @@ class SchoolOsApp extends StatelessWidget {
                 deleteAccount: services.usesBackend
                     ? (password) => _deleteAccount(services, password)
                     : null,
+                messagePreferences: services.messagePreferences,
               ),
               child: tree,
             );

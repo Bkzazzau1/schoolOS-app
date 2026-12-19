@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/announcements/announcements_controller.dart';
 import '../core/tenancy/school_session_controller.dart';
 
-/// Shows each still-unseen platform announcement as a dismissible pop-up, one at a
-/// time, as soon as it becomes known (restored from cache, or fetched after a sync
-/// round). Dismissing is remembered on this device (AnnouncementsController), so the
-/// same message is never shown again once closed.
+/// Opens a campaign's link outside the app. Returns whether it opened.
+typedef OpenCampaignLink = Future<bool> Function(Uri url);
+
+Future<bool> _openExternally(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
+
+/// Shows each still-unseen campaign pop-up, one at a time, as soon as it becomes
+/// known (restored from cache, or fetched after a sync round): its picture, message
+/// and button. Closing it is remembered on this device (AnnouncementsController),
+/// so the same pop-up is never shown again here. SkulGen is told it was seen, and
+/// whether its button was pressed.
 ///
 /// Uses [navigatorKey] rather than the ambient BuildContext: this widget sits above
 /// the app's Navigator in the widget tree (in MaterialApp.builder), so its own
@@ -18,12 +25,14 @@ class AnnouncementPopupHost extends StatefulWidget {
     required this.schoolSession,
     required this.navigatorKey,
     required this.child,
+    this.openLink = _openExternally,
   });
 
   final AnnouncementsController controller;
   final SchoolSessionController schoolSession;
   final GlobalKey<NavigatorState> navigatorKey;
   final Widget child;
+  final OpenCampaignLink openLink;
 
   @override
   State<AnnouncementPopupHost> createState() => _AnnouncementPopupHostState();
@@ -56,17 +65,16 @@ class _AnnouncementPopupHostState extends State<AnnouncementPopupHost> {
 
     final announcement = toShow.first;
     _showingDialog = true;
+    widget.controller.reportSeen(membership, announcement.id);
     showDialog<void>(
       context: dialogContext,
-      builder: (context) => AlertDialog(
-        title: Text(announcement.title),
-        content: Text(announcement.body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Dismiss'),
-          ),
-        ],
+      builder: (context) => CampaignPopup(
+        announcement: announcement,
+        onPressed: () async {
+          widget.controller.reportClicked(membership, announcement.id);
+          Navigator.of(context).pop();
+          await widget.openLink(Uri.parse(announcement.buttonUrl));
+        },
       ),
     ).then((_) async {
       await widget.controller.dismiss(membership, announcement.id);
@@ -77,4 +85,73 @@ class _AnnouncementPopupHostState extends State<AnnouncementPopupHost> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// One campaign pop-up: the picture (if any) across the top, the title and message,
+/// and Close beside the campaign's own button (if any).
+class CampaignPopup extends StatelessWidget {
+  const CampaignPopup({super.key, required this.announcement, required this.onPressed});
+
+  final PlatformAnnouncement announcement;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Dialog(
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (announcement.pictureUrl.isNotEmpty)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 260),
+                  child: Image.network(
+                    announcement.pictureUrl,
+                    key: const ValueKey('campaign-picture'),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      announcement.title,
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(announcement.body, style: theme.textTheme.bodyLarge),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(announcement.hasButton ? 'Close' : 'Dismiss'),
+                    ),
+                    if (announcement.hasButton)
+                      FilledButton(onPressed: onPressed, child: Text(announcement.buttonLabel)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/notifications/notifications_controller.dart';
 import '../../../core/sync/sync_scope.dart';
@@ -96,7 +97,31 @@ class _NotificationTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (_campaignPicture(item).isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 160),
+                  child: Image.network(
+                    _campaignPicture(item),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             Text(item.message),
+            if (_campaignButton(item) case (final label, final url)) ...[
+              const SizedBox(height: 6),
+              OutlinedButton(
+                onPressed: () {
+                  onOpen();
+                  launchUrl(url, mode: LaunchMode.externalApplication);
+                },
+                child: Text(label),
+              ),
+            ],
             const SizedBox(height: 4),
             Text(
               _formatWhen(item.createdAt.toLocal()),
@@ -139,7 +164,20 @@ class _EmptyInbox extends StatelessWidget {
   }
 }
 
+/// A campaign from SkulGen (kind `campaign`) may carry a picture and a button.
+String _campaignPicture(AppNotification item) =>
+    item.kind == 'campaign' ? (item.data['pictureUrl'] as String? ?? '') : '';
+
+(String, Uri)? _campaignButton(AppNotification item) {
+  if (item.kind != 'campaign') return null;
+  final label = item.data['buttonLabel'] as String? ?? '';
+  final url = Uri.tryParse(item.data['buttonUrl'] as String? ?? '');
+  if (label.isEmpty || url == null || !url.hasScheme) return null;
+  return (label, url);
+}
+
 IconData _iconFor(String kind) => switch (kind) {
+      'campaign' => Icons.campaign_outlined,
       'access_changed' => Icons.lock_open_rounded,
       'staff_proposal' || 'staff_proposal_decided' => Icons.person_add_alt_1_rounded,
       'payroll_batch' => Icons.payments_outlined,

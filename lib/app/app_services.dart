@@ -20,6 +20,7 @@ import '../core/sync/server_confirm.dart';
 import '../core/sync/round_follow_up.dart';
 import '../core/sync/sync_coordinator.dart';
 import '../core/sync/sync_engine.dart';
+import '../features/account/data/message_preferences_api.dart';
 import '../features/account/data/organization_repository.dart';
 import '../features/alumni/data/alumni_server_api.dart';
 import '../features/bankconnect/data/bank_connect_api.dart';
@@ -67,6 +68,7 @@ class AppServices {
     this.transferVerifyNetwork,
     this.serverConfirm,
     this.updateGate,
+    this.messagePreferences,
   });
 
   final LocalDatabase localDatabase;
@@ -126,6 +128,9 @@ class AppServices {
   /// Closed when the server refuses this build because a newer one is released: the
   /// app then shows "Update SkulGen" and nothing else. Absent without a server.
   final UpdateGate? updateGate;
+
+  /// The person's phone number and news switches for SkulGen's own messages. Absent without a server.
+  final MessagePreferencesApi? messagePreferences;
 
   bool get usesBackend => auth != null;
 
@@ -212,6 +217,7 @@ class AppServices {
     LocalOwnerAccess? localAccess;
     LocalDatabase.blockDemoSeeds = apiConfig.enabled;
     UpdateGate? updateGate;
+    MessagePreferencesApi? messagePreferences;
     if (apiConfig.enabled) {
       final tokens = SecureTokenStore();
       final gate = updateGate = UpdateGate(build: await AppBuild.current());
@@ -233,6 +239,7 @@ class AppServices {
       );
       organizations = OrganizationRepository(api: api, auth: auth);
       billing = BillingRepository(api: api);
+      messagePreferences = MessagePreferencesApi(api: api);
       syncEngine = SyncEngine(
         localDatabase: localDatabase,
         schoolSession: schoolSession,
@@ -323,6 +330,7 @@ class AppServices {
       transferVerifyNetwork: transferVerifyNetwork,
       serverConfirm: serverConfirm,
       updateGate: updateGate,
+      messagePreferences: messagePreferences,
     );
     final active = schoolSession.activeMembership;
     if (active != null) await services.beginSchool(active);
