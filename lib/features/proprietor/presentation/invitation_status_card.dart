@@ -4,12 +4,14 @@ import '../../../core/network/api_exceptions.dart';
 import '../../../shared/models/school_membership.dart';
 import '../data/staff_server_api.dart';
 
-/// Where a staff member's invitation stands, with what the school can do about it:
-/// send it again (the old link stops working), cancel it, or remove the login the
-/// person made from it. Shown only when there is a server.
+/// Where a staff member's invitation and login stand, with what the school can do
+/// about it: send the invitation again (the old link stops working), cancel it,
+/// send the welcome email again to someone whose login was made when they were
+/// approved and who has not signed in yet, or remove the login. Shown only when
+/// there is a server.
 ///
-/// The owner, principal and administrator may see it and send it again. Cancelling
-/// an invitation and removing a login are the owner's alone.
+/// The owner, principal and administrator may see it and send either email again.
+/// Cancelling an invitation and removing a login are the owner's alone.
 class InvitationStatusCard extends StatefulWidget {
   const InvitationStatusCard({
     super.key,
@@ -88,6 +90,38 @@ class _InvitationStatusCardState extends State<InvitationStatusCard> {
     );
   }
 
+  Future<void> _resendWelcome() => _change(
+        () => widget.api.resendWelcome(widget.membership, widget.staffId),
+        'Welcome email sent.',
+      );
+
+  /// How a login made at approval stands: how they sign in, whether they have yet,
+  /// and the welcome email that told them how.
+  List<Widget> _loginLines(StaffLoginStatus? login, ThemeData theme) {
+    if (login == null) return const [];
+    if (login.passwordChosen) {
+      return const [SizedBox(height: 4), Text('They have signed in and chosen their own password.')];
+    }
+    if (!login.madeAtApproval) return const [];
+    final String welcome;
+    if (login.welcomeFailed) {
+      welcome = 'The welcome email telling them how to sign in could not be sent. Send it again, or tell them yourself.';
+    } else if (login.welcomeSentAt != null) {
+      welcome = 'A welcome email telling them how to sign in was sent on ${_date(login.welcomeSentAt)}.';
+    } else {
+      welcome = 'No welcome email has been sent to them.';
+    }
+    return [
+      const SizedBox(height: 4),
+      Text(
+        'They sign in with ${login.email}. Their first password is their phone number, '
+        'and they choose their own when they first sign in. They have not signed in yet.',
+      ),
+      const SizedBox(height: 4),
+      Text(welcome, style: login.welcomeFailed ? TextStyle(color: theme.colorScheme.error) : null),
+    ];
+  }
+
   Future<bool> _confirm(String title, String message, String action) async {
     final result = await showDialog<bool>(
       context: context,
@@ -150,6 +184,7 @@ class _InvitationStatusCardState extends State<InvitationStatusCard> {
               if (status.linked) ...[
                 const SizedBox(height: 4),
                 const Text('This staff member has a login.', style: TextStyle(fontWeight: FontWeight.w700)),
+                ..._loginLines(status.login, theme),
               ],
               const SizedBox(height: 8),
               Wrap(
@@ -161,6 +196,12 @@ class _InvitationStatusCardState extends State<InvitationStatusCard> {
                       onPressed: _busy ? null : _resend,
                       icon: const Icon(Icons.forward_to_inbox_outlined, size: 18),
                       label: Text(status.status == 'none' ? 'Send invitation' : 'Send again'),
+                    ),
+                  if (status.login?.canSendWelcome ?? false)
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _resendWelcome,
+                      icon: const Icon(Icons.forward_to_inbox_outlined, size: 18),
+                      label: Text(status.login!.welcomeSentAt == null ? 'Send welcome email' : 'Send welcome email again'),
                     ),
                   if (_isOwner && status.isPending)
                     TextButton(onPressed: _busy ? null : _cancel, child: const Text('Cancel invitation')),
@@ -201,7 +242,10 @@ class _InvitationStatusCardState extends State<InvitationStatusCard> {
       case 'revoked':
         return 'The invitation was cancelled or replaced.';
       default:
-        return s.linked ? 'They joined without an invitation record.' : 'No invitation has been sent.';
+        if (!s.linked) return 'No invitation has been sent.';
+        return (s.login?.madeAtApproval ?? false)
+            ? 'Their login was made when they were approved, so no invitation was needed.'
+            : 'They joined without an invitation record.';
     }
   }
 }

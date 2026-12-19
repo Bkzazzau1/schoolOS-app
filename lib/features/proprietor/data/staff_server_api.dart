@@ -14,6 +14,7 @@ class InvitationStatus {
     this.acceptedAt,
     this.lastEvent,
     this.lastEventAt,
+    this.login,
   });
 
   final String status;
@@ -24,6 +25,9 @@ class InvitationStatus {
   final DateTime? acceptedAt;
   final String? lastEvent;
   final DateTime? lastEventAt;
+
+  /// The staff member's login, once they have one.
+  final StaffLoginStatus? login;
 
   bool get isPending => status == 'pending';
   bool get neverSent => isPending && sentAt == null;
@@ -46,8 +50,49 @@ class InvitationStatus {
       lastEventAt: event?['at'] is String
           ? DateTime.parse(event!['at'] as String)
           : null,
+      login: json['login'] is Map
+          ? StaffLoginStatus.fromJson(Map<String, dynamic>.from(json['login'] as Map))
+          : null,
     );
   }
+}
+
+/// A staff member's login, as the school sees it. Never a password.
+class StaffLoginStatus {
+  const StaffLoginStatus({
+    required this.email,
+    required this.passwordChosen,
+    required this.madeAtApproval,
+    this.welcomeSentAt,
+    this.welcomeFailed = false,
+  });
+
+  final String email;
+
+  /// They have signed in and chosen their own password.
+  final bool passwordChosen;
+
+  /// The login was made when they were approved, with their phone number as the
+  /// first password, rather than from an invitation they accepted.
+  final bool madeAtApproval;
+
+  /// When the email telling them how to sign in was last sent.
+  final DateTime? welcomeSentAt;
+  final bool welcomeFailed;
+
+  /// Whether the school can still send that email: only while they have not
+  /// signed in.
+  bool get canSendWelcome => madeAtApproval && !passwordChosen;
+
+  factory StaffLoginStatus.fromJson(Map<String, dynamic> json) => StaffLoginStatus(
+        email: json['email'] as String? ?? '',
+        passwordChosen: json['passwordChosen'] as bool? ?? true,
+        madeAtApproval: json['madeAtApproval'] as bool? ?? false,
+        welcomeSentAt: json['welcomeSentAt'] is String
+            ? DateTime.parse(json['welcomeSentAt'] as String)
+            : null,
+        welcomeFailed: json['welcomeFailed'] as bool? ?? false,
+      );
 }
 
 class OnboardingRequest {
@@ -230,6 +275,20 @@ class StaffServerApi {
       },
     );
     await afterChange?.call();
+    return InvitationStatus.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// Emails a staff member whose login was made at approval how to sign in,
+  /// again. Only while they have not signed in.
+  Future<InvitationStatus> resendWelcome(
+    SchoolMembership member,
+    String staffId,
+  ) async {
+    final data = await _api.post(
+      'owner/schools/${member.schoolId}/staff/$staffId/welcome/',
+      query: _who(member),
+      body: const {},
+    );
     return InvitationStatus.fromJson(Map<String, dynamic>.from(data as Map));
   }
 

@@ -181,6 +181,68 @@ void main() {
     expect(find.text('Send again'), findsOneWidget);
   });
 
+  Map<String, Object?> madeAtApproval({bool chosen = false, String? welcomeSentAt = '2026-09-20T09:00:00Z', bool failed = false}) => {
+        'status': 'none',
+        'linked': true,
+        'login': {
+          'email': 'zainab@school.ng',
+          'passwordChosen': chosen,
+          'madeAtApproval': true,
+          'welcomeSentAt': welcomeSentAt,
+          'welcomeFailed': failed,
+        },
+      };
+
+  testWidgets('a login made at approval says how they sign in and that the welcome email went', (tester) async {
+    await open(tester, madeAtApproval());
+    expect(find.textContaining('made when they were approved'), findsOneWidget);
+    expect(find.textContaining('They sign in with zainab@school.ng. Their first password is their phone number'), findsOneWidget);
+    expect(find.textContaining('They have not signed in yet.'), findsOneWidget);
+    expect(find.text('A welcome email telling them how to sign in was sent on 20 Sep 2026.'), findsOneWidget);
+    expect(find.text('Send welcome email again'), findsOneWidget);
+    expect(find.text('Send invitation'), findsNothing);              // they already have a login
+    expect(find.text('Remove login'), findsOneWidget);
+  });
+
+  testWidgets('sending the welcome email again posts to the server and says so', (tester) async {
+    await open(tester, madeAtApproval());
+    await tester.tap(find.text('Send welcome email again'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final request = sent().single;
+    expect(request.method, 'POST');
+    expect(request.url.path, endsWith('/owner/schools/${owner.schoolId}/staff/STAFF-1/welcome/'));
+    expect(request.url.queryParameters['membership'], owner.id);
+    expect(find.text('Welcome email sent.'), findsOneWidget);
+    expect(changed, 1);
+  });
+
+  testWidgets('a welcome email that failed, or was never sent, says so', (tester) async {
+    await open(tester, madeAtApproval(welcomeSentAt: null, failed: true));
+    expect(find.textContaining('could not be sent. Send it again, or tell them yourself.'), findsOneWidget);
+    expect(find.text('Send welcome email'), findsOneWidget);
+    await open(tester, madeAtApproval(welcomeSentAt: null));
+    expect(find.text('No welcome email has been sent to them.'), findsOneWidget);
+  });
+
+  testWidgets('once they have signed in there is nothing to send', (tester) async {
+    await open(tester, madeAtApproval(chosen: true));
+    expect(find.text('They have signed in and chosen their own password.'), findsOneWidget);
+    expect(find.textContaining('Send welcome email'), findsNothing);
+    expect(find.textContaining('first password'), findsNothing);
+  });
+
+  testWidgets('the principal can send the welcome email again too, and a refusal is shown', (tester) async {
+    await open(tester, madeAtApproval(), member: principal);
+    expect(find.text('Remove login'), findsNothing);
+    refuse = jsonResponse({'code': 'too_soon', 'message': 'It was sent a moment ago. Wait a minute before sending it again.'}, 429);
+    await tester.tap(find.text('Send welcome email again'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('It was sent a moment ago. Wait a minute before sending it again.'), findsOneWidget);
+    expect(changed, 0);
+  });
+
   testWidgets('offline it says so and can try again', (tester) async {
     current = status('pending');
     tester.view.physicalSize = const Size(700, 1200);
