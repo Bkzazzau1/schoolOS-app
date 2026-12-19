@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import '../core/announcements/announcements_controller.dart';
+import '../core/app_update/app_build.dart';
+import '../core/app_update/update_gate.dart';
 import '../core/appearance/school_appearance_controller.dart';
 import '../core/auth/auth_repository.dart';
 import '../core/auth/token_store.dart';
@@ -62,6 +66,7 @@ class AppServices {
     this.transferVerifyAssociations,
     this.transferVerifyNetwork,
     this.serverConfirm,
+    this.updateGate,
   });
 
   final LocalDatabase localDatabase;
@@ -117,6 +122,10 @@ class AppServices {
   final TransferVerifyAssociationsApi? transferVerifyAssociations;
   final TransferVerifyNetworkApi? transferVerifyNetwork;
   final ServerConfirm? serverConfirm;
+
+  /// Closed when the server refuses this build because a newer one is released: the
+  /// app then shows "Update SkulGen" and nothing else. Absent without a server.
+  final UpdateGate? updateGate;
 
   bool get usesBackend => auth != null;
 
@@ -202,9 +211,19 @@ class AppServices {
     ServerConfirm? serverConfirm;
     LocalOwnerAccess? localAccess;
     LocalDatabase.blockDemoSeeds = apiConfig.enabled;
+    UpdateGate? updateGate;
     if (apiConfig.enabled) {
       final tokens = SecureTokenStore();
-      final api = ApiClient(config: apiConfig, tokens: tokens);
+      final gate = updateGate = UpdateGate(build: await AppBuild.current());
+      await gate.restore();
+      final api = ApiClient(
+        config: apiConfig,
+        tokens: tokens,
+        clientHeaders: gate.build.headers,
+        onUpdateRequired: gate.require,
+      );
+      // Not awaited: starting must not wait on the network. A refusal closes the gate.
+      unawaited(gate.check(api));
       final pushTokens = PushTokenProvider();
       auth = AuthRepository(
         api: api,
@@ -303,6 +322,7 @@ class AppServices {
       transferVerifyAssociations: transferVerifyAssociations,
       transferVerifyNetwork: transferVerifyNetwork,
       serverConfirm: serverConfirm,
+      updateGate: updateGate,
     );
     final active = schoolSession.activeMembership;
     if (active != null) await services.beginSchool(active);

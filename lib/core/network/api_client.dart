@@ -13,13 +13,17 @@ import 'api_exceptions.dart';
 ///
 /// It only throws three things, so callers can react to what matters:
 /// [ApiOfflineException] (try again later), [SessionExpiredException] (sign in
-/// again) and [ApiException] (the server said no, with words to show).
+/// again) and [ApiException] (the server said no, with words to show). An
+/// [UpdateRequiredException] is an [ApiException] too, and is also handed to
+/// [onUpdateRequired] so the whole app can show "Update SkulGen".
 class ApiClient {
   ApiClient({
     required ApiConfig config,
     required TokenStore tokens,
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 20),
+    this.clientHeaders = const {},
+    this.onUpdateRequired,
   })  : _config = config,
         _tokens = tokens,
         _http = httpClient ?? http.Client();
@@ -28,6 +32,12 @@ class ApiClient {
   final TokenStore _tokens;
   final http.Client _http;
   final Duration timeout;
+
+  /// Sent with every call: which build of the app this is (AppBuild.headers).
+  final Map<String, String> clientHeaders;
+
+  /// Told whenever the server refuses this build because a newer one is released.
+  final void Function(UpdateRequiredException error)? onUpdateRequired;
 
   Future<bool>? _refreshing;
 
@@ -106,6 +116,7 @@ class ApiClient {
   ]) async {
     final rawBytes = body is List<int>;
     final headers = <String, String>{
+      ...clientHeaders,
       'Accept': accept,
       if (body != null) 'Content-Type': contentType ?? (rawBytes ? 'application/octet-stream' : 'application/json'),
     };
@@ -142,6 +153,8 @@ class ApiClient {
     if (tokens == null) return false;
     try {
       final response = await _request('POST', 'auth/token/refresh/', null, {'refresh': tokens.refresh}, false);
+      // An out-of-date build must not end in "sign in again": say "update" instead.
+      if (response.statusCode == 426) _decode(response);
       if (response.statusCode != 200) return false;
       final data = jsonDecode(response.body);
       if (data is! Map || data['access'] is! String) return false;
@@ -165,6 +178,15 @@ class ApiClient {
       }
     }
     if (response.statusCode >= 200 && response.statusCode < 300) return data;
+    if (response.statusCode == 426 && data is Map && data['code'] == 'update_required') {
+      final error = UpdateRequiredException(
+        _messageFrom(data, 426),
+        latestBuild: data['latestBuild'] is int ? data['latestBuild'] as int : 0,
+        downloadUrl: data['downloadUrl'] is String ? data['downloadUrl'] as String : '',
+      );
+      onUpdateRequired?.call(error);
+      throw error;
+    }
     if (response.statusCode >= 500) {
       throw const ApiOfflineException('The server had a problem. Please try again shortly.');
     }

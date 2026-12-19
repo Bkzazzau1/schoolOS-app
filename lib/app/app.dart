@@ -34,6 +34,7 @@ import 'announcement_popup_host.dart';
 import 'app_services.dart';
 import 'sync_status_banner.dart';
 import 'theme.dart';
+import 'update_required_page.dart';
 import '../shared/brand/skulgen_brand.dart';
 import '../features/student/presentation/student_workspace_page.dart';
 
@@ -323,7 +324,7 @@ class SchoolOsApp extends StatelessWidget {
             if (notifications != null) {
               tree = NotificationsScope(notifications: notifications, child: tree);
             }
-            return AccountActionsScope(
+            final scopedTree = AccountActionsScope(
               actions: AccountActions(
                 signOut: () => _signInAgain(services),
                 deleteAccount: services.usesBackend
@@ -332,6 +333,9 @@ class SchoolOsApp extends StatelessWidget {
               ),
               child: tree,
             );
+            final updateGate = services.updateGate;
+            // An out-of-date build shows "Update SkulGen" instead of everything else.
+            return updateGate == null ? scopedTree : UpdateGateHost(gate: updateGate, child: scopedTree);
           },
           home: home,
         );

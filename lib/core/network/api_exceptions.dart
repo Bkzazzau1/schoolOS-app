@@ -37,3 +37,17 @@ class ApiException implements Exception {
   @override
   String toString() => message;
 }
+
+/// This build of the app is older than the newest release where it was installed
+/// from, and the server no longer accepts it (426 update_required). The app shows
+/// "Update SkulGen" and nothing else (UpdateGate).
+class UpdateRequiredException extends ApiException {
+  const UpdateRequiredException(
+    String message, {
+    required this.latestBuild,
+    required this.downloadUrl,
+  }) : super(426, message, code: 'update_required');
+
+  final int latestBuild;
+  final String downloadUrl;
+}
