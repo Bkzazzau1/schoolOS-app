@@ -5,6 +5,7 @@ import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../domain/administrator_admissions_models.dart';
 import '../domain/administrator_registration_models.dart';
+import '../domain/student_details.dart';
 import 'administrator_admissions_repository.dart';
 import 'administrator_registration_demo_data.dart';
 
@@ -93,6 +94,28 @@ class AdministratorRegistrationRepository {
     );
   }
 
+  /// An existing registration opened to change the student's details - never a
+  /// new draft. Null when this device does not hold it.
+  Future<AdministratorRegistrationSnapshot?> loadExisting(String registrationId) async {
+    final membership = _schoolSession.requireActiveMembership();
+    final record = await stored(registrationId);
+    if (record == null) return null;
+    return AdministratorRegistrationSnapshot(record: record, permissions: permissionsFor(membership));
+  }
+
+  /// Whether this registration has been saved (queued for the server, or
+  /// already on it) - not merely a blank draft shown on screen. A passport can
+  /// only be sent for a registration the server will come to know.
+  Future<bool> wasSaved(String registrationId) async {
+    final membership = _schoolSession.requireActiveMembership();
+    final record = await _localDatabase.getLocalRecord(
+      tenantId: membership.schoolId,
+      entityType: _entityType,
+      entityId: registrationId,
+    );
+    return record != null && (record.serverVersion != null || record.isDirty);
+  }
+
   /// This registration as the device holds it now - after a sync, that is the
   /// server's own confirmed copy (student activated, logins made, notes
   /// stamped). Never creates a draft, unlike [load].
@@ -124,9 +147,24 @@ class AdministratorRegistrationRepository {
     );
   }
 
+  /// Saves changed details of a student who is already registered. The
+  /// student stays Active; their admission number, student ID and class are
+  /// kept exactly as they are (the server refuses any change to those here -
+  /// a class change goes through the student lifecycle).
+  Future<AdministratorRegistrationActionResult> saveChanges(
+    StudentRegistrationRecord record,
+  ) async {
+    return _save(
+      record.copyWith(status: StudentRegistrationStatus.active),
+      completed: false,
+      editing: true,
+    );
+  }
+
   Future<AdministratorRegistrationActionResult> _save(
     StudentRegistrationRecord record, {
     required bool completed,
+    bool editing = false,
   }) async {
     final membership = _schoolSession.requireActiveMembership();
     if (!permissionsFor(membership).canRegisterStudent) {
@@ -184,6 +222,11 @@ class AdministratorRegistrationRepository {
       );
     }
 
+    final detailsProblem = record.details.problem;
+    if (detailsProblem != null) {
+      return AdministratorRegistrationActionResult(success: false, message: detailsProblem);
+    }
+
     final phone = normalizeNigerianPhone(record.guardianPhone);
     if (phone == null) {
       return const AdministratorRegistrationActionResult(
@@ -228,6 +271,7 @@ class AdministratorRegistrationRepository {
     final normalized = record.copyWith(
       guardianPhone: phone,
       admissionNumber: admissionNumber,
+      details: record.details.normalized(),
     );
 
     await _localDatabase.upsertLocalRecord(
@@ -253,6 +297,14 @@ class AdministratorRegistrationRepository {
         localDatabase: _localDatabase,
         schoolSession: _schoolSession,
       ).markRegistered(applicantReference);
+    }
+
+    if (editing) {
+      return AdministratorRegistrationActionResult(
+        success: true,
+        message: 'Changes to ${normalized.fullName} saved and queued for sync.',
+        record: normalized,
+      );
     }
 
     return AdministratorRegistrationActionResult(
@@ -323,6 +375,7 @@ class AdministratorRegistrationRepository {
           familyAccount: 'Create new family account',
           siblingLink: 'No existing sibling',
           status: StudentRegistrationStatus.inProgress,
+          details: const StudentDetails(nationality: 'Nigerian'),
         );
       }
       attempt++;
@@ -363,6 +416,7 @@ class AdministratorRegistrationRepository {
       address: '',
       sourceApplicantReference: applicant.reference,
       status: StudentRegistrationStatus.inProgress,
+      details: const StudentDetails(nationality: 'Nigerian'),
     );
   }
 

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../data/administrator_registration_repository.dart';
 import '../data/administrator_students_repository.dart';
 import '../domain/administrator_students_models.dart';
+import 'administrator_student_profile_page.dart';
 
 class AdministratorStudentsPage extends StatefulWidget {
   const AdministratorStudentsPage({
@@ -9,11 +11,16 @@ class AdministratorStudentsPage extends StatefulWidget {
     required this.schoolName,
     required this.repository,
     required this.onRegisterStudent,
+    this.registrations,
   });
 
   final String schoolName;
   final AdministratorStudentsRepository repository;
   final VoidCallback onRegisterStudent;
+
+  /// Where each student's full details and passport live. Without it, opening
+  /// a student shows only the short summary.
+  final AdministratorRegistrationRepository? registrations;
 
   @override
   State<AdministratorStudentsPage> createState() =>
@@ -56,6 +63,20 @@ class _AdministratorStudentsPageState extends State<AdministratorStudentsPage> {
 
   void _openStudent(AdministratorStudentRecord student) {
     if (!(_permissions?.canOpenOperationalSummary ?? false)) return;
+    final registrations = widget.registrations;
+    if (registrations != null && student.registrationId.isNotEmpty) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => AdministratorStudentProfilePage(
+            schoolName: widget.schoolName,
+            student: student,
+            registrations: registrations,
+            onChanged: _load,
+          ),
+        ),
+      );
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,

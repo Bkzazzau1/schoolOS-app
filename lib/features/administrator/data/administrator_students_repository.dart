@@ -60,11 +60,13 @@ class AdministratorStudentsRepository {
       entityType: _registrationEntityType,
     );
     final admissionNotes = <String, String>{};
+    final registrationIds = <String, String>{};
     for (final record in registrations) {
       final registration = StudentRegistrationRecord.fromJson(record.payload);
       if (!registration.isActive || registration.studentId.trim().isEmpty) {
         continue;
       }
+      registrationIds[registration.studentId] = registration.registrationId;
       final note = registration.transferVerifyOverride;
       if (note != null) admissionNotes[registration.studentId] = note.summary;
       if (LocalDatabase.blockDemoSeeds && !registration.isCanonicalActive) {
@@ -88,8 +90,11 @@ class AdministratorStudentsRepository {
     }
 
     for (var i = 0; i < students.length; i++) {
-      final note = admissionNotes[students[i].id];
-      if (note != null) students[i] = students[i].copyWith(admissionNote: note);
+      final id = students[i].id;
+      students[i] = students[i].copyWith(
+        admissionNote: admissionNotes[id],
+        registrationId: registrationIds[id],
+      );
     }
     students.sort((a, b) => a.id.compareTo(b.id));
 

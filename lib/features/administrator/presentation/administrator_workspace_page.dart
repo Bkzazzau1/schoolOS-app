@@ -329,6 +329,7 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
         return AdministratorStudentsPage(
           schoolName: widget.membership.schoolName,
           repository: _studentsRepository,
+          registrations: _registrationRepository,
           onRegisterStudent: () => _select('registration'),
         );
       case 'academics':

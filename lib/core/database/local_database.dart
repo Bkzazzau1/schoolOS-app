@@ -705,6 +705,16 @@ class LocalDatabase implements SyncStore {
       '''
       SELECT * FROM media_uploads
       WHERE tenant_id = ? AND state = 'waiting' AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+        -- A file attached to a record this device has not yet got onto the server (a new student's
+        -- registration, a new Gallery album) waits for that record: the server would refuse it as
+        -- belonging to nothing, and a refused upload is not retried by itself.
+        AND NOT EXISTS (
+          SELECT 1 FROM sync_outbox
+          WHERE sync_outbox.tenant_id = media_uploads.tenant_id
+            AND sync_outbox.entity_type = media_uploads.owner_type
+            AND sync_outbox.entity_id = media_uploads.owner_id
+            AND sync_outbox.status IN ('pending', 'syncing', 'failed')
+        )
       ORDER BY created_at ASC LIMIT ?;
       ''',
       [tenantId, nowIso, limit],

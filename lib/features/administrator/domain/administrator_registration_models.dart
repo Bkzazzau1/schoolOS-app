@@ -1,3 +1,5 @@
+import 'student_details.dart';
+
 enum StudentRegistrationStatus {
   inProgress('Admission in progress'),
   active('Active');
@@ -46,6 +48,7 @@ class StudentRegistrationRecord {
     this.studentLoginId = '',
     this.parentLoginId = '',
     this.transferVerifyOverride,
+    this.details = const StudentDetails(),
   });
 
   final String registrationId;
@@ -93,6 +96,9 @@ class StudentRegistrationRecord {
   /// possible match, or could not be reached. Kept on the file for good.
   final TransferVerifyAdmissionNote? transferVerifyOverride;
 
+  /// Origin, health, the other parent and the emergency contact.
+  final StudentDetails details;
+
   String get fullName => [firstName, otherName, surname]
       .where((part) => part.trim().isNotEmpty)
       .join(' ');
@@ -132,6 +138,7 @@ class StudentRegistrationRecord {
     String? studentLoginId,
     String? parentLoginId,
     TransferVerifyAdmissionNote? transferVerifyOverride,
+    StudentDetails? details,
   }) {
     return StudentRegistrationRecord(
       registrationId: registrationId ?? this.registrationId,
@@ -170,6 +177,7 @@ class StudentRegistrationRecord {
       studentLoginId: studentLoginId ?? this.studentLoginId,
       parentLoginId: parentLoginId ?? this.parentLoginId,
       transferVerifyOverride: transferVerifyOverride ?? this.transferVerifyOverride,
+      details: details ?? this.details,
     );
   }
 
@@ -205,6 +213,7 @@ class StudentRegistrationRecord {
         'studentLoginId': studentLoginId,
         'parentLoginId': parentLoginId,
         if (transferVerifyOverride != null) 'transferVerifyOverride': transferVerifyOverride!.toJson(),
+        ...details.toJson(),
       };
 
   factory StudentRegistrationRecord.fromJson(Map<String, Object?> json) {
@@ -247,6 +256,7 @@ class StudentRegistrationRecord {
       studentLoginId: json['studentLoginId'] as String? ?? '',
       parentLoginId: json['parentLoginId'] as String? ?? '',
       transferVerifyOverride: TransferVerifyAdmissionNote.maybeFromJson(json['transferVerifyOverride']),
+      details: StudentDetails.fromJson(json),
     );
   }
 }

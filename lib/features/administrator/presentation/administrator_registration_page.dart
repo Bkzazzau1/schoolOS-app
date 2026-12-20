@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
+import '../../../core/media/media_api.dart';
 import '../../../core/sync/sync_scope.dart';
+import '../../account/domain/nigerian_states.dart';
 import '../../proprietor/data/staff_server_api.dart';
 import '../../transferverify/data/transfer_verify_network_api.dart';
 import '../../transferverify/presentation/transfer_verify_admission_check.dart';
@@ -9,7 +13,9 @@ import '../data/administrator_registration_demo_data.dart';
 import '../data/administrator_registration_repository.dart';
 import '../domain/administrator_admissions_models.dart';
 import '../domain/administrator_registration_models.dart';
+import '../domain/student_details.dart';
 import 'administrator_credentials_dialog.dart';
+import 'student_passport.dart';
 
 class AdministratorRegistrationPage extends StatefulWidget {
   const AdministratorRegistrationPage({
@@ -18,12 +24,19 @@ class AdministratorRegistrationPage extends StatefulWidget {
     required this.repository,
     this.sourceApplicant,
     this.onRegistrationChanged,
+    this.registrationId,
+    this.passportPicker = pickPassportFromDevice,
   });
 
   final String schoolName;
   final AdministratorRegistrationRepository repository;
   final AdmissionApplicant? sourceApplicant;
   final VoidCallback? onRegistrationChanged;
+
+  /// Opens this student's existing registration to change their details,
+  /// instead of starting a new one.
+  final String? registrationId;
+  final PassportPicker passportPicker;
 
   @override
   State<AdministratorRegistrationPage> createState() =>
@@ -41,6 +54,19 @@ class _AdministratorRegistrationPageState
   final _guardian = TextEditingController();
   final _guardianPhone = TextEditingController();
   final _guardianEmail = TextEditingController();
+  final _guardianOccupation = TextEditingController();
+  final _nationality = TextEditingController();
+  final _lgaOfOrigin = TextEditingController();
+  final _nin = TextEditingController();
+  final _allergies = TextEditingController();
+  final _medicalConditions = TextEditingController();
+  final _otherParentName = TextEditingController();
+  final _otherParentRelationship = TextEditingController();
+  final _otherParentPhone = TextEditingController();
+  final _otherParentOccupation = TextEditingController();
+  final _emergencyName = TextEditingController();
+  final _emergencyRelationship = TextEditingController();
+  final _emergencyPhone = TextEditingController();
 
   final _transferCheck = TransferVerifyAdmissionCheck();
 
@@ -55,6 +81,17 @@ class _AdministratorRegistrationPageState
   String _relationship = 'Father';
   String _familyAccount = 'Create new family account';
   String _siblingLink = 'No existing sibling';
+  String _stateOfOrigin = '';
+  String _religion = '';
+  String _bloodGroup = '';
+  String _genotype = '';
+
+  /// A passport picked for a registration not yet saved: it goes with the
+  /// first save, because the server must know the registration first.
+  Uint8List? _unsavedPassport;
+  bool _saved = false;
+
+  bool get _editing => widget.registrationId != null;
 
   @override
   void initState() {
@@ -93,6 +130,13 @@ class _AdministratorRegistrationPageState
     _guardian.dispose();
     _guardianPhone.dispose();
     _guardianEmail.dispose();
+    for (final controller in [
+      _guardianOccupation, _nationality, _lgaOfOrigin, _nin, _allergies, _medicalConditions,
+      _otherParentName, _otherParentRelationship, _otherParentPhone, _otherParentOccupation,
+      _emergencyName, _emergencyRelationship, _emergencyPhone,
+    ]) {
+      controller.dispose();
+    }
     _transferCheck.dispose();
     super.dispose();
   }
@@ -103,14 +147,27 @@ class _AdministratorRegistrationPageState
       _error = null;
     });
     try {
-      final snapshot = await widget.repository.load(
-        sourceApplicant: widget.sourceApplicant,
-      );
+      final AdministratorRegistrationSnapshot snapshot;
+      final id = widget.registrationId;
+      if (id != null) {
+        final existing = await widget.repository.loadExisting(id);
+        if (existing == null) {
+          throw StateError('This student\'s registration is not on this device yet. Sync, then try again.');
+        }
+        snapshot = existing;
+      } else {
+        snapshot = await widget.repository.load(
+          sourceApplicant: widget.sourceApplicant,
+        );
+      }
+      final saved = _editing || await widget.repository.wasSaved(snapshot.record.registrationId);
       if (!mounted) return;
       _applyRecord(snapshot.record);
       setState(() {
         _record = snapshot.record;
         _permissions = snapshot.permissions;
+        _saved = saved;
+        _unsavedPassport = null;
         _loading = false;
       });
     } catch (error) {
@@ -144,7 +201,45 @@ class _AdministratorRegistrationPageState
     _siblingLink = registrationSiblingLinks.contains(record.siblingLink)
         ? record.siblingLink
         : registrationSiblingLinks.first;
+    final details = record.details;
+    _guardianOccupation.text = details.guardianOccupation;
+    _nationality.text = details.nationality;
+    _lgaOfOrigin.text = details.lgaOfOrigin;
+    _nin.text = details.nin;
+    _allergies.text = details.allergies;
+    _medicalConditions.text = details.medicalConditions;
+    _otherParentName.text = details.otherParentName;
+    _otherParentRelationship.text = details.otherParentRelationship;
+    _otherParentPhone.text = details.otherParentPhone;
+    _otherParentOccupation.text = details.otherParentOccupation;
+    _emergencyName.text = details.emergencyName;
+    _emergencyRelationship.text = details.emergencyRelationship;
+    _emergencyPhone.text = details.emergencyPhone;
+    _stateOfOrigin = details.stateOfOrigin;
+    _religion = details.religion;
+    _bloodGroup = details.bloodGroup;
+    _genotype = details.genotype;
   }
+
+  StudentDetails _detailsFromForm() => StudentDetails(
+        nationality: _nationality.text.trim(),
+        stateOfOrigin: _stateOfOrigin,
+        lgaOfOrigin: _lgaOfOrigin.text.trim(),
+        religion: _religion,
+        nin: _nin.text.trim(),
+        bloodGroup: _bloodGroup,
+        genotype: _genotype,
+        allergies: _allergies.text.trim(),
+        medicalConditions: _medicalConditions.text.trim(),
+        guardianOccupation: _guardianOccupation.text.trim(),
+        otherParentName: _otherParentName.text.trim(),
+        otherParentRelationship: _otherParentRelationship.text.trim(),
+        otherParentPhone: _otherParentPhone.text.trim(),
+        otherParentOccupation: _otherParentOccupation.text.trim(),
+        emergencyName: _emergencyName.text.trim(),
+        emergencyRelationship: _emergencyRelationship.text.trim(),
+        emergencyPhone: _emergencyPhone.text.trim(),
+      );
 
   StudentRegistrationRecord _draftFromForm() {
     final current = _record ?? administratorRegistrationWebsiteSeed;
@@ -170,6 +265,7 @@ class _AdministratorRegistrationPageState
       guardianEmail: _guardianEmail.text.trim(),
       familyAccount: _familyAccount,
       siblingLink: _siblingLink,
+      details: _detailsFromForm(),
     );
   }
 
@@ -177,7 +273,7 @@ class _AdministratorRegistrationPageState
     if (_saving) return;
     setState(() => _saving = true);
     TransferVerifyAdmissionNote? note;
-    if (complete) {
+    if (complete && !_editing) {
       final decision = await _clearedByTransferVerify();
       if (!decision.proceed) {
         if (mounted) setState(() => _saving = false);
@@ -187,18 +283,62 @@ class _AdministratorRegistrationPageState
     }
     if (!mounted) return;
     final draft = _draftFromForm().copyWith(transferVerifyOverride: note);
-    final result = complete
-        ? await widget.repository.completeRegistration(draft)
-        : await widget.repository.saveDraft(draft);
+    final result = _editing
+        ? await widget.repository.saveChanges(draft)
+        : complete
+            ? await widget.repository.completeRegistration(draft)
+            : await widget.repository.saveDraft(draft);
     if (!mounted) return;
+    var message = result.message;
     if (result.record != null) {
       _applyRecord(result.record!);
       _record = result.record;
     }
+    if (result.success) {
+      _saved = true;
+      final passport = _unsavedPassport;
+      final queue = MediaScope.queueOf(context);
+      if (passport != null && queue != null && result.record != null) {
+        await queuePassport(
+          queue,
+          membership: widget.repository.activeMembership,
+          registrationId: result.record!.registrationId,
+          passport: passport,
+        );
+        _unsavedPassport = null;
+        message = '$message The passport photograph goes with it.';
+      }
+    }
+    if (!mounted) return;
     setState(() => _saving = false);
     if (result.success) widget.onRegistrationChanged?.call();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(result.message)),
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _choosePassport() async {
+    final queue = MediaScope.queueOf(context);
+    final record = _record;
+    if (queue == null || record == null) return;
+    final passport = await choosePassport(context, picker: widget.passportPicker);
+    if (passport == null || !mounted) return;
+    if (!_saved) {
+      setState(() => _unsavedPassport = passport);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Passport photograph added. It is sent when you save the registration.')),
+      );
+      return;
+    }
+    await queuePassport(
+      queue,
+      membership: widget.repository.activeMembership,
+      registrationId: record.registrationId,
+      passport: passport,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Passport photograph saved. It is sent to the school server as soon as it can be.')),
     );
   }
 
@@ -310,6 +450,7 @@ class _AdministratorRegistrationPageState
             _Header(
               schoolName: widget.schoolName,
               sourceReference: record.sourceApplicantReference,
+              editingName: _editing ? record.fullName : null,
               canManage: canManage && !_saving,
               onRecoveryRequests: serverApi == null
                   ? null
@@ -326,38 +467,42 @@ class _AdministratorRegistrationPageState
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 3, child: _studentInformation()),
+                  Expanded(flex: 3, child: _studentInformation(record)),
                   const SizedBox(width: 16),
-                  Expanded(flex: 2, child: _admissionIdentity(record)),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      children: [
+                        _passportCard(record),
+                        const SizedBox(height: 16),
+                        _admissionIdentity(record),
+                      ],
+                    ),
+                  ),
                 ],
               )
             else ...[
-              _studentInformation(),
+              _passportCard(record),
+              const SizedBox(height: 16),
+              _studentInformation(record),
               const SizedBox(height: 16),
               _admissionIdentity(record),
             ],
             const SizedBox(height: 16),
-            if (wide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _guardianCard()),
-                  const SizedBox(width: 16),
-                  Expanded(child: _documentsCard(record)),
-                ],
-              )
-            else ...[
-              _guardianCard(),
-              const SizedBox(height: 16),
-              _documentsCard(record),
-            ],
+            _pair(wide, _originCard(), _healthCard()),
             const SizedBox(height: 16),
-            TransferVerifyIdentityCheckCard(
-              membership: membership,
-              api: TransferVerifyNetworkScope.maybeOf(context),
-              guardianPhoneController: _guardianPhone,
-              check: _transferCheck,
-            ),
+            _pair(wide, _guardianCard(record), _otherParentCard()),
+            const SizedBox(height: 16),
+            _documentsCard(record),
+            if (!_editing) ...[
+              const SizedBox(height: 16),
+              TransferVerifyIdentityCheckCard(
+                membership: membership,
+                api: TransferVerifyNetworkScope.maybeOf(context),
+                guardianPhoneController: _guardianPhone,
+                check: _transferCheck,
+              ),
+            ],
             if (record.transferVerifyOverride != null) ...[
               const SizedBox(height: 16),
               _SectionCard(
@@ -377,7 +522,12 @@ class _AdministratorRegistrationPageState
     );
   }
 
-  Widget _studentInformation() {
+  /// Once a student is active, their class only changes through the student
+  /// lifecycle (the server refuses it here), so it is shown but not editable.
+  bool _placementLocked(StudentRegistrationRecord record) => record.isActive;
+
+  Widget _studentInformation(StudentRegistrationRecord record) {
+    final locked = _placementLocked(record);
     final classOptions = registrationClasses.contains(_proposedClass)
         ? registrationClasses
         : <String>[_proposedClass, ...registrationClasses];
@@ -402,13 +552,13 @@ class _AdministratorRegistrationPageState
               'Academic section',
               value: _section,
               items: registrationSections,
-              onChanged: (value) => setState(() => _section = value),
+              onChanged: locked ? null : (value) => setState(() => _section = value),
             ),
             _dropdown(
-              'Proposed class',
+              locked ? 'Class (change it under Lifecycle)' : 'Proposed class',
               value: _proposedClass,
               items: classOptions,
-              onChanged: (value) => setState(() => _proposedClass = value),
+              onChanged: locked ? null : (value) => setState(() => _proposedClass = value),
             ),
             _field('Previous school', _previousSchool),
           ];
@@ -485,7 +635,8 @@ class _AdministratorRegistrationPageState
     );
   }
 
-  Widget _guardianCard() {
+  Widget _guardianCard(StudentRegistrationRecord record) {
+    final phoneLocked = _editing && record.isActive;
     return _SectionCard(
       title: 'Guardian / Family account',
       subtitle: 'Link this child to authorized guardians.',
@@ -500,9 +651,18 @@ class _AdministratorRegistrationPageState
             onChanged: (value) => setState(() => _relationship = value),
           ),
           const SizedBox(height: 12),
-          _field('Phone', _guardianPhone),
+          TextField(
+            controller: _guardianPhone,
+            readOnly: phoneLocked,
+            decoration: InputDecoration(
+              labelText: 'Phone',
+              helperText: phoneLocked ? 'The parent signs in with this number, so it is not changed here.' : null,
+            ),
+          ),
           const SizedBox(height: 12),
           _field('Email', _guardianEmail),
+          const SizedBox(height: 12),
+          _field('Guardian\'s occupation', _guardianOccupation, key: const ValueKey('student-guardian-occupation')),
           const SizedBox(height: 12),
           _dropdown(
             'Family account',
@@ -603,9 +763,16 @@ class _AdministratorRegistrationPageState
     String label,
     TextEditingController controller, {
     String? hint,
+    Key? key,
+    int lines = 1,
+    TextInputType? keyboard,
   }) {
     return TextField(
+      key: key,
       controller: controller,
+      minLines: lines,
+      maxLines: lines == 1 ? 1 : lines + 2,
+      keyboardType: keyboard,
       decoration: InputDecoration(labelText: label, hintText: hint),
     );
   }
@@ -614,7 +781,7 @@ class _AdministratorRegistrationPageState
     String label, {
     required String value,
     required List<String> items,
-    required ValueChanged<String> onChanged,
+    required ValueChanged<String>? onChanged,
   }) {
     final safeValue = items.contains(value) ? value : items.first;
     return DropdownButtonFormField<String>(
@@ -625,9 +792,188 @@ class _AdministratorRegistrationPageState
         for (final item in items)
           DropdownMenuItem<String>(value: item, child: Text(item)),
       ],
-      onChanged: (value) {
-        if (value != null) onChanged(value);
-      },
+      onChanged: onChanged == null
+          ? null
+          : (value) {
+              if (value != null) onChanged(value);
+            },
+    );
+  }
+
+  /// A choice that may be left empty ("Not given") - every detail is optional.
+  Widget _optionalChoice(
+    String label, {
+    required Key key,
+    required String value,
+    required List<(String, String)> options,
+    required ValueChanged<String> onChanged,
+  }) {
+    final known = options.any((option) => option.$1 == value);
+    return DropdownButtonFormField<String>(
+      key: key,
+      isExpanded: true,
+      initialValue: known ? value : '',
+      decoration: InputDecoration(labelText: label),
+      items: [
+        const DropdownMenuItem<String>(value: '', child: Text('Not given')),
+        for (final (optionValue, optionLabel) in options)
+          DropdownMenuItem<String>(value: optionValue, child: Text(optionLabel)),
+      ],
+      onChanged: (value) => onChanged(value ?? ''),
+    );
+  }
+
+  Widget _pair(bool wide, Widget first, Widget second) {
+    if (!wide) {
+      return Column(children: [first, const SizedBox(height: 16), second]);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: first),
+        const SizedBox(width: 16),
+        Expanded(child: second),
+      ],
+    );
+  }
+
+  Widget _gap(Widget child) => Padding(padding: const EdgeInsets.only(bottom: 12), child: child);
+
+  Widget _passportCard(StudentRegistrationRecord record) {
+    final queue = MediaScope.queueOf(context);
+    final api = MediaScope.maybeOf(context);
+    final canManage = _permissions?.canRegisterStudent ?? false;
+    final unsaved = _unsavedPassport;
+    return _SectionCard(
+      title: 'Passport photograph',
+      subtitle: 'For the student\'s records, ID card and report card.',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StudentPassportPhoto(
+            key: ValueKey('passport-${record.registrationId}-${unsaved?.length ?? 0}'),
+            membership: widget.repository.activeMembership,
+            registrationId: _saved ? record.registrationId : null,
+            api: api,
+            queue: queue,
+            unsaved: unsaved,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (queue == null)
+                  const Text('Passport photographs are kept on the school server. Connect this school to its server to add one.')
+                else ...[
+                  FilledButton.tonalIcon(
+                    key: const ValueKey('passport-choose'),
+                    onPressed: canManage && !_saving ? _choosePassport : null,
+                    icon: const Icon(Icons.add_a_photo_outlined),
+                    label: const Text('Add or change'),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    unsaved != null
+                        ? 'Sent when you save the registration.'
+                        : 'A clear photo of the face on a plain, light background.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _originCard() {
+    return _SectionCard(
+      title: 'Origin and identity',
+      subtitle: 'Where the student comes from.',
+      child: Column(
+        children: [
+          _gap(_field('Nationality', _nationality, key: const ValueKey('student-nationality'))),
+          _gap(_optionalChoice(
+            'State of origin',
+            key: const ValueKey('student-state-of-origin'),
+            value: _stateOfOrigin,
+            options: nigerianStates,
+            onChanged: (value) => setState(() => _stateOfOrigin = value),
+          )),
+          _gap(_field('LGA of origin', _lgaOfOrigin, key: const ValueKey('student-lga-of-origin'))),
+          _gap(_optionalChoice(
+            'Religion',
+            key: const ValueKey('student-religion'),
+            value: _religion,
+            options: [for (final religion in studentReligions) (religion, religion)],
+            onChanged: (value) => setState(() => _religion = value),
+          )),
+          _field(
+            'NIN (optional)',
+            _nin,
+            key: const ValueKey('student-nin'),
+            hint: '11 digits',
+            keyboard: TextInputType.number,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _healthCard() {
+    return _SectionCard(
+      title: 'Health',
+      subtitle: 'What the school must know to keep the child safe.',
+      child: Column(
+        children: [
+          _gap(_optionalChoice(
+            'Blood group',
+            key: const ValueKey('student-blood-group'),
+            value: _bloodGroup,
+            options: [for (final group in studentBloodGroups) (group, group)],
+            onChanged: (value) => setState(() => _bloodGroup = value),
+          )),
+          _gap(_optionalChoice(
+            'Genotype',
+            key: const ValueKey('student-genotype'),
+            value: _genotype,
+            options: [for (final genotype in studentGenotypes) (genotype, genotype)],
+            onChanged: (value) => setState(() => _genotype = value),
+          )),
+          _gap(_field('Allergies', _allergies, key: const ValueKey('student-allergies'), hint: 'e.g. groundnuts, penicillin', lines: 2)),
+          _field(
+            'Medical conditions or special needs',
+            _medicalConditions,
+            key: const ValueKey('student-medical'),
+            hint: 'e.g. asthma, sickle cell, glasses, hearing',
+            lines: 2,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _otherParentCard() {
+    return _SectionCard(
+      title: 'Other parent and emergency contact',
+      subtitle: 'Who else to call about this child.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _gap(_field('Other parent or guardian', _otherParentName, key: const ValueKey('student-other-parent-name'))),
+          _gap(_field('Other parent\'s relationship', _otherParentRelationship, key: const ValueKey('student-other-parent-relationship'), hint: 'e.g. Mother')),
+          _gap(_field('Other parent\'s phone', _otherParentPhone, key: const ValueKey('student-other-parent-phone'), keyboard: TextInputType.phone)),
+          _gap(_field('Other parent\'s occupation', _otherParentOccupation, key: const ValueKey('student-other-parent-occupation'))),
+          const SizedBox(height: 4),
+          Text('Emergency contact', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          _gap(_field('Emergency contact name', _emergencyName, key: const ValueKey('student-emergency-name'))),
+          _gap(_field('Emergency contact relationship', _emergencyRelationship, key: const ValueKey('student-emergency-relationship'), hint: 'e.g. Uncle')),
+          _field('Emergency phone', _emergencyPhone, key: const ValueKey('student-emergency-phone'), keyboard: TextInputType.phone),
+        ],
+      ),
     );
   }
 }
@@ -640,10 +986,14 @@ class _Header extends StatelessWidget {
     required this.onSaveDraft,
     required this.onComplete,
     this.onRecoveryRequests,
+    this.editingName,
   });
 
   final String schoolName;
   final String? sourceReference;
+
+  /// The student whose details are being changed; null when registering.
+  final String? editingName;
   final bool canManage;
   final VoidCallback onSaveDraft;
   final VoidCallback onComplete;
@@ -670,14 +1020,16 @@ class _Header extends StatelessWidget {
               ),
               const SizedBox(height: 5),
               Text(
-                'Student Registration',
+                editingName == null ? 'Student Registration' : 'Edit $editingName',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.w900,
                     ),
               ),
               const SizedBox(height: 6),
               Text(
-                'Create a complete student record from admission through family linking and class placement. · $schoolName',
+                editingName == null
+                    ? 'Create a complete student record from admission through family linking and class placement. · $schoolName'
+                    : 'Change this student\'s details, health and contacts. · $schoolName',
               ),
               if (sourceReference != null) ...[
                 const SizedBox(height: 5),
@@ -699,13 +1051,15 @@ class _Header extends StatelessWidget {
                 icon: const Icon(Icons.lock_reset_rounded),
                 label: const Text('Recovery requests'),
               ),
-            OutlinedButton(
-              onPressed: canManage ? onSaveDraft : null,
-              child: const Text('Save draft'),
-            ),
+            if (editingName == null)
+              OutlinedButton(
+                onPressed: canManage ? onSaveDraft : null,
+                child: const Text('Save draft'),
+              ),
             FilledButton(
+              key: const ValueKey('registration-save'),
               onPressed: canManage ? onComplete : null,
-              child: const Text('Complete registration'),
+              child: Text(editingName == null ? 'Complete registration' : 'Save changes'),
             ),
           ],
         ),

@@ -23,6 +23,7 @@ class AdministratorStudentRecord {
     required this.primaryGuardian,
     required this.status,
     this.admissionNote = '',
+    this.registrationId = '',
   });
 
   final String id;
@@ -36,13 +37,24 @@ class AdministratorStudentRecord {
   /// the registration each time, never stored on this directory record.
   final String admissionNote;
 
-  AdministratorStudentRecord copyWith({String? className, AdministratorStudentStatus? status, String? admissionNote}) => AdministratorStudentRecord(
+  /// The registration this student came from - where their full details and
+  /// passport photograph live. Empty for a directory row with none.
+  final String registrationId;
+
+  AdministratorStudentRecord copyWith({
+    String? className,
+    AdministratorStudentStatus? status,
+    String? admissionNote,
+    String? registrationId,
+  }) =>
+      AdministratorStudentRecord(
         id: id,
         name: name,
         className: className ?? this.className,
         primaryGuardian: primaryGuardian,
         status: status ?? this.status,
         admissionNote: admissionNote ?? this.admissionNote,
+        registrationId: registrationId ?? this.registrationId,
       );
 
   bool get isPrimary => id.startsWith('PRI');

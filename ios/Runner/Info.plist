@@ -27,7 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>SkulGen needs access to your photos so you can attach one - a school logo, an incident photo, a document scan - to a record you choose to add one to.</string>
+	<string>SkulGen needs access to your photos so you can attach one - a school logo, a student's passport photograph, an incident photo, a document scan - to a record you choose to add one to.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>SkulGen uses the camera only when you choose to take a photo, such as a student's passport photograph.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
