@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../shared/models/school_membership.dart';
 import '../network/api_client.dart';
+import '../network/api_exceptions.dart';
 import 'media_json.dart';
 import 'media_models.dart';
 import 'media_upload_queue.dart';
@@ -83,6 +85,19 @@ class MediaApi {
   /// The real bytes, once [downloadInfo] answered `mode: "stream"` - `url` there is relative to this school's own
   /// media address, exactly as this expects.
   Future<List<int>> streamBytes(SchoolMembership m, String relativeUrl) => _api.getBytes('${_base(m)}$relativeUrl', query: _who(m));
+
+  /// A student's current passport photograph, by the school's student ID (the one report cards carry), for
+  /// printing on a report card or an ID card. Null when the student has none yet - or when this person may not see
+  /// it, which the server answers the same way. A network problem is thrown, so a caller can say so.
+  Future<Uint8List?> studentPassport(SchoolMembership m, String studentId) async {
+    try {
+      final bytes = await _api.getBytes('schools/${m.schoolId}/students/passport/', query: {..._who(m), 'student': studentId});
+      return Uint8List.fromList(bytes);
+    } on ApiException catch (error) {
+      if (error.statusCode == 404) return null;
+      rethrow;
+    }
+  }
 
   Future<MediaAsset> retire(SchoolMembership m, String assetId, {String reason = ''}) async =>
       MediaAsset.fromJson(

@@ -13,13 +13,18 @@ import 'report_card_models.dart';
 /// A report card that is not yet [ReportCardState.released] can still be rendered (useful for an
 /// Administrator previewing one before release), but carries a visible "NOT YET RELEASED" notice so
 /// it is never mistaken for the school's official copy.
+///
+/// [passport] is the student's passport photograph (JPEG or PNG bytes). It is printed beside their
+/// details when given; a picture the PDF cannot read is left out rather than failing the card.
 Future<Uint8List> buildReportCardPdf({
   required ReportCard card,
   required String schoolName,
   Uint8List? logo,
+  Uint8List? passport,
 }) async {
   final doc = pw.Document();
-  final logoImage = logo != null ? pw.MemoryImage(logo) : null;
+  final logoImage = pdfImageOrNull(logo);
+  final passportImage = pdfImageOrNull(passport);
 
   doc.addPage(
     pw.Page(
@@ -53,11 +58,31 @@ Future<Uint8List> buildReportCardPdf({
           pw.SizedBox(height: 14),
           pw.Divider(color: PdfColors.grey400),
           pw.SizedBox(height: 10),
-          _kv('Student', card.studentName),
-          _kv('Admission No.', card.admissionNumber),
-          _kv('Class', card.section.isEmpty ? card.className : '${card.className} (${card.section})'),
-          _kv('Term', card.term),
-          if (card.attendancePercent != null) _kv('Attendance', '${card.attendancePercent}%'),
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    _kv('Student', card.studentName),
+                    _kv('Admission No.', card.admissionNumber),
+                    _kv('Class', card.section.isEmpty ? card.className : '${card.className} (${card.section})'),
+                    _kv('Term', card.term),
+                    if (card.attendancePercent != null) _kv('Attendance', '${card.attendancePercent}%'),
+                  ],
+                ),
+              ),
+              if (passportImage != null)
+                pw.Container(
+                  width: 72,
+                  height: 96,
+                  margin: const pw.EdgeInsets.only(left: 12),
+                  decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey500, width: 0.75)),
+                  child: pw.Image(passportImage, fit: pw.BoxFit.cover),
+                ),
+            ],
+          ),
           pw.SizedBox(height: 16),
           pw.Table(
             border: pw.TableBorder.all(width: 0.5, color: PdfColors.grey500),
@@ -115,11 +140,22 @@ Future<Uint8List> buildReportCardPdf({
   return doc.save();
 }
 
+/// [bytes] as a picture the PDF can draw, or null when there are none or they are not a JPEG or PNG
+/// the PDF library can read - a missing picture must never stop a document from printing.
+pw.ImageProvider? pdfImageOrNull(Uint8List? bytes) {
+  if (bytes == null || bytes.isEmpty) return null;
+  try {
+    return pw.MemoryImage(bytes);
+  } catch (_) {
+    return null;
+  }
+}
+
 pw.Widget _kv(String label, String value) => pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 1),
-      child: pw.Row(children: [
+      child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
         pw.SizedBox(width: 100, child: pw.Text(label, style: const pw.TextStyle(color: PdfColors.grey700))),
-        pw.Text(value, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+        pw.Expanded(child: pw.Text(value, style: pw.TextStyle(fontWeight: pw.FontWeight.bold))),
       ]),
     );
 

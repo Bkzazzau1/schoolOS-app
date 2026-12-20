@@ -675,6 +675,7 @@ class _StudentWorkspacePageState extends State<StudentWorkspacePage>
                     child: ReportCardPdfButton(
                       card: _results!.reportCard!,
                       schoolName: widget.membership.schoolName,
+                      membership: widget.membership,
                     ),
                   ),
                 ],

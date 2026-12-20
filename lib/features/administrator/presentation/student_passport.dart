@@ -182,6 +182,44 @@ Future<void> queuePassport(
       visibility: 'staff',
     );
 
+/// The student's passport photograph for a printed document (report card,
+/// ID card), or null when there is none to print. One taken on this device
+/// and still waiting to be sent is used first (by [registrationId]), so a card
+/// printed straight after the photograph is taken already shows it; otherwise
+/// the school server's newest, by the student's [studentCode] - the server
+/// decides whether this person may see it. Offline, too slow, refused or
+/// simply no photograph yet: null, and the document prints without one.
+Future<Uint8List?> loadPassportForPrint({
+  required SchoolMembership? membership,
+  required MediaApi? api,
+  MediaUploadQueue? queue,
+  String registrationId = '',
+  required String studentCode,
+  Duration timeout = const Duration(seconds: 10),
+}) async {
+  if (membership == null) return null;
+  if (queue != null && registrationId.isNotEmpty) {
+    final waiting = queue
+        .uploadsForOwner(membership, ownerType: passportOwnerType, ownerId: registrationId)
+        .where((upload) =>
+            upload.category == passportCategory && upload.state != MediaUploadState.failed && upload.isLocalOnly)
+        .toList();
+    if (waiting.isNotEmpty) {
+      try {
+        return await const MediaLocalFiles().read(waiting.last.localPath);
+      } catch (_) {
+        // The local copy is gone; the server's may still be there.
+      }
+    }
+  }
+  if (api == null || studentCode.trim().isEmpty) return null;
+  try {
+    return await api.studentPassport(membership, studentCode.trim()).timeout(timeout);
+  } catch (_) {
+    return null;
+  }
+}
+
 void _say(BuildContext context, String message) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 

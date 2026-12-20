@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:schoolos_app/core/database/local_database.dart';
 import 'package:schoolos_app/core/media/media_api.dart';
@@ -12,11 +14,15 @@ import 'package:schoolos_app/core/security/payload_cipher.dart';
 import 'package:schoolos_app/core/sync/sync_mutation.dart';
 import 'package:schoolos_app/core/tenancy/school_session_controller.dart';
 import 'package:schoolos_app/features/administrator/data/administrator_registration_repository.dart';
+import 'package:schoolos_app/features/administrator/data/administrator_students_repository.dart';
 import 'package:schoolos_app/features/administrator/domain/administrator_registration_models.dart';
 import 'package:schoolos_app/features/administrator/domain/administrator_students_models.dart';
+import 'package:schoolos_app/features/administrator/domain/report_card_models.dart';
 import 'package:schoolos_app/features/administrator/domain/student_details.dart';
 import 'package:schoolos_app/features/administrator/presentation/administrator_registration_page.dart';
 import 'package:schoolos_app/features/administrator/presentation/administrator_student_profile_page.dart';
+import 'package:schoolos_app/features/administrator/presentation/administrator_students_page.dart';
+import 'package:schoolos_app/features/administrator/presentation/report_card_pdf_button.dart';
 import 'package:schoolos_app/features/administrator/presentation/student_passport.dart';
 import 'package:schoolos_app/shared/models/school_membership.dart';
 
@@ -79,15 +85,19 @@ void main() {
     } catch (_) {}
   });
 
-  Future<StudentRegistrationRecord> registered({StudentDetails details = const StudentDetails()}) async {
+  Future<StudentRegistrationRecord> registered({
+    StudentDetails details = const StudentDetails(),
+    String firstName = 'Amina',
+    String proposedClass = 'Primary 1',
+  }) async {
     final draft = (await repository.load()).record;
     final result = await repository.completeRegistration(draft.copyWith(
-      firstName: 'Amina',
+      firstName: firstName,
       surname: 'Bello',
       primaryGuardian: 'Sani Bello',
       guardianPhone: '0803 999 8877',
       academicSection: 'Primary',
-      proposedClass: 'Primary 1',
+      proposedClass: proposedClass,
       details: details,
     ));
     expect(result.success, isTrue, reason: result.message);
@@ -198,13 +208,18 @@ void main() {
     late MediaUploadQueue queue;
     late FakeServer server;
 
-    Future<void> show(WidgetTester tester, Widget page) async {
+    Future<void> show(WidgetTester tester, Widget page, {Uint8List? serverPassport}) async {
       tester.view.physicalSize = const Size(1400, 3200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       server = FakeServer((request) async {
         if (request.method == 'GET' && request.url.path.endsWith('/assets/')) return jsonResponse({'assets': <Object?>[]});
+        if (request.method == 'GET' && request.url.path.endsWith('/students/passport/')) {
+          return serverPassport == null
+              ? jsonResponse({'code': 'no_passport', 'message': 'No passport photograph yet.'}, 404)
+              : http.Response.bytes(serverPassport, 200, headers: {'content-type': 'image/png'});
+        }
         return jsonResponse({}, 404);
       });
       // No api on the queue: nothing is really sent - these tests are about what is queued.
@@ -332,6 +347,168 @@ void main() {
       expect(find.text('Save changes'), findsOneWidget);
       expect(find.text('Save draft'), findsNothing);
       expect(find.text('Edit Amina Bello'), findsOneWidget);
+    });
+
+    List<http.Request> passportRequests() =>
+        server.requests.where((request) => request.url.path.endsWith('/students/passport/')).toList();
+
+    AdministratorStudentRecord directoryRow(StudentRegistrationRecord record) => AdministratorStudentRecord(
+          id: record.studentId,
+          name: record.fullName,
+          className: record.proposedClass,
+          primaryGuardian: record.primaryGuardian,
+          status: AdministratorStudentStatus.active,
+          registrationId: record.registrationId,
+        );
+
+    testWidgets('a student\'s ID card carries the server\'s passport, or one still waiting on this device', (tester) async {
+      final record = await registered();
+      expect(record.studentId, isNotEmpty);
+      final printed = <(Uint8List, String)>[];
+      await show(
+        tester,
+        AdministratorStudentProfilePage(
+          schoolName: 'BrightGate',
+          student: directoryRow(record),
+          registrations: repository,
+          passportPicker: (_) async => photo(width: 600, height: 900),
+          idCardPrinter: (pdf, name) async => printed.add((pdf, name)),
+        ),
+        serverPassport: photo(width: 300, height: 400),
+      );
+      await settleReal(tester);
+
+      await tester.tap(find.byKey(const ValueKey('student-id-card')));
+      await settleReal(tester);
+      expect(printed, hasLength(1));
+      expect(printed.single.$2, 'ID card - Amina Bello');
+      expect(String.fromCharCodes(printed.single.$1.take(5)), '%PDF-');
+      expect(latin1.decode(printed.single.$1), contains(RegExp(r'/Subtype\s*/Image')));
+      final asked = passportRequests();
+      expect(asked, hasLength(1));
+      expect(asked.single.url.queryParameters['student'], record.studentId);
+      expect(asked.single.url.queryParameters['membership'], admin.id);
+      expect(find.textContaining('no passport photograph yet'), findsNothing);
+
+      // A new photograph taken here is on the card at once, before it has even been sent.
+      await pickPassport(tester, find.byKey(const ValueKey('student-change-passport')));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const ValueKey('student-id-card')));
+      await settleReal(tester);
+      expect(printed, hasLength(2));
+      expect(latin1.decode(printed.last.$1), contains(RegExp(r'/Subtype\s*/Image')));
+      expect(passportRequests(), hasLength(1), reason: 'the photograph on this device is used first');
+    });
+
+    testWidgets('an ID card with no passport anywhere still prints, with a box and a word about it', (tester) async {
+      final record = await registered();
+      final printed = <String>[];
+      await show(
+        tester,
+        AdministratorStudentProfilePage(
+          schoolName: 'BrightGate',
+          student: directoryRow(record),
+          registrations: repository,
+          idCardPrinter: (pdf, name) async => printed.add(name),
+        ),
+      );
+      await settleReal(tester);
+      await tester.tap(find.byKey(const ValueKey('student-id-card')));
+      await settleReal(tester);
+      expect(printed, ['ID card - Amina Bello']);
+      expect(passportRequests(), hasLength(1));
+      expect(find.textContaining('This card has no passport photograph yet'), findsOneWidget);
+    });
+
+    testWidgets('ID cards print for one class or every class, only for students at the school', (tester) async {
+      Future<StudentRegistrationRecord> confirmed(String firstName, String className) async {
+        final record = await registered(firstName: firstName, proposedClass: className);
+        final canonical = record.copyWith(canonicalActive: true);
+        await db.upsertLocalRecord(
+          tenantId: admin.schoolId,
+          entityType: AdministratorStudentsRepository.registrationEntityType,
+          entityId: record.registrationId,
+          payload: canonical.toJson(),
+          serverVersion: 1,
+        );
+        return canonical;
+      }
+
+      await confirmed('Amina', 'Primary 1');
+      await confirmed('Zainab', 'Primary 2');
+      final printed = <String>[];
+      await show(
+        tester,
+        AdministratorStudentsPage(
+          schoolName: 'BrightGate',
+          repository: AdministratorStudentsRepository(localDatabase: db, schoolSession: session),
+          onRegisterStudent: () {},
+          registrations: repository,
+          idCardPrinter: (pdf, name) async => printed.add(name),
+        ),
+      );
+      await settleReal(tester);
+
+      await tester.tap(find.byKey(const ValueKey('students-print-id-cards')));
+      await tester.pumpAndSettle();
+      expect(find.text('Every class (2)'), findsOneWidget);
+      expect(find.text('Primary 1 (1)'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('id-cards-class-Primary 2')));
+      await settleReal(tester);
+      expect(printed, ['Student ID cards - Primary 2']);
+      expect(passportRequests(), hasLength(1));
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const ValueKey('students-print-id-cards')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('id-cards-all')));
+      await settleReal(tester);
+      expect(printed.last, 'Student ID cards');
+      expect(passportRequests(), hasLength(3));
+      expect(find.textContaining('2 of 2 cards have no passport photograph yet'), findsOneWidget);
+    });
+
+    testWidgets('a report card prints with the student\'s passport, fetched for whoever is signed in', (tester) async {
+      final printed = <Uint8List>[];
+      const card = ReportCard(
+        id: 'RC-1', studentId: 'PRI-26-001', studentName: 'Amina Bello', admissionNumber: 'ADM-1', termId: 'T1',
+        term: 'Term 1', className: 'Primary 1', section: 'Primary', state: ReportCardState.released, subjects: [],
+      );
+      await show(
+        tester,
+        Column(children: [
+          ReportCardPdfButton(
+            key: const ValueKey('signed-in'),
+            card: card,
+            schoolName: 'BrightGate',
+            membership: admin,
+            printer: (pdf, name) async => printed.add(pdf),
+          ),
+          ReportCardPdfButton(
+            key: const ValueKey('demo'),
+            card: card,
+            schoolName: 'BrightGate',
+            printer: (pdf, name) async => printed.add(pdf),
+          ),
+        ]),
+        serverPassport: photo(width: 300, height: 400),
+      );
+      final image = RegExp(r'/Subtype\s*/Image');
+
+      await tester.tap(find.byKey(const ValueKey('signed-in')));
+      await settleReal(tester);
+      expect(printed, hasLength(1));
+      expect(latin1.decode(printed.single), contains(image));
+      expect(passportRequests().single.url.queryParameters['student'], 'PRI-26-001');
+      expect(passportRequests().single.url.queryParameters['membership'], admin.id);
+
+      await tester.tap(find.byKey(const ValueKey('demo')));
+      await settleReal(tester);
+      expect(printed, hasLength(2));
+      expect(latin1.decode(printed.last), isNot(contains(image)));
+      expect(passportRequests(), hasLength(1), reason: 'no one signed in, nothing to ask for');
     });
   });
 }

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
 
+import '../../../core/media/media_api.dart';
+import '../../../shared/models/school_membership.dart';
 import '../../billing/presentation/premium_capability_notice.dart';
 import '../data/administrator_academics_repository.dart';
 import '../data/administrator_report_card_repository.dart';
 import '../domain/administrator_academics_models.dart';
 import '../domain/report_card_models.dart';
-import '../domain/report_card_pdf.dart';
+import 'report_card_pdf_button.dart';
+import 'student_passport.dart';
 
 class AdministratorReportCardsPage extends StatefulWidget {
   const AdministratorReportCardsPage({
@@ -15,6 +17,7 @@ class AdministratorReportCardsPage extends StatefulWidget {
     required this.academics,
     required this.schoolId,
     required this.schoolName,
+    this.membership,
     this.onChanged,
   });
 
@@ -22,6 +25,10 @@ class AdministratorReportCardsPage extends StatefulWidget {
   final AdministratorAcademicsRepository academics;
   final String schoolId;
   final String schoolName;
+
+  /// Who is signed in - used to fetch each student's passport photograph for
+  /// the printed card. Without it (demo data) cards print without one.
+  final SchoolMembership? membership;
   final VoidCallback? onChanged;
 
   @override
@@ -50,6 +57,22 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
   }
 
   void _reload() => setState(() => _future = _load());
+
+  /// The report card being prepared for printing (its passport photograph is
+  /// fetched first), so it is not opened twice.
+  String? _printing;
+
+  Future<void> _print(ReportCard card) async {
+    setState(() => _printing = card.id);
+    final passport = await loadPassportForPrint(
+      membership: widget.membership,
+      api: MediaScope.maybeOf(context),
+      studentCode: card.studentId,
+    );
+    if (!mounted) return;
+    setState(() => _printing = null);
+    await printReportCard(card, schoolName: widget.schoolName, passport: passport);
+  }
 
   Future<void> _compile() async {
     if (_classId == null || _termId == null) return;
@@ -303,11 +326,10 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
                       ),
                       IconButton(
                         tooltip: 'Download PDF',
-                        icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
-                        onPressed: () => Printing.layoutPdf(
-                          onLayout: (format) => buildReportCardPdf(card: item, schoolName: widget.schoolName),
-                          name: 'Report Card - ${item.studentName} - ${item.term}',
-                        ),
+                        icon: _printing == item.id
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.picture_as_pdf_outlined, size: 20),
+                        onPressed: _printing == null ? () => _print(item) : null,
                       ),
                       if (actionLabel == null)
                         Chip(label: Text(reportCardStateLabel(item.state)))

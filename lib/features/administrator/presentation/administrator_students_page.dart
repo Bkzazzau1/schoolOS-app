@@ -4,6 +4,7 @@ import '../data/administrator_registration_repository.dart';
 import '../data/administrator_students_repository.dart';
 import '../domain/administrator_students_models.dart';
 import 'administrator_student_profile_page.dart';
+import 'student_id_cards.dart';
 
 class AdministratorStudentsPage extends StatefulWidget {
   const AdministratorStudentsPage({
@@ -12,6 +13,7 @@ class AdministratorStudentsPage extends StatefulWidget {
     required this.repository,
     required this.onRegisterStudent,
     this.registrations,
+    this.idCardPrinter = printPdfBytes,
   });
 
   final String schoolName;
@@ -21,6 +23,7 @@ class AdministratorStudentsPage extends StatefulWidget {
   /// Where each student's full details and passport live. Without it, opening
   /// a student shows only the short summary.
   final AdministratorRegistrationRepository? registrations;
+  final PdfPrinter idCardPrinter;
 
   @override
   State<AdministratorStudentsPage> createState() =>
@@ -72,6 +75,7 @@ class _AdministratorStudentsPageState extends State<AdministratorStudentsPage> {
             student: student,
             registrations: registrations,
             onChanged: _load,
+            idCardPrinter: widget.idCardPrinter,
           ),
         ),
       );
@@ -133,6 +137,32 @@ class _AdministratorStudentsPageState extends State<AdministratorStudentsPage> {
     );
   }
 
+  List<AdministratorStudentRecord> get _idCardStudents =>
+      widget.registrations == null || !(_permissions?.canOpenOperationalSummary ?? false)
+          ? const []
+          : _students.where(canHaveIdCard).toList();
+
+  Future<void> _printIdCards() async {
+    final registrations = widget.registrations;
+    final eligible = _idCardStudents;
+    if (registrations == null || eligible.isEmpty) return;
+    final choice = await chooseIdCardClass(context, eligible);
+    if (choice == null || !mounted) return;
+    final chosen = eligible.where((student) => choice.isEmpty || student.className == choice).toList()
+      ..sort((a, b) {
+        final byClass = a.className.compareTo(b.className);
+        return byClass != 0 ? byClass : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+    await printStudentIdCards(
+      context,
+      schoolName: widget.schoolName,
+      students: chosen,
+      registrations: registrations,
+      printer: widget.idCardPrinter,
+      title: choice.isEmpty ? 'Student ID cards' : 'Student ID cards - $choice',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
@@ -166,6 +196,7 @@ class _AdministratorStudentsPageState extends State<AdministratorStudentsPage> {
                 schoolName: widget.schoolName,
                 canRegister: _permissions?.canViewDirectory ?? false,
                 onRegisterStudent: widget.onRegisterStudent,
+                onPrintIdCards: _idCardStudents.isEmpty ? null : _printIdCards,
               ),
               const SizedBox(height: 18),
               _DirectoryCard(
@@ -188,11 +219,15 @@ class _Header extends StatelessWidget {
     required this.schoolName,
     required this.canRegister,
     required this.onRegisterStudent,
+    this.onPrintIdCards,
   });
 
   final String schoolName;
   final bool canRegister;
   final VoidCallback onRegisterStudent;
+
+  /// Null when there is no one to print an ID card for.
+  final VoidCallback? onPrintIdCards;
 
   @override
   Widget build(BuildContext context) {
@@ -227,10 +262,23 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        FilledButton.icon(
-          onPressed: canRegister ? onRegisterStudent : null,
-          icon: const Icon(Icons.person_add_alt_1_rounded),
-          label: const Text('Register student'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (onPrintIdCards != null)
+              OutlinedButton.icon(
+                key: const ValueKey('students-print-id-cards'),
+                onPressed: onPrintIdCards,
+                icon: const Icon(Icons.badge_outlined),
+                label: const Text('Print ID cards'),
+              ),
+            FilledButton.icon(
+              onPressed: canRegister ? onRegisterStudent : null,
+              icon: const Icon(Icons.person_add_alt_1_rounded),
+              label: const Text('Register student'),
+            ),
+          ],
         ),
       ],
     );

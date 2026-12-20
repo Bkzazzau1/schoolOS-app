@@ -298,6 +298,7 @@ class _ParentWorkspacePageState extends State<ParentWorkspacePage> with SyncRefr
             repository: _learningProgressRepository,
             onNavigate: _select,
             schoolName: widget.membership.schoolName,
+            membership: widget.membership,
           ),
         'weekly-learning' => ParentWeeklyLearningPage(
             repository: _weeklyLearningRepository,

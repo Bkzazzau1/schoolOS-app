@@ -5,6 +5,7 @@ import '../data/administrator_registration_repository.dart';
 import '../domain/administrator_registration_models.dart';
 import '../domain/administrator_students_models.dart';
 import 'administrator_registration_page.dart';
+import 'student_id_cards.dart';
 import 'student_passport.dart';
 
 /// Everything the school knows about one student, with their passport
@@ -18,6 +19,7 @@ class AdministratorStudentProfilePage extends StatefulWidget {
     required this.registrations,
     this.onChanged,
     this.passportPicker = pickPassportFromDevice,
+    this.idCardPrinter = printPdfBytes,
   });
 
   final String schoolName;
@@ -25,6 +27,7 @@ class AdministratorStudentProfilePage extends StatefulWidget {
   final AdministratorRegistrationRepository registrations;
   final VoidCallback? onChanged;
   final PassportPicker passportPicker;
+  final PdfPrinter idCardPrinter;
 
   @override
   State<AdministratorStudentProfilePage> createState() => _AdministratorStudentProfilePageState();
@@ -193,26 +196,40 @@ class _AdministratorStudentProfilePageState extends State<AdministratorStudentPr
                           const SizedBox(height: 4),
                           Text('${record.studentId} · ${widget.student.className} · ${widget.student.status.label}'),
                           const SizedBox(height: 14),
-                          if (_canManage)
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if (_canManage)
                                 FilledButton.icon(
                                   key: const ValueKey('student-edit-details'),
                                   onPressed: _edit,
                                   icon: const Icon(Icons.edit_outlined),
                                   label: const Text('Edit details'),
                                 ),
-                                if (queue != null)
-                                  OutlinedButton.icon(
-                                    key: const ValueKey('student-change-passport'),
-                                    onPressed: _changePassport,
-                                    icon: const Icon(Icons.add_a_photo_outlined),
-                                    label: const Text('Passport photograph'),
+                              if (_canManage && queue != null)
+                                OutlinedButton.icon(
+                                  key: const ValueKey('student-change-passport'),
+                                  onPressed: _changePassport,
+                                  icon: const Icon(Icons.add_a_photo_outlined),
+                                  label: const Text('Passport photograph'),
+                                ),
+                              if (canHaveIdCard(widget.student))
+                                OutlinedButton.icon(
+                                  key: const ValueKey('student-id-card'),
+                                  onPressed: () => printStudentIdCards(
+                                    context,
+                                    schoolName: widget.schoolName,
+                                    students: [widget.student],
+                                    registrations: widget.registrations,
+                                    printer: widget.idCardPrinter,
+                                    title: 'ID card - ${record.fullName}',
                                   ),
-                              ],
-                            ),
+                                  icon: const Icon(Icons.badge_outlined),
+                                  label: const Text('ID card'),
+                                ),
+                            ],
+                          ),
                         ],
                       ),
                     ),

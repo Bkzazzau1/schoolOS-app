@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/models/school_membership.dart';
 import '../../administrator/presentation/report_card_pdf_button.dart';
 import '../data/parent_learning_progress_repository.dart';
 import '../domain/parent_learning_progress_models.dart';
@@ -10,11 +11,16 @@ class ParentLearningProgressPage extends StatefulWidget {
     required this.repository,
     required this.onNavigate,
     required this.schoolName,
+    this.membership,
   });
 
   final ParentLearningProgressRepository repository;
   final ValueChanged<String> onNavigate;
   final String schoolName;
+
+  /// Who is signed in - used to fetch the child's passport photograph for the
+  /// printed report card. Without it the card prints without one.
+  final SchoolMembership? membership;
 
   @override
   State<ParentLearningProgressPage> createState() =>
@@ -76,7 +82,7 @@ class _ParentLearningProgressPageState
                   _KpiGrid(child: selected),
                   if (selected.reportCard != null) ...[
                     const SizedBox(height: 16),
-                    _ReportCardCard(child: selected, schoolName: widget.schoolName),
+                    _ReportCardCard(child: selected, schoolName: widget.schoolName, membership: widget.membership),
                   ],
                   const SizedBox(height: 16),
                   _ResponsivePair(
@@ -713,10 +719,11 @@ class _TopicTile extends StatelessWidget {
 }
 
 class _ReportCardCard extends StatelessWidget {
-  const _ReportCardCard({required this.child, required this.schoolName});
+  const _ReportCardCard({required this.child, required this.schoolName, this.membership});
 
   final ParentLearningChild child;
   final String schoolName;
+  final SchoolMembership? membership;
 
   @override
   Widget build(BuildContext context) {
@@ -757,7 +764,7 @@ class _ReportCardCard extends StatelessWidget {
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerRight,
-            child: ReportCardPdfButton(card: card, schoolName: schoolName),
+            child: ReportCardPdfButton(card: card, schoolName: schoolName, membership: membership),
           ),
         ],
       ),

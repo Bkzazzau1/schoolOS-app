@@ -362,6 +362,7 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
           academics: _academicsRepository,
           schoolId: widget.membership.schoolId,
           schoolName: widget.membership.schoolName,
+          membership: widget.membership,
           onChanged: _refreshPendingCount,
         );
       case 'staff':
