@@ -76,6 +76,45 @@ class FamilyFeesApi {
   Future<void> merge(SchoolMembership m, String familyId, String intoId, String reason) async {
     await _api.post('${_base(m)}families/$familyId/merge/', query: _who(m), body: {'intoFamilyId': intoId, 'reason': reason.trim()});
   }
+
+  // -- the school store: what families owe it on account (never school fees) -----------------------------------
+
+  String _store(SchoolMembership m) => 'schools/${m.schoolId}/store/';
+
+  /// Families that bought from the store on account: what each owes, its store credit and its store account.
+  Future<StoreFamiliesPage> storeFamilies(SchoolMembership m, {bool owingOnly = false}) async => StoreFamiliesPage.fromJson(
+        readMap(await _api.get('${_store(m)}families/', query: {..._who(m), if (owingOnly) 'owing': '1'})),
+      );
+
+  /// A payment taken at the counter for something bought on account. [amountNaira] is whole naira.
+  Future<void> storeCounterPayment(SchoolMembership m, String chargeId, {required int amountNaira, required String method, String reference = ''}) async {
+    await _api.post(
+      '${_store(m)}charges/$chargeId/payments/',
+      query: _who(m),
+      body: {'amount': amountNaira, 'method': method, 'reference': reference.trim()},
+    );
+  }
+
+  /// Give a family back store credit it will not use.
+  Future<void> storeRefund(
+    SchoolMembership m,
+    String familyId, {
+    required int amountNaira,
+    required String method,
+    required String reason,
+    String reference = '',
+  }) async {
+    await _api.post(
+      '${_store(m)}families/$familyId/refunds/',
+      query: _who(m),
+      body: {'amount': amountNaira, 'method': method, 'reference': reference.trim(), 'reason': reason.trim()},
+    );
+  }
+
+  /// Ask the school's provider again for a family's store account number.
+  Future<void> storeAccountRetry(SchoolMembership m, String familyId) async {
+    await _api.post('${_store(m)}families/$familyId/account/', query: _who(m), body: const {});
+  }
 }
 
 /// Hands the API to screens that need it. Absent when the app has no school server: those screens then say so.

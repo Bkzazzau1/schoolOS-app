@@ -14,11 +14,14 @@ Map<String, Object?> payAccountJson({
   bool? canPay,
   bool isTest = false,
   bool staff = false,
+  String purpose = 'fees',
 }) {
   final payable = canPay ?? (status == 'active' || status == 'dormant');
   return {
     'id': id,
     'provider': provider,
+    'purpose': purpose,
+    'purposeLabel': purpose == 'store' ? 'Store items' : 'School fees',
     'bankName': bankName,
     'accountName': accountName,
     // The server withholds the number of an account a family cannot pay into right now.
@@ -66,6 +69,7 @@ Map<String, Object?> myFamilyJson({
   String name = 'Bello family',
   List<Map<String, Object?>> accounts = const [],
   Map<String, Object?>? position,
+  Map<String, Object?>? store,
 }) =>
     {
       'id': id,
@@ -77,6 +81,7 @@ Map<String, Object?> myFamilyJson({
       'mergedAt': null,
       'position': position ?? familyPositionJson(),
       'collectionAccounts': accounts,
+      'store': store ?? storeJson(accounts: [for (final a in accounts) if (a['purpose'] == 'store') a]),
     };
 
 Map<String, Object?> myFamiliesJson(List<Map<String, Object?>> families) => {'families': families};
@@ -169,3 +174,47 @@ Map<String, Object?> mergePreviewJson({List<Map<String, String>> problems = cons
         'irreversible': true,
       },
     };
+
+/// One store sale on a family's account, as the server sends it.
+Map<String, Object?> storeChargeJson({
+  String id = 'chg-1',
+  String receiptNumber = 'STR-000001',
+  String studentName = 'Maryam Abdullahi',
+  String description = '2 x Mathematics textbook',
+  int amountMinor = 1000000,
+  int paidMinor = 0,
+  String status = 'open',
+}) =>
+    {
+      'id': id,
+      'saleId': 'SALE-$id',
+      'receiptNumber': receiptNumber,
+      'studentId': 'stu-1',
+      'studentName': studentName,
+      'description': description,
+      'amountMinor': amountMinor,
+      'paidMinor': paidMinor,
+      'outstandingMinor': status == 'void' ? 0 : amountMinor - paidMinor,
+      'status': status,
+      'createdAt': '2026-12-21T10:00:00+01:00',
+      'voidReason': '',
+    };
+
+/// What a family owes the school store, as the server sends it (with `accountRequest` on the Finance Office's side only).
+Map<String, Object?> storeJson({
+  List<Map<String, Object?>> charges = const [],
+  List<Map<String, Object?>> accounts = const [],
+  int creditMinor = 0,
+  Map<String, Object?>? request,
+  bool staff = false,
+}) {
+  final owed = charges.fold<int>(0, (sum, c) => sum + (c['outstandingMinor'] as int));
+  return {
+    'outstandingMinor': owed,
+    'creditMinor': creditMinor,
+    'openCharges': charges.where((c) => c['status'] == 'open').length,
+    'charges': charges,
+    'accounts': accounts,
+    if (staff) 'accountRequest': request,
+  };
+}

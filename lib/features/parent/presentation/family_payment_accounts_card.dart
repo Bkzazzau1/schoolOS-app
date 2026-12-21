@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/models/school_membership.dart';
+import '../../bankconnect/domain/bank_labels.dart' show formatMoneyMinor;
 import '../../bankconnect/presentation/bank_widgets.dart' show describeBankError;
 import '../../familyfees/data/family_fees_api.dart';
 import '../../familyfees/domain/family_fees_models.dart';
 
-/// Where a parent pays: the FAMILY's account, shown once, however many children there are.
+/// Where a parent pays: the FAMILY's account, shown once, however many children there are. A family that has bought from
+/// the school store on account also has a STORE account, with its own number: school fees go into the fees account and
+/// store items into the store account, and the two never mix.
 ///
 /// It is the school's own account, issued or recorded by the school's finance side; SkulGen does not receive or hold
 /// the payment. What it looks like depends on the bank, so the screen shows whatever the bank gave (the number under
@@ -89,7 +92,7 @@ class _FamilyPaymentAccountsCardState extends State<FamilyPaymentAccountsCard> {
             ],
           );
         }
-        final families = [for (final f in state.data ?? const <MyFamily>[]) if (f.accounts.isNotEmpty) f];
+        final families = [for (final f in state.data ?? const <MyFamily>[]) if (f.accounts.isNotEmpty || !f.store.isEmpty) f];
         if (families.isEmpty) {
           return const _Note(
             key: ValueKey('family-account-none'),
@@ -102,7 +105,10 @@ class _FamilyPaymentAccountsCardState extends State<FamilyPaymentAccountsCard> {
           children: [
             for (final family in families) ...[
               if (families.length > 1) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(family.displayName, style: const TextStyle(fontWeight: FontWeight.w900))),
-              for (final account in family.accounts) Padding(padding: const EdgeInsets.only(bottom: 10), child: _AccountTile(account: account, onCopy: widget.onCopy)),
+              for (final account in family.accounts)
+                if (!account.isStore) Padding(padding: const EdgeInsets.only(bottom: 10), child: _AccountTile(account: account, onCopy: widget.onCopy)),
+              if (!family.store.isEmpty || family.accounts.any((a) => a.isStore))
+                Padding(padding: const EdgeInsets.only(bottom: 10), child: _StoreSection(family: family, onCopy: widget.onCopy)),
             ],
           ],
         );
@@ -128,6 +134,12 @@ class _AccountTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            account.isStore ? 'FOR STORE ITEMS ONLY' : 'FOR SCHOOL FEES ONLY',
+            key: ValueKey('family-account-purpose-${account.id}'),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .6, color: scheme.primary),
+          ),
+          const SizedBox(height: 4),
           Row(
             children: [
               Expanded(child: Text(account.bankLabel, style: const TextStyle(fontWeight: FontWeight.w900))),
@@ -179,6 +191,55 @@ class _AccountTile extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Books, uniforms and other things the family took from the school store and pays for later: what is still owed, and
+/// the store account to pay it into. Never mixed with school fees.
+class _StoreSection extends StatelessWidget {
+  const _StoreSection({required this.family, required this.onCopy});
+
+  final MyFamily family;
+  final Future<void> Function(String value, String label) onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = family.store;
+    final muted = TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final accounts = [for (final a in family.accounts) if (a.isStore) a];
+    return Column(
+      key: ValueKey('family-store-${family.id}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          store.outstandingMinor > 0 ? 'You owe the school store ${formatMoneyMinor(store.outstandingMinor)}' : 'Nothing owed to the school store',
+          key: ValueKey('family-store-owed-${family.id}'),
+          style: const TextStyle(fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 3),
+        Text('Books, uniforms and other items taken from the school store, paid for separately from school fees.', style: muted),
+        for (final line in store.owing)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(children: [
+              Expanded(child: Text('${line.receiptNumber} · ${line.studentName}: ${line.description}')),
+              Text(formatMoneyMinor(line.outstandingMinor), style: const TextStyle(fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        if (store.creditMinor > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Store credit: ${formatMoneyMinor(store.creditMinor)}, used for your next store purchase.', style: muted),
+          ),
+        const SizedBox(height: 8),
+        for (final account in accounts) Padding(padding: const EdgeInsets.only(bottom: 10), child: _AccountTile(account: account, onCopy: onCopy)),
+        if (accounts.isEmpty && store.outstandingMinor > 0)
+          const _Note(
+            text: 'The school is still setting up your store account. Its number will appear here when it is ready; until then you can '
+                'pay for store items at the Finance Office.',
+          ),
+      ],
     );
   }
 }

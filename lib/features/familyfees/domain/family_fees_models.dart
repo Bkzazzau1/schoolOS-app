@@ -31,6 +31,7 @@ class FamilyPayAccount {
     required this.canPay,
     required this.isTest,
     this.connectionId,
+    this.purpose = 'fees',
   });
 
   factory FamilyPayAccount.fromJson(Map<String, dynamic> json) {
@@ -49,6 +50,7 @@ class FamilyPayAccount {
       canPay: json['canPay'] is bool ? json['canPay'] as bool : const {'active', 'dormant', 'settled', 'grace'}.contains(status),
       isTest: json['isTest'] == true,
       connectionId: json['connectionId'] as String?,
+      purpose: json['purpose'] as String? ?? 'fees',
     );
   }
 
@@ -64,6 +66,15 @@ class FamilyPayAccount {
   final bool canPay;
   final bool isTest;
   final String? connectionId;
+
+  /// What money paid into it is for: "fees" (school fees only) or "store" (books, uniforms and other store items only).
+  /// The two never mix - each has its own number.
+  final String purpose;
+
+  bool get isStore => purpose == 'store';
+
+  /// Words for a payer: what this account is for.
+  String get purposeTitle => isStore ? 'Store items' : 'School fees';
 
   bool get isSettingUp => status == 'provisioning';
   bool get isPaused => status == 'suspended';
@@ -133,7 +144,14 @@ class FamilyPosition {
 
 /// A family the signed-in parent's children belong to, and where it pays.
 class MyFamily {
-  const MyFamily({required this.id, required this.code, required this.displayName, required this.accounts, required this.position});
+  const MyFamily({
+    required this.id,
+    required this.code,
+    required this.displayName,
+    required this.accounts,
+    required this.position,
+    this.store = FamilyStore.empty,
+  });
 
   factory MyFamily.fromJson(Map<String, dynamic> json) => MyFamily(
         id: json['id'] as String? ?? '',
@@ -141,6 +159,7 @@ class MyFamily {
         displayName: json['displayName'] as String? ?? '',
         accounts: [for (final a in readMaps(json['collectionAccounts'])) FamilyPayAccount.fromJson(a)],
         position: FamilyPosition.fromJson(readMap(json['position'])),
+        store: json['store'] is Map ? FamilyStore.fromJson(readMap(json['store'])) : FamilyStore.empty,
       );
 
   final String id;
@@ -148,6 +167,9 @@ class MyFamily {
   final String displayName;
   final List<FamilyPayAccount> accounts;
   final FamilyPosition position;
+
+  /// What the family owes the school store, kept apart from school fees.
+  final FamilyStore store;
 
   /// The accounts a payer can use right now.
   List<FamilyPayAccount> get payable => [for (final a in accounts) if (a.canPay) a];
@@ -365,4 +387,130 @@ class MergePreview {
   final List<String> accountsKept;
 
   bool get canMerge => problems.isEmpty;
+}
+
+/// One school-store sale put on a family's account: what it was, and what is still owed on it.
+class StoreChargeLine {
+  const StoreChargeLine({
+    required this.id,
+    required this.receiptNumber,
+    required this.studentName,
+    required this.description,
+    required this.amountMinor,
+    required this.paidMinor,
+    required this.outstandingMinor,
+    required this.status,
+    required this.createdAt,
+    this.voidReason = '',
+  });
+
+  factory StoreChargeLine.fromJson(Map<String, dynamic> json) => StoreChargeLine(
+        id: json['id'] as String? ?? '',
+        receiptNumber: json['receiptNumber'] as String? ?? '',
+        studentName: json['studentName'] as String? ?? '',
+        description: json['description'] as String? ?? '',
+        amountMinor: (json['amountMinor'] as num?)?.toInt() ?? 0,
+        paidMinor: (json['paidMinor'] as num?)?.toInt() ?? 0,
+        outstandingMinor: (json['outstandingMinor'] as num?)?.toInt() ?? 0,
+        status: json['status'] as String? ?? 'open',
+        createdAt: json['createdAt'] as String? ?? '',
+        voidReason: json['voidReason'] as String? ?? '',
+      );
+
+  final String id;
+  final String receiptNumber;
+  final String studentName;
+  final String description;
+  final int amountMinor;
+  final int paidMinor;
+  final int outstandingMinor;
+  final String status;
+  final String createdAt;
+  final String voidReason;
+
+  bool get isOwing => status == 'open' && outstandingMinor > 0;
+  bool get isVoid => status == 'void';
+}
+
+/// Asking the school's provider for a family's store account number (the Finance Office's view only).
+class StoreAccountRequestInfo {
+  const StoreAccountRequestInfo({required this.status, required this.errorMessage, required this.attempts});
+
+  factory StoreAccountRequestInfo.fromJson(Map<String, dynamic> json) => StoreAccountRequestInfo(
+        status: json['status'] as String? ?? '',
+        errorMessage: json['errorMessage'] as String? ?? '',
+        attempts: (json['attempts'] as num?)?.toInt() ?? 0,
+      );
+
+  final String status;
+  final String errorMessage;
+  final int attempts;
+
+  bool get failed => status == 'failed';
+  bool get waiting => status == 'queued' || status == 'working';
+}
+
+/// What a family owes the school store - books, uniforms and the like bought on the family's account - with its STORE
+/// account. Always apart from school fees: money paid into the store account only pays for store items.
+class FamilyStore {
+  const FamilyStore({
+    required this.outstandingMinor,
+    required this.creditMinor,
+    required this.charges,
+    required this.accounts,
+    this.request,
+  });
+
+  static const empty = FamilyStore(outstandingMinor: 0, creditMinor: 0, charges: [], accounts: []);
+
+  factory FamilyStore.fromJson(Map<String, dynamic> json) => FamilyStore(
+        outstandingMinor: (json['outstandingMinor'] as num?)?.toInt() ?? 0,
+        creditMinor: (json['creditMinor'] as num?)?.toInt() ?? 0,
+        charges: [for (final c in readMaps(json['charges'])) StoreChargeLine.fromJson(c)],
+        accounts: [for (final a in readMaps(json['accounts'])) FamilyPayAccount.fromJson(a)],
+        request: json['accountRequest'] is Map ? StoreAccountRequestInfo.fromJson(readMap(json['accountRequest'])) : null,
+      );
+
+  final int outstandingMinor;
+  final int creditMinor;
+  final List<StoreChargeLine> charges;
+  final List<FamilyPayAccount> accounts;
+  final StoreAccountRequestInfo? request;
+
+  List<StoreChargeLine> get owing => [for (final c in charges) if (c.isOwing) c];
+  bool get isEmpty => charges.isEmpty && creditMinor == 0;
+}
+
+/// One family on the Finance Office's list of what is owed to the school store.
+class StoreFamilyRow {
+  const StoreFamilyRow({required this.familyId, required this.code, required this.name, required this.store});
+
+  factory StoreFamilyRow.fromJson(Map<String, dynamic> json) {
+    final family = readMap(json['family']);
+    return StoreFamilyRow(
+      familyId: family['id'] as String? ?? '',
+      code: family['code'] as String? ?? '',
+      name: family['name'] as String? ?? '',
+      store: FamilyStore.fromJson(json),
+    );
+  }
+
+  final String familyId;
+  final String code;
+  final String name;
+  final FamilyStore store;
+}
+
+class StoreFamiliesPage {
+  const StoreFamiliesPage({required this.families, required this.owedMinor, required this.hasProvider});
+
+  factory StoreFamiliesPage.fromJson(Map<String, dynamic> json) => StoreFamiliesPage(
+        families: [for (final f in readMaps(json['families'])) StoreFamilyRow.fromJson(f)],
+        owedMinor: (json['owedMinor'] as num?)?.toInt() ?? 0,
+        hasProvider: json['hasProvider'] == true,
+      );
+
+  final List<StoreFamilyRow> families;
+  final int owedMinor;
+  final bool hasProvider;
 }

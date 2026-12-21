@@ -59,6 +59,46 @@ void main() {
 
   tearDown(() => db.close());
 
+  testWidgets('a sale can be put on the family\'s account: no reference, and it says it is never the fees account', (tester) async {
+    bigScreen(tester);
+    await tester.runAsync(setUpSchool);
+    await tester.runAsync(() => store.saveItem(name: 'Mathematics textbook', price: 5000, stock: 10));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: FinanceStorePage(repository: store))));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('store-record-sale')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('store-sale-student')));
+    await settle(tester);
+    await tester.tap(find.text('Yusuf Bello · JSS 2B').last);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('store-sale-item')));
+    await settle(tester);
+    await tester.tap(find.textContaining('Mathematics textbook (10 left)').last);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('store-sale-add-line')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('store-sale-method')));
+    await settle(tester);
+    await tester.tap(find.text('Family account').last);
+    await settle(tester);
+
+    expect(find.byKey(const ValueKey('store-sale-reference')), findsNothing);
+    expect(find.byKey(const ValueKey('store-sale-on-account-note')), findsOneWidget);
+    expect(find.textContaining('never the family\'s school-fees account'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('store-sale-submit')));
+    await settle(tester);
+    final sales = (await tester.runAsync(() => store.sales()))!;
+    expect(sales.single.method, 'Family account');
+    expect(sales.single.reference, '');
+    expect(sales.single.isOnAccount, isTrue);
+    expect(find.textContaining('family account'), findsWidgets);
+    // Without the school's server, the Finance Office is told where the balances live instead of being shown made-up ones.
+    expect(find.byKey(const ValueKey('store-accounts-no-server')), findsOneWidget);
+    expectNoRealError(tester);
+  });
+
   testWidgets('adding an item and recording a sale reduces stock on the School Store page', (tester) async {
     bigScreen(tester);
     await tester.runAsync(setUpSchool);

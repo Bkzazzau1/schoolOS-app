@@ -15,8 +15,9 @@ class StoreActionResult {
   final String message;
 }
 
-/// The School Store: what it sells and what it has sold. The owner and the Finance Office manage it;
-/// a sale always pays at the point of sale, never "on account".
+/// The School Store: what it sells and what it has sold. The owner and the Finance Office manage it.
+/// A sale is paid at the point of sale, or put on the family's STORE account ([familyAccountMethod]) for
+/// the family to pay into later - never its school-fees account.
 class FinanceStoreRepository {
   FinanceStoreRepository({required this.database, required this.session, required this.students});
 
@@ -75,7 +76,7 @@ class FinanceStoreRepository {
     return StoreActionResult(success: true, message: '$trimmed saved.');
   }
 
-  /// Records a sale of one or more items to a student, paid for now.
+  /// Records a sale of one or more items to a student, paid for now or put on the family's store account.
   Future<StoreActionResult> recordSale({
     required String studentId,
     required String studentName,
@@ -93,8 +94,10 @@ class FinanceStoreRepository {
       return StoreActionResult(success: false, message: e.message);
     }
     if (lines.isEmpty) return const StoreActionResult(success: false, message: 'Add at least one item.');
-    if (!paymentMethods.contains(method)) return const StoreActionResult(success: false, message: 'Choose how it was paid.');
-    if (method != 'Cash' && reference.trim().isEmpty) {
+    final onAccount = method == familyAccountMethod;
+    if (!paymentMethods.contains(method) && !onAccount) return const StoreActionResult(success: false, message: 'Choose how it was paid.');
+    if (onAccount) reference = '';
+    if (method != 'Cash' && !onAccount && reference.trim().isEmpty) {
       return StoreActionResult(success: false, message: 'Enter the ${method == 'POS' ? 'POS' : 'bank'} reference so the sale can be reconciled.');
     }
     final catalog = await items();
@@ -126,6 +129,13 @@ class FinanceStoreRepository {
     );
     await _put(m, saleType, sale.id, sale.toJson());
     await _adjustStock(m, catalog, saleLines, sign: -1);
+    if (onAccount) {
+      return StoreActionResult(
+        success: true,
+        message: 'Receipt ${sale.receiptNumber}: ${_naira(total)} put on $studentName\'s family account. The family pays it into its own '
+            'store account number, which the school sends it - never its school-fees account.',
+      );
+    }
     return StoreActionResult(success: true, message: 'Receipt ${sale.receiptNumber}: ${_naira(total)} received for $studentName.');
   }
 

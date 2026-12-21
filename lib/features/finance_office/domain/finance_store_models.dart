@@ -1,3 +1,7 @@
+/// The sale is not paid now: it goes on the student's family's STORE account, which the family pays into later. It is
+/// never the family's school-fees account.
+const familyAccountMethod = 'Family account';
+
 /// A thing the School Store sells (a uniform, a book, stationery) and how many are left.
 class StoreItem {
   const StoreItem({required this.id, required this.name, required this.price, required this.stock});
@@ -38,8 +42,8 @@ class StoreSaleLine {
       );
 }
 
-/// Items sold to a student, paid for at the point of sale - never "on account". Never edited once
-/// stored except to void it, with a reason.
+/// Items sold to a student, paid for at the point of sale or put on the family's store account
+/// ([familyAccountMethod]). Never edited once stored except to void it, with a reason.
 class StoreSale {
   const StoreSale({
     required this.id,
@@ -55,6 +59,8 @@ class StoreSale {
     this.recordedBy = '',
     this.note = '',
     this.voidedReason = '',
+    this.familyId = '',
+    this.familyName = '',
   });
 
   final String id;
@@ -71,12 +77,18 @@ class StoreSale {
   final String note;
   final String voidedReason;
 
+  /// For a sale on account: the family it was charged to (set by the server).
+  final String familyId;
+  final String familyName;
+
   bool get isVoided => voidedReason.isNotEmpty;
+  bool get isOnAccount => method == familyAccountMethod;
 
   StoreSale voided(String reason) => StoreSale(
         id: id, receiptNumber: receiptNumber, studentId: studentId, studentName: studentName,
         className: className, items: items, amount: amount, method: method, soldAt: soldAt,
         reference: reference, recordedBy: recordedBy, note: note, voidedReason: reason,
+        familyId: familyId, familyName: familyName,
       );
 
   Map<String, Object?> toJson() => {
@@ -84,6 +96,8 @@ class StoreSale {
         'className': className, 'items': [for (final i in items) i.toJson()], 'amount': amount,
         'method': method, 'soldAt': soldAt, 'reference': reference, 'recordedBy': recordedBy,
         'note': note, 'voidedReason': voidedReason,
+        if (familyId.isNotEmpty) 'familyId': familyId,
+        if (familyName.isNotEmpty) 'familyName': familyName,
       };
 
   factory StoreSale.fromJson(Map<String, Object?> json) => StoreSale(
@@ -102,5 +116,7 @@ class StoreSale {
         recordedBy: json['recordedBy'] as String? ?? '',
         note: json['note'] as String? ?? '',
         voidedReason: json['voidedReason'] as String? ?? '',
+        familyId: json['familyId'] as String? ?? '',
+        familyName: json['familyName'] as String? ?? '',
       );
 }

@@ -5,6 +5,7 @@ import '../data/finance_billing.dart' show paymentMethods;
 import '../data/finance_store_repository.dart';
 import '../domain/finance_concessions_models.dart' show financeMoney;
 import '../domain/finance_store_models.dart';
+import 'finance_store_family_accounts.dart';
 
 class FinanceStorePage extends StatefulWidget {
   const FinanceStorePage({super.key, required this.repository, this.onChanged});
@@ -25,6 +26,7 @@ class _FinanceStorePageState extends State<FinanceStorePage> {
   String? _notice;
   bool _showItemForm = false;
   bool _showSaleForm = false;
+  int _salesRecorded = 0;
 
   @override
   void initState() {
@@ -71,6 +73,7 @@ class _FinanceStorePageState extends State<FinanceStorePage> {
     final lowStock = _items.where((i) => i.stock < 5).length;
     final activeSales = _sales.where((s) => !s.isVoided);
     final revenue = activeSales.fold<int>(0, (sum, s) => sum + s.amount);
+    final onAccount = activeSales.where((s) => s.isOnAccount).fold<int>(0, (sum, s) => sum + s.amount);
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -78,7 +81,10 @@ class _FinanceStorePageState extends State<FinanceStorePage> {
         const SizedBox(height: 6),
         Text('School Store', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
-        const Text('Uniforms, books and stationery, sold at the point of sale. A sale is always paid for now - never on account.'),
+        const Text(
+          'Uniforms, books and stationery. A sale is paid at the point of sale, or put on the family\'s account: the family then pays '
+          'into its own store account number, never its school-fees account.',
+        ),
         const SizedBox(height: 16),
         Wrap(spacing: 10, runSpacing: 10, children: [
           FilledButton.icon(
@@ -102,6 +108,7 @@ class _FinanceStorePageState extends State<FinanceStorePage> {
           _Kpi('Low stock (<5)', '$lowStock'),
           _Kpi('Sales revenue', financeMoney(revenue)),
           _Kpi('Sales recorded', '${activeSales.length}'),
+          _Kpi('Sold on family accounts', financeMoney(onAccount)),
         ]),
         if (_notice != null) ...[const SizedBox(height: 14), _Notice(text: _notice!)],
         if (_showItemForm) ...[const SizedBox(height: 14), _ItemForm(key: ValueKey('store-item-form-${_editing?.id}'), initial: _editing, onSubmit: _addItem)],
@@ -139,6 +146,7 @@ class _FinanceStorePageState extends State<FinanceStorePage> {
               title: Text('${sale.receiptNumber} · ${sale.studentName}', style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(
                 '${sale.className} · ${[for (final l in sale.items) '${l.quantity}× ${l.itemName}'].join(', ')}'
+                '${sale.isOnAccount ? '\nOn ${sale.familyName.isEmpty ? 'the family' : sale.familyName}\'s account' : ''}'
                 '${sale.isVoided ? '\nVOIDED (${sale.voidedReason})' : ''}',
               ),
               isThreeLine: true,
@@ -153,6 +161,8 @@ class _FinanceStorePageState extends State<FinanceStorePage> {
               ),
             ),
           ),
+        const SizedBox(height: 18),
+        FinanceStoreFamilyAccounts(membership: widget.repository.session.requireActiveMembership(), refreshToken: _salesRecorded),
       ],
     );
   }
@@ -177,7 +187,7 @@ class _FinanceStorePageState extends State<FinanceStorePage> {
       lines: lines, method: method, reference: reference,
     );
     if (!mounted) return;
-    setState(() { _notice = result.message; if (result.success) _showSaleForm = false; });
+    setState(() { _notice = result.message; if (result.success) { _showSaleForm = false; _salesRecorded++; } });
     if (result.success) { widget.onChanged?.call(); await _load(); }
   }
 
@@ -187,7 +197,7 @@ class _FinanceStorePageState extends State<FinanceStorePage> {
     final result = await widget.repository.voidSale(sale, reason);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
-    if (result.success) { widget.onChanged?.call(); await _load(); }
+    if (result.success) { widget.onChanged?.call(); setState(() => _salesRecorded++); await _load(); }
   }
 
   Future<String?> _askReason(BuildContext context) {
@@ -317,7 +327,7 @@ class _SaleFormState extends State<_SaleForm> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Record a sale', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
-            const Text('Paid for now, at the point of sale.'),
+            const Text('Paid now, or put on the family\'s account to be paid later into its store account.'),
             const SizedBox(height: 14),
             DropdownButtonFormField<AdministratorStudentRecord>(
               key: const ValueKey('store-sale-student'),
@@ -359,11 +369,11 @@ class _SaleFormState extends State<_SaleForm> {
                   isExpanded: true,
                   initialValue: _method,
                   decoration: const InputDecoration(labelText: 'Method'),
-                  items: [for (final m in paymentMethods) DropdownMenuItem(value: m, child: Text(m))],
+                  items: [for (final m in [...paymentMethods, familyAccountMethod]) DropdownMenuItem(value: m, child: Text(m))],
                   onChanged: (v) => setState(() => _method = v ?? _method),
                 ),
               ),
-              if (_method != 'Cash')
+              if (_method != 'Cash' && _method != familyAccountMethod)
                 SizedBox(width: 220, child: TextField(key: const ValueKey('store-sale-reference'), controller: _reference, decoration: const InputDecoration(labelText: 'Reference'))),
               FilledButton(
                 key: const ValueKey('store-sale-submit'),
@@ -373,6 +383,15 @@ class _SaleFormState extends State<_SaleForm> {
                 child: const Text('Record sale'),
               ),
             ]),
+            if (_method == familyAccountMethod) ...[
+              const SizedBox(height: 10),
+              Text(
+                'The child takes the items now. The family pays later into its own store account number (made by the school\'s '
+                'collection provider), or here at the counter. It is never the family\'s school-fees account.',
+                key: const ValueKey('store-sale-on-account-note'),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            ],
           ]),
         ),
       );

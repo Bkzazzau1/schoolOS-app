@@ -265,6 +265,43 @@ void main() {
       expect(find.byKey(const ValueKey('family-account-acc-1')), findsOneWidget);
     });
 
+    testWidgets('school fees and store items have separate accounts, each saying what it is for, with what the store is owed', (tester) async {
+      final store = payAccountJson(id: 'acc-store', bankName: 'Wema Bank', accountNumber: '9988776655', purpose: 'store');
+      await pumpPage(
+        tester,
+        server: (_) async => jsonResponse(myFamiliesJson([
+          myFamilyJson(
+            accounts: [payAccountJson(), store],
+            store: storeJson(charges: [storeChargeJson()], accounts: [store], creditMinor: 50000),
+          ),
+        ])),
+      );
+      expect(find.text('0123456789'), findsOneWidget);
+      expect(find.text('9988776655'), findsOneWidget);
+      final fees = tester.widget<Text>(find.byKey(const ValueKey('family-account-purpose-acc-1')));
+      final items = tester.widget<Text>(find.byKey(const ValueKey('family-account-purpose-acc-store')));
+      expect(fees.data, 'FOR SCHOOL FEES ONLY');
+      expect(items.data, 'FOR STORE ITEMS ONLY');
+      expect(find.text('You owe the school store ₦10,000'), findsOneWidget);
+      expect(find.text('STR-000001 · Maryam Abdullahi: 2 x Mathematics textbook'), findsOneWidget);
+      expect(find.text('Store credit: ₦500, used for your next store purchase.'), findsOneWidget);
+      // The store account sits with what the store is owed, after the fees account - never mixed into it.
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('family-account-acc-1'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('family-account-acc-store'))).dy),
+      );
+    });
+
+    testWidgets('store items owed before the store account is ready say where to pay meanwhile', (tester) async {
+      await pumpPage(
+        tester,
+        server: (_) async => jsonResponse(myFamiliesJson([
+          myFamilyJson(accounts: [payAccountJson()], store: storeJson(charges: [storeChargeJson()])),
+        ])),
+      );
+      expect(find.textContaining('still setting up your store account'), findsOneWidget);
+    });
+
     testWidgets('a bank whose account is not a plain number shows what that bank gives, and its extra facts to quote', (tester) async {
       await pumpPage(
         tester,
