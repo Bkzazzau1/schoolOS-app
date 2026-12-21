@@ -4,6 +4,7 @@ import '../../../core/network/api_client.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../bankconnect/domain/json_read.dart';
 import '../domain/family_fees_models.dart';
+import '../domain/store_order_models.dart';
 
 /// Talks to the school's server about families and where each one pays.
 ///
@@ -114,6 +115,61 @@ class FamilyFeesApi {
   /// Ask the school's provider again for a family's store account number.
   Future<void> storeAccountRetry(SchoolMembership m, String familyId) async {
     await _api.post('${_store(m)}families/$familyId/account/', query: _who(m), body: const {});
+  }
+
+  // -- parents ordering from the school store (pay first, then collect) -------------------------------------------
+
+  /// A parent's store: whether they can order, what is free to order, their children, their family's orders and the
+  /// store account(s) to pay into.
+  Future<ParentShop> shop(SchoolMembership m) async => ParentShop.fromJson(readMap(await _api.get('${_store(m)}shop/', query: _who(m))));
+
+  /// Place an order for one of the parent's own children. The family's store account is charged now and the items are
+  /// held. [requestId] is the same for every try of the same order, so a retry never makes a second order. Answers
+  /// with the parent's refreshed store.
+  Future<ParentShop> placeStoreOrder(
+    SchoolMembership m, {
+    required String studentId,
+    required Map<String, int> quantities,
+    required String requestId,
+    String note = '',
+  }) async =>
+      ParentShop.fromJson(
+        readMap(
+          await _api.post(
+            '${_store(m)}shop/orders/',
+            query: _who(m),
+            body: {
+              'studentId': studentId,
+              'items': [for (final e in quantities.entries) if (e.value > 0) {'itemId': e.key, 'quantity': e.value}],
+              'note': note.trim(),
+              'requestId': requestId,
+            },
+          ),
+        ),
+      );
+
+  /// Cancel the family's order while nothing has been paid towards it.
+  Future<ParentShop> cancelMyStoreOrder(SchoolMembership m, String orderId) async =>
+      ParentShop.fromJson(readMap(await _api.post('${_store(m)}shop/orders/$orderId/cancel/', query: _who(m), body: const {})));
+
+  /// The Finance Office's list of parents' orders. [state]: open, ready, awaiting_payment, collected, cancelled or all.
+  Future<StaffStoreOrders> storeOrders(SchoolMembership m, {String state = 'open'}) async =>
+      StaffStoreOrders.fromJson(readMap(await _api.get('${_store(m)}orders/', query: {..._who(m), 'state': state})));
+
+  /// The family collects a paid order. The server refuses until it is fully paid.
+  Future<void> handOverStoreOrder(SchoolMembership m, String orderId) async {
+    await _api.post('${_store(m)}orders/$orderId/hand-over/', query: _who(m), body: const {});
+  }
+
+  /// Cancel an order not yet collected. Its items go back on the shelf; anything paid becomes store credit.
+  Future<void> cancelStoreOrder(SchoolMembership m, String orderId, String reason) async {
+    await _api.post('${_store(m)}orders/$orderId/cancel/', query: _who(m), body: {'reason': reason.trim()});
+  }
+
+  /// Turn ordering in the app on or off for parents.
+  Future<bool> setParentsCanOrder(SchoolMembership m, bool value) async {
+    final data = readMap(await _api.put('${_store(m)}settings/', query: _who(m), body: {'parentsCanOrder': value}));
+    return data['parentsCanOrder'] == true;
   }
 }
 

@@ -22,6 +22,10 @@ class ServerConfirm {
   final LocalDatabase _database;
   final Future<void> Function() _syncNow;
 
+  /// Send what is waiting and bring the server's latest changes onto this device now - for a screen that has just
+  /// changed something on the server directly (not through the queue) and needs this device's copy to follow.
+  Future<void> pull() => _syncNow();
+
   Future<void> afterQueued(String tenantId, String entityType, String entityId) async {
     await _syncNow();
     final refused = _database

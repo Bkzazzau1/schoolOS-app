@@ -6,6 +6,7 @@ import '../data/parent_finance_demo_data.dart';
 import '../data/parent_finance_repository.dart';
 import '../domain/parent_finance_models.dart';
 import 'family_payment_accounts_card.dart';
+import 'parent_store_page.dart';
 import 'verified_collections_card.dart';
 
 class ParentFinancePage extends StatefulWidget {
@@ -79,10 +80,10 @@ class _ParentFinancePageState extends State<ParentFinancePage> {
     );
   }
 
-  void _openPurchases(ParentFinanceSnapshot snapshot) {
+  void _openStore() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ParentPurchasesPage(snapshot: snapshot),
+        builder: (_) => ParentStorePage(membership: widget.repository.activeMembership),
       ),
     );
   }
@@ -121,7 +122,7 @@ class _ParentFinancePageState extends State<ParentFinancePage> {
                 children: [
                   _FinanceHeader(
                     onReminders: () => _openReminders(snapshot),
-                    onPurchases: () => _openPurchases(snapshot),
+                    onPurchases: _openStore,
                     onReceipts: () => _openReceipts(snapshot),
                   ),
                   const SizedBox(height: 18),
@@ -162,7 +163,7 @@ class _ParentFinancePageState extends State<ParentFinancePage> {
                     onReceipts: () => _openReceipts(snapshot),
                   ),
                   const SizedBox(height: 14),
-                  _PaymentRailsCard(onPurchases: () => _openPurchases(snapshot)),
+                  _PaymentRailsCard(onPurchases: _openStore),
                 ],
               );
             },
@@ -226,8 +227,9 @@ class _FinanceHeader extends StatelessWidget {
             ),
             OutlinedButton.icon(
               onPressed: onPurchases,
+              key: const ValueKey('parent-open-store'),
               icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-              label: const Text('Purchases & Orders'),
+              label: const Text('School store'),
             ),
             FilledButton.tonalIcon(
               onPressed: onReceipts,
@@ -588,14 +590,15 @@ class _PaymentRailsCard extends StatelessWidget {
           ),
           const _ListFact(
             title: 'Books & uniforms',
-            detail: 'Use the dynamic account assigned to that specific store order.',
+            detail: 'Order them in the school store. You pay first, into your family\'s store account - its own number, never the '
+                'school-fees account - and collect the items from the Finance Office once your payment has arrived.',
           ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: onPurchases,
               icon: const Icon(Icons.arrow_forward_rounded),
-              label: const Text('Open Purchases & Orders'),
+              label: const Text('Open the school store'),
             ),
           ),
         ],
@@ -854,170 +857,6 @@ class _ReceiptDetail extends StatelessWidget {
             text:
                 'This receipt exists only for a confirmed credit. A queued or pending payment request must never generate a confirmed receipt.',
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class ParentPurchasesPage extends StatefulWidget {
-  const ParentPurchasesPage({super.key, required this.snapshot});
-  final ParentFinanceSnapshot snapshot;
-
-  @override
-  State<ParentPurchasesPage> createState() => _ParentPurchasesPageState();
-}
-
-class _ParentPurchasesPageState extends State<ParentPurchasesPage> {
-  String? _selectedId;
-
-  @override
-  Widget build(BuildContext context) {
-    final orders = widget.snapshot.storeOrders;
-    final current = orders.firstWhere(
-      (item) => item.id == _selectedId,
-      orElse: () => orders.first,
-    );
-    final paid = orders.where((item) => item.status != 'Awaiting payment').length;
-    final awaiting = orders.where((item) => item.status == 'Awaiting payment').length;
-    final readyOrPending = orders.where((item) => item.issueStatus != 'Not issued').length;
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Purchases & Orders')),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          const _SubpageIntro(
-            kicker: 'FAMILY FINANCE · SCHOOL STORE',
-            title: 'Purchases & Orders',
-            description:
-                'Books, uniforms and other school-store purchases are kept separate from school-fee payments.',
-          ),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final items = <(String, String, String)>[
-                ('Open orders', '${orders.length}', 'Current family orders'),
-                ('Paid orders', '$paid', 'Separate from tuition'),
-                ('Awaiting payment', '$awaiting', 'Dynamic account active'),
-                ('Ready / pending issue', '$readyOrPending', 'Collection status tracked'),
-              ];
-              final columns = constraints.maxWidth >= 950 ? 4 : constraints.maxWidth >= 520 ? 2 : 1;
-              const gap = 12.0;
-              final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final item in items)
-                    SizedBox(width: width, child: _MetricCard(label: item.$1, value: item.$2, note: item.$3)),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final orderList = _SectionCard(
-                title: 'Orders',
-                subtitle: 'Select an order to see payment and issue details.',
-                child: Column(
-                  children: [
-                    for (final order in orders)
-                      ListTile(
-                        selected: order.id == current.id,
-                        selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        title: Text('${order.childName} · ${order.id}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Text('${order.items.join(' · ')}\n${_money(order.amount)} · ${order.status}'),
-                        onTap: () => setState(() => _selectedId = order.id),
-                      ),
-                  ],
-                ),
-              );
-              final detail = _StoreOrderDetail(order: current);
-              if (constraints.maxWidth < 820) {
-                return Column(children: [orderList, const SizedBox(height: 14), detail]);
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: 390, child: orderList),
-                  const SizedBox(width: 14),
-                  Expanded(child: detail),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 14),
-          const _SectionCard(
-            title: 'Why this payment is separate',
-            subtitle: 'Your family’s school-fee account is never used for store purchases.',
-            child: Column(
-              children: [
-                _ListFact(title: 'School fees', detail: 'Use your family’s payment account. Confirmed payments reduce tuition/term obligations only.'),
-                _ListFact(title: 'Books & uniforms', detail: 'Each order receives a separate temporary account for the exact invoice amount.'),
-                _ListFact(title: 'After payment', detail: 'The store order changes to paid only after confirmation; a store receipt becomes available and issue/collection status is tracked until completion.'),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StoreOrderDetail extends StatelessWidget {
-  const _StoreOrderDetail({required this.order});
-  final ParentStoreOrder order;
-
-  @override
-  Widget build(BuildContext context) {
-    return _SectionCard(
-      title: order.id,
-      subtitle: '${order.childName} · ${order.className}',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Order payment account', style: TextStyle(fontWeight: FontWeight.w800)),
-                Text(order.bank),
-                const SizedBox(height: 8),
-                SelectableText(order.accountNumber, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 1)),
-                Text('Exact amount · ${_money(order.amount)}'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.tonalIcon(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: order.accountNumber));
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Order payment account copied')),
-                );
-              },
-              icon: const Icon(Icons.copy_rounded),
-              label: const Text('Copy payment account'),
-            ),
-          ),
-          const SizedBox(height: 10),
-          _InfoGrid(items: [
-            ('Payment status', order.status),
-            ('Issue status', order.issueStatus),
-            ('Account expiry', order.expiresLabel),
-            ('Store receipt', order.receiptNumber),
-          ]),
         ],
       ),
     );

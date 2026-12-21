@@ -158,12 +158,21 @@ class FinanceStoreRepository {
   /// Keeps this device's own copy of stock in step with a sale/void it just recorded, the same way
   /// the server's own StoreSaleHandler.after_write does - otherwise this screen would show stale
   /// numbers until the next sync pull overwrites them.
+  ///
+  /// On this device only: the server changes its own stock when it accepts the sale or void, so
+  /// sending the new number as well would only collide with that change (a conflict in the Sync
+  /// Center) - and with items the server holds for parents' orders, which this device may not
+  /// have heard about yet. The next sync brings the server's number.
   Future<void> _adjustStock(SchoolMembership m, List<StoreItem> catalog, List<StoreSaleLine> lines, {required int sign}) async {
     for (final line in lines) {
       final item = catalog.where((i) => i.id == line.itemId).firstOrNull;
       if (item == null) continue;
       final updated = StoreItem(id: item.id, name: item.name, price: item.price, stock: item.stock + sign * line.quantity);
-      await _put(m, itemType, updated.id, updated.toJson());
+      final existing = await database.getLocalRecord(tenantId: m.schoolId, entityType: itemType, entityId: item.id);
+      await database.upsertLocalRecord(
+        tenantId: m.schoolId, entityType: itemType, entityId: item.id, payload: updated.toJson(),
+        serverVersion: existing?.serverVersion, isDirty: existing?.isDirty ?? false,
+      );
     }
   }
 

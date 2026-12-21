@@ -105,7 +105,7 @@ class ParentDashboardRepository {
       ],
       // No real source gives a fixed "next scheduled debit": Direct Debit mandates authorise what a
       // provider may collect, not a recurring amount on a fixed day (see apps.mandates). Honestly empty,
-      // the same as reminderHistory and storeOrders above.
+      // the same as reminderHistory above.
       nextScheduledDebit: 0,
       nextScheduledDebitLabel: _notRecorded,
     );

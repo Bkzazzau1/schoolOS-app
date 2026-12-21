@@ -125,9 +125,6 @@ class ParentFinanceRepository {
       // No real source tracks multiple delivery attempts/channels per reminder.
       reminderHistory: const [],
       receipts: receipts,
-      // The school store has no real backend anywhere in the app (see the Finance Office
-      // audit); there is nothing real to show here.
-      storeOrders: const [],
     );
 
     return ParentFinanceViewData(snapshot: snapshot);

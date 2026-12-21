@@ -218,3 +218,98 @@ Map<String, Object?> storeJson({
     if (staff) 'accountRequest': request,
   };
 }
+
+/// A parent's store order, as the server sends it (with `chargeId`/`canHandOver` on the Finance Office's side only).
+Map<String, Object?> storeOrderJson({
+  String id = 'ord-1',
+  String number = 'ORD-000001',
+  String state = 'awaiting_payment',
+  String studentName = 'Maryam Bello',
+  int quantity = 2,
+  int unitPrice = 5000,
+  int paidMinor = 0,
+  bool? canCancel,
+  bool staff = false,
+  String note = '',
+  String cancelReason = '',
+}) {
+  final amount = quantity * unitPrice * 100;
+  final open = state == 'awaiting_payment' || state == 'ready';
+  return {
+    'id': id,
+    'number': number,
+    'state': state,
+    'stateLabel': switch (state) {
+      'awaiting_payment' => 'Waiting for payment',
+      'ready' => 'Paid, ready to collect',
+      'collected' => 'Collected',
+      'returned' => 'Returned',
+      _ => 'Cancelled',
+    },
+    'studentId': 'BG-0001',
+    'studentName': studentName,
+    'familyId': 'fam-1',
+    'familyName': 'Bello family',
+    'lines': [
+      {'itemId': 'ITEM-1', 'itemName': 'Mathematics textbook', 'quantity': quantity, 'unitPrice': unitPrice},
+    ],
+    'amountMinor': amount,
+    'paidMinor': state == 'ready' || state == 'collected' ? amount : paidMinor,
+    'outstandingMinor': state == 'awaiting_payment' ? amount - paidMinor : 0,
+    'note': note,
+    'placedAt': '2026-12-21T10:00:00+01:00',
+    'receiptNumber': state == 'collected' ? 'STR-000004' : '',
+    'collectedAt': null,
+    'cancelledAt': null,
+    'cancelReason': cancelReason,
+    'canCancel': canCancel ?? (staff ? open : state == 'awaiting_payment' && paidMinor == 0),
+    if (staff) ...{'chargeId': 'chg-$id', 'canHandOver': state == 'ready'},
+  };
+}
+
+/// A parent's store screen, as the server sends it.
+Map<String, Object?> shopJson({
+  bool open = true,
+  String closedReason = '',
+  List<Map<String, Object?>>? items,
+  List<Map<String, Object?>>? children,
+  List<Map<String, Object?>> orders = const [],
+  List<Map<String, Object?>> families = const [],
+  Map<String, Object?>? order,
+}) =>
+    {
+      'open': open,
+      'closedReason': open ? '' : closedReason,
+      'items': open
+          ? items ??
+              [
+                {'id': 'ITEM-1', 'name': 'Mathematics textbook', 'price': 5000, 'available': 3},
+                {'id': 'ITEM-2', 'name': 'Sweater', 'price': 7000, 'available': 0},
+              ]
+          : <Object?>[],
+      'children': children ??
+          [
+            {'studentId': 'BG-0001', 'name': 'Maryam Bello', 'className': 'Primary 3'},
+          ],
+      'orders': orders,
+      'families': families,
+      'maxQuantity': 100,
+      if (order != null) 'order': order,
+    };
+
+/// The Finance Office's list of parents' orders, as the server sends it.
+Map<String, Object?> staffOrdersJson(
+  List<Map<String, Object?>> orders, {
+  bool parentsCanOrder = true,
+  String closedReason = '',
+  Map<String, int> held = const {'ITEM-1': 2},
+}) =>
+    {
+      'orders': orders,
+      'count': orders.length,
+      'readyCount': orders.where((o) => o['state'] == 'ready').length,
+      'awaitingPaymentCount': orders.where((o) => o['state'] == 'awaiting_payment').length,
+      'held': held,
+      'parentsCanOrder': parentsCanOrder,
+      'closedReason': closedReason,
+    };

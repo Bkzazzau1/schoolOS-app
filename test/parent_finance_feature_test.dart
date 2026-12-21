@@ -158,11 +158,10 @@ void main() {
     }
   });
 
-  test('reminder history and store orders are honestly empty: no real source exists for either', () async {
+  test('reminder history is honestly empty: no real source exists for it', () async {
     await setUpFamily();
     final view = await finance.load();
     expect(view.snapshot.reminderHistory, isEmpty);
-    expect(view.snapshot.storeOrders, isEmpty);
   });
 
   test('only a Parent membership can load family finance', () async {

@@ -225,66 +225,6 @@ class ParentFinanceReceipt {
       );
 }
 
-class ParentStoreOrder {
-  const ParentStoreOrder({
-    required this.id,
-    required this.childId,
-    required this.childName,
-    required this.className,
-    required this.items,
-    required this.amount,
-    required this.accountNumber,
-    required this.bank,
-    required this.status,
-    required this.issueStatus,
-    required this.receiptNumber,
-    required this.expiresLabel,
-  });
-
-  final String id;
-  final String childId;
-  final String childName;
-  final String className;
-  final List<String> items;
-  final int amount;
-  final String accountNumber;
-  final String bank;
-  final String status;
-  final String issueStatus;
-  final String receiptNumber;
-  final String expiresLabel;
-
-  Map<String, Object?> toJson() => {
-        'id': id,
-        'childId': childId,
-        'childName': childName,
-        'className': className,
-        'items': items,
-        'amount': amount,
-        'accountNumber': accountNumber,
-        'bank': bank,
-        'status': status,
-        'issueStatus': issueStatus,
-        'receiptNumber': receiptNumber,
-        'expiresLabel': expiresLabel,
-      };
-
-  factory ParentStoreOrder.fromJson(Map<String, dynamic> json) => ParentStoreOrder(
-        id: json['id'] as String,
-        childId: json['childId'] as String,
-        childName: json['childName'] as String,
-        className: json['className'] as String,
-        items: (json['items'] as List<dynamic>).cast<String>(),
-        amount: (json['amount'] as num).toInt(),
-        accountNumber: json['accountNumber'] as String,
-        bank: json['bank'] as String,
-        status: json['status'] as String,
-        issueStatus: json['issueStatus'] as String,
-        receiptNumber: json['receiptNumber'] as String,
-        expiresLabel: json['expiresLabel'] as String,
-      );
-}
-
 class ParentFinanceSnapshot {
   const ParentFinanceSnapshot({
     required this.familyAccountId,
@@ -294,7 +234,6 @@ class ParentFinanceSnapshot {
     required this.reminders,
     required this.reminderHistory,
     required this.receipts,
-    required this.storeOrders,
   });
 
   final String familyAccountId;
@@ -304,7 +243,6 @@ class ParentFinanceSnapshot {
   final List<ParentFeeReminder> reminders;
   final List<ParentFeeReminderHistoryEntry> reminderHistory;
   final List<ParentFinanceReceipt> receipts;
-  final List<ParentStoreOrder> storeOrders;
 
   int get grossTotal => children.fold(0, (sum, child) => sum + child.grossFees);
   int get discountTotal => children.fold(0, (sum, child) => sum + child.discountAmount);
@@ -319,7 +257,6 @@ class ParentFinanceSnapshot {
         'reminders': reminders.map((item) => item.toJson()).toList(),
         'reminderHistory': reminderHistory.map((item) => item.toJson()).toList(),
         'receipts': receipts.map((item) => item.toJson()).toList(),
-        'storeOrders': storeOrders.map((item) => item.toJson()).toList(),
       };
 
   factory ParentFinanceSnapshot.fromJson(Map<String, dynamic> json) =>
@@ -334,7 +271,6 @@ class ParentFinanceSnapshot {
           ParentFeeReminderHistoryEntry.fromJson,
         ),
         receipts: _list(json['receipts'], ParentFinanceReceipt.fromJson),
-        storeOrders: _list(json['storeOrders'], ParentStoreOrder.fromJson),
       );
 }
 

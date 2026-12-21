@@ -64,9 +64,9 @@ class _FinanceStoreFamilyAccountsState extends State<FinanceStoreFamilyAccounts>
   Future<void> _pay(StoreFamilyRow row, StoreChargeLine line) async {
     final api = _api;
     if (api == null) return;
-    final entry = await showDialog<_MoneyEntry>(
+    final entry = await showDialog<StoreMoneyEntry>(
       context: context,
-      builder: (_) => _MoneyDialog(
+      builder: (_) => StoreMoneyDialog(
         title: 'Payment for ${line.receiptNumber}',
         hint: '${line.description} · ${formatMoneyMinor(line.outstandingMinor)} owed',
         initialNaira: line.outstandingMinor ~/ 100,
@@ -83,9 +83,9 @@ class _FinanceStoreFamilyAccountsState extends State<FinanceStoreFamilyAccounts>
   Future<void> _refund(StoreFamilyRow row) async {
     final api = _api;
     if (api == null) return;
-    final entry = await showDialog<_MoneyEntry>(
+    final entry = await showDialog<StoreMoneyEntry>(
       context: context,
-      builder: (_) => _MoneyDialog(
+      builder: (_) => StoreMoneyDialog(
         title: 'Refund store credit',
         hint: '${row.name} has ${formatMoneyMinor(row.store.creditMinor)} of store credit.',
         initialNaira: row.store.creditMinor ~/ 100,
@@ -232,8 +232,9 @@ class _FamilyCard extends StatelessWidget {
   }
 }
 
-class _MoneyEntry {
-  const _MoneyEntry({required this.naira, required this.method, required this.reference, required this.reason});
+/// What the Finance Office entered in a [StoreMoneyDialog]: an amount in whole naira, how it was paid, and its reference/reason.
+class StoreMoneyEntry {
+  const StoreMoneyEntry({required this.naira, required this.method, required this.reference, required this.reason});
 
   final int naira;
   final String method;
@@ -241,8 +242,9 @@ class _MoneyEntry {
   final String reason;
 }
 
-class _MoneyDialog extends StatefulWidget {
-  const _MoneyDialog({required this.title, required this.hint, required this.initialNaira, required this.action, this.needsReason = false});
+/// Asks for money taken or given back at the counter: amount, method, reference (not for cash) and, when asked, a reason.
+class StoreMoneyDialog extends StatefulWidget {
+  const StoreMoneyDialog({super.key, required this.title, required this.hint, required this.initialNaira, required this.action, this.needsReason = false});
 
   final String title;
   final String hint;
@@ -251,10 +253,10 @@ class _MoneyDialog extends StatefulWidget {
   final bool needsReason;
 
   @override
-  State<_MoneyDialog> createState() => _MoneyDialogState();
+  State<StoreMoneyDialog> createState() => _StoreMoneyDialogState();
 }
 
-class _MoneyDialogState extends State<_MoneyDialog> {
+class _StoreMoneyDialogState extends State<StoreMoneyDialog> {
   late final _amount = TextEditingController(text: '${widget.initialNaira}');
   final _reference = TextEditingController();
   final _reason = TextEditingController();
@@ -282,7 +284,7 @@ class _MoneyDialogState extends State<_MoneyDialog> {
       setState(() => _error = problem);
       return;
     }
-    Navigator.pop(context, _MoneyEntry(naira: naira, method: _method, reference: _reference.text.trim(), reason: _reason.text.trim()));
+    Navigator.pop(context, StoreMoneyEntry(naira: naira, method: _method, reference: _reference.text.trim(), reason: _reason.text.trim()));
   }
 
   @override

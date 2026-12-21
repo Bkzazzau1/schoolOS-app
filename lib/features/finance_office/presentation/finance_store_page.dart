@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/sync/sync_scope.dart' show ServerConfirmScope;
 import '../../administrator/domain/administrator_students_models.dart';
 import '../data/finance_billing.dart' show paymentMethods;
 import '../data/finance_store_repository.dart';
 import '../domain/finance_concessions_models.dart' show financeMoney;
 import '../domain/finance_store_models.dart';
 import 'finance_store_family_accounts.dart';
+import 'finance_store_orders.dart';
 
 class FinanceStorePage extends StatefulWidget {
   const FinanceStorePage({super.key, required this.repository, this.onChanged});
@@ -83,7 +85,8 @@ class _FinanceStorePageState extends State<FinanceStorePage> {
         const SizedBox(height: 6),
         const Text(
           'Uniforms, books and stationery. A sale is paid at the point of sale, or put on the family\'s account: the family then pays '
-          'into its own store account number, never its school-fees account.',
+          'into its own store account number, never its school-fees account. Parents can also order in the app, pay first, and '
+          'collect here.',
         ),
         const SizedBox(height: 16),
         Wrap(spacing: 10, runSpacing: 10, children: [
@@ -162,12 +165,32 @@ class _FinanceStorePageState extends State<FinanceStorePage> {
             ),
           ),
         const SizedBox(height: 18),
+        FinanceStoreOrders(
+          membership: widget.repository.session.requireActiveMembership(),
+          items: _items,
+          refreshToken: _salesRecorded,
+          onChanged: _afterOrderChange,
+        ),
+        const SizedBox(height: 18),
         FinanceStoreFamilyAccounts(membership: widget.repository.session.requireActiveMembership(), refreshToken: _salesRecorded),
       ],
     );
   }
 
   StoreItem? _editing;
+
+  /// An order was handed over, paid or cancelled on the server: bring this device's stock and sales up to date with it.
+  Future<void> _afterOrderChange() async {
+    try {
+      await ServerConfirmScope.maybeOf(context)?.pull();
+    } catch (_) {
+      // Offline or the server is busy: the next sync brings it.
+    }
+    if (!mounted) return;
+    setState(() => _salesRecorded++);
+    widget.onChanged?.call();
+    await _load();
+  }
 
   Future<void> _addItem(String name, int price, int stock) async {
     final result = await widget.repository.saveItem(id: _editing?.id, name: name, price: price, stock: stock);

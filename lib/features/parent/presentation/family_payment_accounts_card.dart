@@ -106,7 +106,7 @@ class _FamilyPaymentAccountsCardState extends State<FamilyPaymentAccountsCard> {
             for (final family in families) ...[
               if (families.length > 1) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(family.displayName, style: const TextStyle(fontWeight: FontWeight.w900))),
               for (final account in family.accounts)
-                if (!account.isStore) Padding(padding: const EdgeInsets.only(bottom: 10), child: _AccountTile(account: account, onCopy: widget.onCopy)),
+                if (!account.isStore) Padding(padding: const EdgeInsets.only(bottom: 10), child: FamilyAccountTile(account: account, onCopy: widget.onCopy)),
               if (!family.store.isEmpty || family.accounts.any((a) => a.isStore))
                 Padding(padding: const EdgeInsets.only(bottom: 10), child: _StoreSection(family: family, onCopy: widget.onCopy)),
             ],
@@ -117,8 +117,9 @@ class _FamilyPaymentAccountsCardState extends State<FamilyPaymentAccountsCard> {
   }
 }
 
-class _AccountTile extends StatelessWidget {
-  const _AccountTile({required this.account, required this.onCopy});
+/// One account a family pays into, with what it is for (school fees, or store items), its number and how to pay it.
+class FamilyAccountTile extends StatelessWidget {
+  const FamilyAccountTile({super.key, required this.account, required this.onCopy});
 
   final FamilyPayAccount account;
   final Future<void> Function(String value, String label) onCopy;
@@ -233,7 +234,7 @@ class _StoreSection extends StatelessWidget {
             child: Text('Store credit: ${formatMoneyMinor(store.creditMinor)}, used for your next store purchase.', style: muted),
           ),
         const SizedBox(height: 8),
-        for (final account in accounts) Padding(padding: const EdgeInsets.only(bottom: 10), child: _AccountTile(account: account, onCopy: onCopy)),
+        for (final account in accounts) Padding(padding: const EdgeInsets.only(bottom: 10), child: FamilyAccountTile(account: account, onCopy: onCopy)),
         if (accounts.isEmpty && store.outstandingMinor > 0)
           const _Note(
             text: 'The school is still setting up your store account. Its number will appear here when it is ready; until then you can '
