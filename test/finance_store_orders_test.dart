@@ -56,6 +56,7 @@ void main() {
     expect(find.text('To hand over (1)'), findsOneWidget);
     expect(find.text('Waiting for payment (1)'), findsOneWidget);
     expect(find.text("Parent's note: Size 8 please"), findsOneWidget);
+    expect(find.text('Cancelled automatically on 28 Dec if nothing is paid by then'), findsOneWidget);
     expect(find.byKey(const ValueKey('store-order-handover-ord-1')), findsNothing);
     expect(find.byKey(const ValueKey('store-order-pay-ord-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('store-order-pay-ord-2')), findsNothing);
@@ -82,6 +83,7 @@ void main() {
       return jsonResponse(staffOrdersJson([storeOrderJson(staff: true, paidMinor: 500000)]));
     });
     expect(find.text('₦5,000 paid, ₦5,000 still to pay'), findsOneWidget);
+    expect(find.textContaining('Cancelled automatically'), findsNothing); // partly paid: it never runs out
     await tester.tap(find.byKey(const ValueKey('store-order-cancel-ord-1')));
     await tester.pumpAndSettle();
     expect(find.textContaining('the ₦5,000 paid becomes the family\'s store credit'), findsOneWidget);

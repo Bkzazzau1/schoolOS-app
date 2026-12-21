@@ -143,9 +143,11 @@ class _ParentStorePageState extends State<ParentStorePage> {
             const SizedBox(height: 10),
             Text('Total: ${_naira(total)}', style: const TextStyle(fontWeight: FontWeight.w900)),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'This goes on your family\'s store account now, and the items are held for you. Pay into your store account '
-              '(never the school-fees account), then collect the items from the Finance Office once your payment has arrived.',
+              '(never the school-fees account) within ${shop.payWithinDays} days, then collect the items from the Finance Office '
+              'once your payment has arrived. If nothing is paid in ${shop.payWithinDays} days, the order is cancelled and the '
+              'items go back to the store.',
             ),
           ],
         ),
@@ -446,7 +448,10 @@ class _OrderTile extends StatelessWidget {
           const Color(0xFF9A6700),
           order.paidMinor > 0
               ? '${formatMoneyMinor(order.paidMinor)} paid. Pay the other ${formatMoneyMinor(order.outstandingMinor)} into your store account to collect it.'
-              : 'Pay ${formatMoneyMinor(order.outstandingMinor)} into your store account, then collect it from the Finance Office.',
+              : order.payBy != null
+                  ? 'Pay ${formatMoneyMinor(order.outstandingMinor)} into your store account by ${orderDay(order.payBy!)}, then collect it '
+                      'from the Finance Office. If it is not paid by then, the order is cancelled and its items go back to the store.'
+                  : 'Pay ${formatMoneyMinor(order.outstandingMinor)} into your store account, then collect it from the Finance Office.',
         ),
       'ready' => (const Color(0xFF1B7F3B), 'Paid. Collect it from the Finance Office.'),
       'collected' => (scheme.onSurfaceVariant, order.receiptNumber.isEmpty ? 'Collected.' : 'Collected · receipt ${order.receiptNumber}'),

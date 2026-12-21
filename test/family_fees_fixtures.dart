@@ -263,6 +263,7 @@ Map<String, Object?> storeOrderJson({
     'cancelledAt': null,
     'cancelReason': cancelReason,
     'canCancel': canCancel ?? (staff ? open : state == 'awaiting_payment' && paidMinor == 0),
+    'payBy': state == 'awaiting_payment' && paidMinor == 0 ? '2026-12-28T10:00:00+01:00' : null,
     if (staff) ...{'chargeId': 'chg-$id', 'canHandOver': state == 'ready'},
   };
 }
@@ -294,6 +295,7 @@ Map<String, Object?> shopJson({
       'orders': orders,
       'families': families,
       'maxQuantity': 100,
+      'payWithinDays': 7,
       if (order != null) 'order': order,
     };
 

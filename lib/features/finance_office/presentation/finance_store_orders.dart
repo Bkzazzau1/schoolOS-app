@@ -276,6 +276,8 @@ class _OrderCard extends StatelessWidget {
           Text('${order.description} · ${formatMoneyMinor(order.amountMinor)}'),
           if (order.isAwaitingPayment && order.paidMinor > 0)
             Text('${formatMoneyMinor(order.paidMinor)} paid, ${formatMoneyMinor(order.outstandingMinor)} still to pay', style: muted),
+          if (order.isAwaitingPayment && order.payBy != null)
+            Text('Cancelled automatically on ${orderDay(order.payBy!)} if nothing is paid by then', style: muted),
           if (order.note.isNotEmpty) Text('Parent\'s note: ${order.note}', style: muted),
           if (order.receiptNumber.isNotEmpty) Text('Receipt ${order.receiptNumber}', style: muted),
           if (order.cancelReason.isNotEmpty) Text('Cancelled: ${order.cancelReason}', style: muted),

@@ -73,6 +73,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('shop-place')));
     await tester.pumpAndSettle();
     expect(find.text('2 x Mathematics textbook'), findsOneWidget);
+    expect(find.textContaining('If nothing is paid in 7 days, the order is cancelled'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('shop-place-confirm')));
     await tester.pumpAndSettle();
 
@@ -86,6 +87,7 @@ void main() {
     expect(find.text('Order ORD-000001 placed. Pay ₦10,000 into your store account to collect it.'), findsOneWidget);
     expect(find.byKey(const ValueKey('shop-order-state-ord-1')), findsOneWidget);
     expect(find.text('Waiting for payment'), findsOneWidget);
+    expect(find.textContaining('into your store account by 28 Dec'), findsOneWidget);
     expect(find.text('9988776655'), findsOneWidget);
     expect(find.text('FOR STORE ITEMS ONLY'), findsOneWidget);
     expect(find.text('Total: ₦0'), findsOneWidget); // the basket is empty again

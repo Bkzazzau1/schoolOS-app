@@ -85,6 +85,7 @@ class StoreOrderInfo {
     this.cancelReason = '',
     this.chargeId = '',
     this.canHandOver = false,
+    this.payBy,
   });
 
   factory StoreOrderInfo.fromJson(Map<String, dynamic> json) => StoreOrderInfo(
@@ -107,6 +108,7 @@ class StoreOrderInfo {
         cancelReason: json['cancelReason'] as String? ?? '',
         chargeId: json['chargeId'] as String? ?? '',
         canHandOver: json['canHandOver'] == true,
+        payBy: DateTime.tryParse(json['payBy'] as String? ?? '')?.toLocal(),
       );
 
   final String id;
@@ -131,6 +133,9 @@ class StoreOrderInfo {
   /// whether it is paid and can be handed over.
   final String chargeId;
   final bool canHandOver;
+
+  /// While nothing has been paid: when the order is cancelled, and its items go back to the store, if it is still unpaid.
+  final DateTime? payBy;
 
   bool get isAwaitingPayment => state == 'awaiting_payment';
   bool get isReady => state == 'ready';
@@ -163,6 +168,7 @@ class ParentShop {
     required this.orders,
     required this.families,
     required this.maxQuantity,
+    this.payWithinDays = 7,
     this.placed,
   });
 
@@ -174,6 +180,7 @@ class ParentShop {
         orders: [for (final o in readMaps(json['orders'])) StoreOrderInfo.fromJson(o)],
         families: [for (final f in readMaps(json['families'])) ShopFamily.fromJson(f)],
         maxQuantity: (json['maxQuantity'] as num?)?.toInt() ?? 100,
+        payWithinDays: (json['payWithinDays'] as num?)?.toInt() ?? 7,
         placed: json['order'] is Map ? StoreOrderInfo.fromJson(readMap(json['order'])) : null,
       );
 
@@ -184,6 +191,9 @@ class ParentShop {
   final List<StoreOrderInfo> orders;
   final List<ShopFamily> families;
   final int maxQuantity;
+
+  /// An order with nothing paid towards it is cancelled after this many days.
+  final int payWithinDays;
 
   /// After placing or cancelling: the order it was about.
   final StoreOrderInfo? placed;
@@ -223,3 +233,8 @@ class StaffStoreOrders {
   final bool parentsCanOrder;
   final String closedReason;
 }
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// "28 Dec": the day an unpaid order runs out.
+String orderDay(DateTime moment) => '${moment.day} ${_months[moment.month - 1]}';
