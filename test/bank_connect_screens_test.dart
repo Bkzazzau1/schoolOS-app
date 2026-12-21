@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:schoolos_app/features/bankconnect/data/bank_connect_api.dart';
 import 'package:schoolos_app/features/bankconnect/presentation/collections_hub_page.dart';
@@ -33,6 +34,24 @@ Future<CollectionsServer> pumpHub(
 
 Future<void> openTab(WidgetTester tester, String name) async {
   await tester.tap(find.widgetWithText(Tab, name));
+  await tester.pumpAndSettle();
+}
+
+/// Pastes [text] into [field] the way a person does: from the clipboard, with Ctrl+V.
+Future<void> pasteInto(WidgetTester tester, Finder field, String text) async {
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'Clipboard.getData') return {'text': text};
+    if (call.method == 'Clipboard.hasStrings') return {'value': true};
+    return null;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+  await tester.ensureVisible(field);
+  await tester.tap(field);
+  await tester.pump();
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
   await tester.pumpAndSettle();
 }
 
@@ -282,7 +301,7 @@ void main() {
       final key = find.byKey(const ValueKey('replace-secret_key'));
       expect(tester.widget<TextField>(key).obscureText, isTrue);
       expect(tester.widget<TextField>(key).autocorrect, isFalse);
-      await tester.enterText(key, 'sk_live_NEW-SECRET-1');
+      await pasteInto(tester, key, 'sk_live_NEW-SECRET-1');
       await tester.tap(find.byKey(const ValueKey('replace-save')));
       await tester.pumpAndSettle();
       expect(server.requests['POST connections/conn-1/replace-credentials/'], {'credentials': {'secret_key': 'sk_live_NEW-SECRET-1'}});
@@ -435,6 +454,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Providers'), findsWidgets);
       expect(find.textContaining('MK_TEST_SECRET'), findsNothing);
+    });
+
+    testWidgets('a secret key copied from the provider\'s dashboard can be pasted into its masked box', (tester) async {
+      final server = CollectionsServer()..connections = [];
+      await openConnect(tester, server);
+      await tester.tap(find.text('Test'));
+      await tester.pumpAndSettle();
+      final key = find.byKey(const ValueKey('credential-secret_key'));
+      await pasteInto(tester, key, 'sk_test_PASTED-SECRET-1');
+      expect(tester.widget<TextField>(key).obscureText, isTrue);
+      expect(tester.widget<TextField>(key).controller!.text, 'sk_test_PASTED-SECRET-1');
+      await tester.tap(find.byKey(const ValueKey('connect-provider')));
+      await tester.pumpAndSettle();
+      expect((server.requests['POST connections/'] as Map)['credentials'], {'secret_key': 'sk_test_PASTED-SECRET-1'});
     });
 
     testWidgets('Paystack\'s bank is picked from a list, never typed, and the list follows Live or Test', (tester) async {

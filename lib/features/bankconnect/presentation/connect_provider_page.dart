@@ -253,10 +253,11 @@ class _ConnectProviderPageState extends State<ConnectProviderPage> {
           TextField(
             key: ValueKey('credential-${f.name}'),
             controller: _fields['credential:${f.name}'],
+            // Masked, so it can't be copied back out, but it can be pasted in: a key is long, and people copy it from the provider's
+            // dashboard. (Turning off interactive selection would also turn off paste.)
             obscureText: f.secret,
             enableSuggestions: false,
             autocorrect: false,
-            enableInteractiveSelection: !f.secret,
             decoration: InputDecoration(
               labelText: f.label,
               helperText: f.help.isEmpty ? null : f.help,

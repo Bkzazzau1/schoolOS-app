@@ -91,10 +91,10 @@ class _ReplaceDialogState extends State<_ReplaceDialog> {
                 TextField(
                   key: ValueKey('replace-${f.name}'),
                   controller: _fields[f.name],
+                  // Masked (so it can't be copied out) but pasteable: keys are copied from the provider's dashboard.
                   obscureText: f.secret,
                   enableSuggestions: false,
                   autocorrect: false,
-                  enableInteractiveSelection: !f.secret,
                   decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
                 ),
                 const SizedBox(height: 10),
