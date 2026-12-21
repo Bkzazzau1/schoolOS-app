@@ -56,7 +56,18 @@ Map<String, Object?> paystackProviderJson() => {
         {'name': 'secret_key', 'label': 'Secret key', 'secret': true, 'required': true, 'help': 'From Settings > API Keys in your own Paystack dashboard.'},
       ],
       'settingFields': [
-        {'name': 'preferred_bank', 'label': 'Bank the family accounts are issued from', 'choices': <Object?>[], 'default': '', 'required': false},
+        {
+          'name': 'preferred_bank',
+          'label': 'Bank the family accounts are issued from',
+          'choices': ['wema-bank', 'titan-paystack', 'test-bank'],
+          'default': '',
+          'required': false,
+          'options': [
+            {'value': 'wema-bank', 'label': 'Wema Bank', 'environments': ['live']},
+            {'value': 'titan-paystack', 'label': 'Paystack-Titan', 'environments': ['live']},
+            {'value': 'test-bank', 'label': 'Test bank (test mode only)', 'environments': ['test']},
+          ],
+        },
       ],
       'capabilities': capabilitiesJson(),
       'onboarding': 'Create and verify your school\'s own Paystack business first, then enter the secret key Paystack issued to your school.',
@@ -80,7 +91,16 @@ Map<String, Object?> monnifyProviderJson() => {
         {'name': 'secret_key', 'label': 'Secret key', 'secret': true, 'required': true, 'help': ''},
         {'name': 'contract_code', 'label': 'Contract code', 'secret': false, 'required': true, 'help': 'From the same page.'},
       ],
-      'settingFields': <Object?>[],
+      'settingFields': [
+        {
+          'name': 'preferred_bank_code',
+          'label': 'Bank code the family accounts are issued from',
+          'choices': <Object?>[],
+          'default': '50515',
+          'required': false,
+          'options': <Object?>[],
+        },
+      ],
       'capabilities': capabilitiesJson(kyc: true),
       'onboarding': 'Create and verify your school\'s own Monnify merchant account first.',
       'webhook': {'mode': 'dashboard', 'where': 'Developers > Webhook URLs in your Monnify dashboard', 'verification': 'hmac_sha512', 'events': ['SUCCESSFUL_TRANSACTION'], 'note': 'Monnify signs live notifications.'},

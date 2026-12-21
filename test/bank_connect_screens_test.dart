@@ -426,6 +426,7 @@ void main() {
         'environment': 'test',
         'label': '',
         'credentials': {'api_key': 'MK_TEST_SECRET', 'secret_key': 'SECRET-KEY-9', 'contract_code': '7059707855'},
+        'settings': {'preferred_bank_code': '50515'},
       });
       expect(find.textContaining('is connected'), findsOneWidget);
       expect(find.byKey(const ValueKey('webhook-address')), findsOneWidget);
@@ -434,6 +435,47 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Providers'), findsWidgets);
       expect(find.textContaining('MK_TEST_SECRET'), findsNothing);
+    });
+
+    testWidgets('Paystack\'s bank is picked from a list, never typed, and the list follows Live or Test', (tester) async {
+      final server = CollectionsServer()..connections = [];
+      await openConnect(tester, server);
+      final bank = find.byKey(const ValueKey('setting-preferred_bank'));
+      expect(find.descendant(of: bank, matching: find.byType(TextField)), findsNothing);
+      expect(find.descendant(of: bank, matching: find.text('Wema Bank')), findsOneWidget);
+      await tester.ensureVisible(bank);
+      await tester.tap(bank);
+      await tester.pumpAndSettle();
+      expect(find.text('Paystack-Titan'), findsOneWidget);
+      expect(find.text('Test bank (test mode only)'), findsNothing);
+      await tester.tap(find.text('Paystack-Titan'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: bank, matching: find.text('Paystack-Titan')), findsOneWidget);
+      await tester.tap(find.text('Test'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: bank, matching: find.text('Test bank (test mode only)')), findsOneWidget);
+    });
+
+    testWidgets('connecting Paystack sends the bank that was picked', (tester) async {
+      final server = CollectionsServer()..connections = [];
+      await openConnect(tester, server);
+      await tester.enterText(find.byKey(const ValueKey('credential-secret_key')), 'sk_live_SECRET');
+      final bank = find.byKey(const ValueKey('setting-preferred_bank'));
+      await tester.ensureVisible(bank);
+      await tester.tap(bank);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Paystack-Titan'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('connect-provider')));
+      await tester.tap(find.byKey(const ValueKey('connect-provider')));
+      await tester.pumpAndSettle();
+      expect(server.requests['POST connections/'], {
+        'provider': 'paystack',
+        'environment': 'live',
+        'label': '',
+        'credentials': {'secret_key': 'sk_live_SECRET'},
+        'settings': {'preferred_bank': 'titan-paystack'},
+      });
     });
 
     testWidgets('a missing credential is asked for before anything is sent', (tester) async {

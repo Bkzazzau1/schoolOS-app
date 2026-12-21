@@ -62,21 +62,70 @@ class CredentialField {
 
 /// A non-secret choice for a provider (for example which bank its family accounts are issued from).
 class SettingField {
-  const SettingField({required this.name, required this.label, required this.choices, required this.defaultValue, required this.required});
+  const SettingField({
+    required this.name,
+    required this.label,
+    required this.choices,
+    required this.defaultValue,
+    required this.required,
+    this.options = const [],
+  });
 
-  factory SettingField.fromJson(Map<String, dynamic> json) => SettingField(
-        name: json['name'] as String,
-        label: json['label'] as String,
-        choices: [for (final c in (json['choices'] as List? ?? const [])) c as String],
-        defaultValue: json['default'] as String? ?? '',
-        required: json['required'] == true,
-      );
+  factory SettingField.fromJson(Map<String, dynamic> json) {
+    final choices = [for (final c in (json['choices'] as List? ?? const [])) c as String];
+    final options = json['options'] is List
+        ? [for (final o in json['options'] as List) SettingOption.fromJson(o as Map<String, dynamic>)]
+        // An older server sends only the bare values: each is its own name and applies in every mode.
+        : [for (final c in choices) SettingOption(value: c, label: c)];
+    return SettingField(
+      name: json['name'] as String,
+      label: json['label'] as String,
+      choices: choices,
+      defaultValue: json['default'] as String? ?? '',
+      required: json['required'] == true,
+      options: options,
+    );
+  }
 
   final String name;
   final String label;
   final List<String> choices;
   final String defaultValue;
   final bool required;
+
+  /// The choices with their names, when the setting is a pick from a list (shown as a dropdown, never a box to type in).
+  final List<SettingOption> options;
+
+  bool get isList => options.isNotEmpty;
+
+  /// The choices that apply in [environment] ("live" or "test").
+  List<SettingOption> optionsFor(String environment) => [for (final o in options) if (o.appliesIn(environment)) o];
+
+  /// What to pick first in [environment]: the default where it applies there, otherwise the first choice that does.
+  String? initialFor(String environment) {
+    final valid = optionsFor(environment);
+    if (valid.isEmpty) return null;
+    return valid.any((o) => o.value == defaultValue) ? defaultValue : valid.first.value;
+  }
+}
+
+/// One choice of a [SettingField], for example the bank `wema-bank`, shown as "Wema Bank".
+class SettingOption {
+  const SettingOption({required this.value, required this.label, this.environments = const []});
+
+  factory SettingOption.fromJson(Map<String, dynamic> json) => SettingOption(
+        value: json['value'] as String,
+        label: (json['label'] as String?)?.trim().isNotEmpty == true ? json['label'] as String : json['value'] as String,
+        environments: [for (final e in (json['environments'] as List? ?? const [])) e as String],
+      );
+
+  final String value;
+  final String label;
+
+  /// The modes this choice applies in. Empty means every mode.
+  final List<String> environments;
+
+  bool appliesIn(String environment) => environments.isEmpty || environments.contains(environment);
 }
 
 /// How the provider is to tell SkulGen about payments, and what the school must do about it.

@@ -64,6 +64,29 @@ void main() {
       expect(info.provider('gtbank'), isNull);
     });
 
+    test('the Paystack bank is a list, named for people, with each bank in the mode it belongs to', () {
+      final bank = ProvidersInfo.fromJson(providersJson()).provider('paystack')!.settingFields.single;
+      expect(bank.isList, isTrue);
+      expect(bank.optionsFor('live').map((o) => (o.value, o.label)), [('wema-bank', 'Wema Bank'), ('titan-paystack', 'Paystack-Titan')]);
+      expect(bank.optionsFor('test').map((o) => o.value), ['test-bank']);
+      expect((bank.initialFor('live'), bank.initialFor('test')), ('wema-bank', 'test-bank'));
+      final code = ProvidersInfo.fromJson(providersJson()).provider('monnify')!.settingFields.single;
+      expect((code.isList, code.defaultValue), (false, '50515'));
+    });
+
+    test('a server that sends only bare choices still gives a list, each choice valid in every mode', () {
+      final field = SettingField.fromJson({
+        'name': 'preferred_bank',
+        'label': 'Bank',
+        'choices': ['wema-bank', 'test-bank'],
+        'default': 'test-bank',
+        'required': false,
+      });
+      expect(field.optionsFor('live').map((o) => (o.value, o.label)), [('wema-bank', 'wema-bank'), ('test-bank', 'test-bank')]);
+      expect(field.initialFor('live'), 'test-bank');
+      expect(SettingField.fromJson({'name': 'x', 'label': 'X', 'choices': <Object?>[]}).isList, isFalse);
+    });
+
     test('there is nothing to say about a settlement account: none is asked for', () {
       for (final p in ProvidersInfo.fromJson(providersJson()).providers) {
         for (final f in p.credentialFields) {

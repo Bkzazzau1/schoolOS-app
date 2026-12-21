@@ -29,6 +29,9 @@ class ConnectProviderPage extends StatefulWidget {
 class _ConnectProviderPageState extends State<ConnectProviderPage> {
   final _label = TextEditingController();
   final Map<String, TextEditingController> _fields = {};
+
+  /// What is picked for each setting that is a list (such as the Paystack bank), by setting name.
+  final Map<String, String?> _picked = {};
   CollectionProvider? _provider;
   String _environment = 'live';
   bool _busy = false;
@@ -64,12 +67,31 @@ class _ConnectProviderPageState extends State<ConnectProviderPage> {
       _fields['credential:${f.name}'] = TextEditingController();
     }
     for (final f in provider.settingFields) {
-      _fields['setting:${f.name}'] = TextEditingController(text: f.defaultValue);
+      if (!f.isList) _fields['setting:${f.name}'] = TextEditingController(text: f.defaultValue);
     }
+    final environment = provider.environments.contains('live') ? 'live' : (provider.environments.isEmpty ? 'test' : provider.environments.first);
     setState(() {
       _provider = provider;
-      _environment = provider.environments.contains('live') ? 'live' : (provider.environments.isEmpty ? 'test' : provider.environments.first);
+      _environment = environment;
+      _pickFor(provider, environment);
       _error = null;
+    });
+  }
+
+  /// A list's choices differ by mode (Paystack's test bank is for test mode only), so each list starts on a choice valid in [environment].
+  void _pickFor(CollectionProvider provider, String environment) {
+    _picked.clear();
+    for (final f in provider.settingFields) {
+      if (f.isList) _picked[f.name] = f.initialFor(environment);
+    }
+  }
+
+  void _setEnvironment(String environment) {
+    final provider = _provider;
+    if (provider == null) return;
+    setState(() {
+      _environment = environment;
+      _pickFor(provider, environment);
     });
   }
 
@@ -87,7 +109,11 @@ class _ConnectProviderPageState extends State<ConnectProviderPage> {
     }
     final settings = <String, String>{};
     for (final f in provider.settingFields) {
-      final value = _fields['setting:${f.name}']!.text.trim();
+      final value = f.isList ? (_picked[f.name] ?? '') : _fields['setting:${f.name}']!.text.trim();
+      if (f.required && value.isEmpty) {
+        setState(() => _error = '${f.isList ? 'Choose' : 'Enter'} ${f.label}.');
+        return;
+      }
       if (value.isNotEmpty) settings[f.name] = value;
     }
     setState(() {
@@ -208,7 +234,7 @@ class _ConnectProviderPageState extends State<ConnectProviderPage> {
           SegmentedButton<String>(
             segments: [for (final e in provider.environments) ButtonSegment(value: e, label: Text(environmentLabel(e)))],
             selected: {_environment},
-            onSelectionChanged: _busy ? null : (s) => setState(() => _environment = s.first),
+            onSelectionChanged: _busy ? null : (s) => _setEnvironment(s.first),
           ),
           const SizedBox(height: 4),
           Text(
@@ -241,11 +267,27 @@ class _ConnectProviderPageState extends State<ConnectProviderPage> {
           const SizedBox(height: 12),
         ],
         for (final f in provider.settingFields) ...[
-          TextField(
-            key: ValueKey('setting-${f.name}'),
-            controller: _fields['setting:${f.name}'],
-            decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
-          ),
+          if (f.isList)
+            // Keyed by mode, so switching Live/Test starts the list again on a choice that is valid there.
+            KeyedSubtree(
+              key: ValueKey('setting-${f.name}-$_environment'),
+              child: DropdownButtonFormField<String>(
+                key: ValueKey('setting-${f.name}'),
+                initialValue: _picked[f.name],
+                isExpanded: true,
+                decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+                items: [
+                  for (final o in f.optionsFor(_environment)) DropdownMenuItem(value: o.value, child: Text(o.label)),
+                ],
+                onChanged: _busy ? null : (value) => setState(() => _picked[f.name] = value),
+              ),
+            )
+          else
+            TextField(
+              key: ValueKey('setting-${f.name}'),
+              controller: _fields['setting:${f.name}'],
+              decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+            ),
           const SizedBox(height: 12),
         ],
         const Text(
