@@ -90,13 +90,17 @@ class StaffProposal {
       );
 }
 
-/// Adding staff and proposing their salary.
+/// Adding staff.
 ///
 /// The principal, administrator and finance officer (and a section head once
 /// their login is linked) can only propose a new staff member. A proposal is
 /// not a staff record: the person is not on the staff list or payroll until
 /// the owner approves it. The owner adds staff directly, which is recorded as
 /// an immediate approval.
+///
+/// Pay is not asked for here: the owner sets it later in Payroll, so a new
+/// staff member starts off payroll. A proposal made by an older app may still
+/// carry a salary; approving it then puts them on payroll at that salary.
 ///
 /// Approving queues the staff member's registration invitation, which the
 /// school backend emails to them. This app does not send email itself.
@@ -188,8 +192,8 @@ class StaffProposalRepository {
     required String workArea,
     required String phone,
     required String nin,
-    required int gross,
-    required int deductions,
+    int gross = 0,
+    int deductions = 0,
     required String email,
 
     /// Set only after the owner has explicitly confirmed, from a shown match,
@@ -210,10 +214,8 @@ class StaffProposalRepository {
     if (!staffSystemRoles.containsKey(systemRole)) {
       throw ArgumentError('Choose the role this person is proposed for.');
     }
-    if (gross <= 0 || deductions < 0 || deductions > gross) {
-      throw ArgumentError(
-        'Enter a gross salary above zero and deductions that do not exceed it.',
-      );
+    if (gross < 0 || deductions < 0 || deductions > gross) {
+      throw ArgumentError('Enter a salary and deductions that do not exceed it.');
     }
     // Phone and NIN identify the person, so both are required and must not
     // already belong to another staff member or pending proposal - unless
@@ -254,7 +256,7 @@ class StaffProposalRepository {
       throw ArgumentError('Enter the staff member\'s email address. Their registration link is sent there once approved.');
     }
     final id =
-        'PROP-${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}';
+        'PROP-${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(0x7fffffff)}';
     await _save(member, id, null, {
       'name': name.trim(),
       'roleTitle': roleTitle.trim(),
@@ -401,13 +403,14 @@ class StaffProposalRepository {
     }
     final approvedGross = gross ?? proposal.gross;
     final approvedDeductions = deductions ?? proposal.deductions;
-    if (approvedGross <= 0 ||
+    if (approvedGross < 0 ||
         approvedDeductions < 0 ||
         approvedDeductions > approvedGross) {
-      throw ArgumentError(
-        'Enter a gross salary above zero and deductions that do not exceed it.',
-      );
+      throw ArgumentError('Enter a salary and deductions that do not exceed it.');
     }
+    // No salary yet: they join the staff list off payroll, and the owner sets
+    // their pay later in Payroll.
+    final onPayroll = approvedGross > 0;
     final staffId =
         'STAFF-${sha256.convert(utf8.encode(id)).toString().substring(0, 16)}';
     // Re-check before creating anything: someone else may have taken this
@@ -447,7 +450,7 @@ class StaffProposalRepository {
       'createdByMembershipId': approver.id,
       'createdAt': now,
     });
-    // 2. Their salary, on payroll.
+    // 2. Their salary: on payroll when one was given, otherwise not yet.
     final existingSalary = await database.getLocalRecord(
       tenantId: approver.schoolId,
       entityType: OwnerPayrollRepository.profileType,
@@ -464,7 +467,7 @@ class StaffProposalRepository {
         'at': now,
         'gross': approvedGross,
         'deductions': approvedDeductions,
-        'onPayroll': true,
+        'onPayroll': onPayroll,
         'byMembershipId': approver.id,
       });
     }
@@ -474,7 +477,7 @@ class StaffProposalRepository {
       'role': proposal.roleTitle,
       'gross': approvedGross,
       'deductions': approvedDeductions,
-      'onPayroll': true,
+      'onPayroll': onPayroll,
       'history': history,
       'updatedAt': now,
     });

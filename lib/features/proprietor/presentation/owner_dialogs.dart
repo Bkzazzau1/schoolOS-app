@@ -16,7 +16,8 @@ class ApprovalChoice {
   final String? systemRole;
 }
 
-/// Asks to approve a proposed staff member. The owner may change the role and salary first.
+/// Asks to approve a proposed staff member. The owner may change the role first. Pay is not set here:
+/// the owner sets it in Payroll, except for an older proposal that already named a salary.
 Future<ApprovalChoice?> askApproval(BuildContext context, StaffProposal proposal, {required bool owner}) =>
     showDialog<ApprovalChoice>(
       context: context,
@@ -34,30 +35,28 @@ class _ApprovalDialog extends StatefulWidget {
 }
 
 class _ApprovalDialogState extends State<_ApprovalDialog> {
-  late final _gross = TextEditingController(text: '${widget.proposal.gross}');
-  late final _deductions = TextEditingController(text: '${widget.proposal.deductions}');
   late String? _role = staffSystemRoles.containsKey(widget.proposal.systemRole) ? widget.proposal.systemRole : null;
-
-  @override
-  void dispose() {
-    _gross.dispose();
-    _deductions.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.proposal;
     final owner = widget.owner;
+    final pay = p.gross > 0
+        ? 'They go on payroll at the proposed salary of ${financePayrollMoney(p.gross)} gross, '
+              '${financePayrollMoney(p.deductions)} deductions. It can be changed later in Payroll.'
+        : owner
+        ? 'Set their pay later in Payroll.'
+        : 'The owner sets their pay in Payroll.';
     return AlertDialog(
       title: Text('Approve ${p.name}'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        spacing: 14,
         children: [
           Text(
             owner
-                ? '${p.roleTitle} · ${p.workArea}. Approving makes them a staff member and puts them on payroll at the salary below. You may change the role and the salary.'
-                : '${p.roleTitle} · ${p.workArea}. Approving makes them a ${staffSystemRoleLabel(p.systemRole)} and puts them on payroll at the proposed salary of ${financePayrollMoney(p.gross)} gross, ${financePayrollMoney(p.deductions)} deductions. Only the owner can change the role or the salary.',
+                ? '${p.roleTitle} · ${p.workArea}. Approving makes them a staff member. You may change the role. $pay'
+                : '${p.roleTitle} · ${p.workArea}. Approving makes them a ${staffSystemRoleLabel(p.systemRole)}. Only the owner can change the role. $pay',
           ),
           if (owner) ...[
             DropdownButtonFormField<String>(
@@ -72,16 +71,6 @@ class _ApprovalDialogState extends State<_ApprovalDialog> {
               ],
               onChanged: (v) => setState(() => _role = v),
             ),
-            TextField(
-              controller: _gross,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Gross salary (₦)'),
-            ),
-            TextField(
-              controller: _deductions,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Deductions (₦)'),
-            ),
           ],
         ],
       ),
@@ -92,11 +81,7 @@ class _ApprovalDialogState extends State<_ApprovalDialog> {
               ? null
               : () => Navigator.pop(
                     context,
-                    ApprovalChoice(
-                      gross: owner ? int.tryParse(_gross.text.trim()) : null,
-                      deductions: owner ? int.tryParse(_deductions.text.trim()) : null,
-                      systemRole: owner ? _role : null,
-                    ),
+                    ApprovalChoice(systemRole: owner ? _role : null),
                   ),
           child: const Text('Approve'),
         ),

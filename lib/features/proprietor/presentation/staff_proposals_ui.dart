@@ -43,8 +43,6 @@ class _StaffProposalDialogState extends State<_StaffProposalDialog> {
   final _email = TextEditingController();
   final _phone = TextEditingController();
   final _nin = TextEditingController();
-  final _gross = TextEditingController();
-  final _deductions = TextEditingController(text: '0');
   bool _saving = false;
   String? _error;
 
@@ -54,7 +52,7 @@ class _StaffProposalDialogState extends State<_StaffProposalDialog> {
 
   @override
   void dispose() {
-    for (final c in [_name, _role, _area, _email, _phone, _nin, _gross, _deductions]) {
+    for (final c in [_name, _role, _area, _email, _phone, _nin]) {
       c.dispose();
     }
     super.dispose();
@@ -79,8 +77,6 @@ class _StaffProposalDialogState extends State<_StaffProposalDialog> {
         email: _email.text,
         phone: _phone.text,
         nin: _nin.text,
-        gross: int.parse(_gross.text.trim()),
-        deductions: int.parse(_deductions.text.trim()),
         appointmentOfStaffId: _appointmentOfStaffId,
       );
       if (mounted) Navigator.of(context).pop(true);
@@ -138,9 +134,6 @@ class _StaffProposalDialogState extends State<_StaffProposalDialog> {
   String? _required(String? v, String message) =>
       v == null || v.trim().isEmpty ? message : null;
 
-  String? _amount(String? v) =>
-      int.tryParse((v ?? '').trim()) == null ? 'Enter a whole number.' : null;
-
   @override
   Widget build(BuildContext context) {
     final owner = widget.repository.isOwner;
@@ -156,11 +149,12 @@ class _StaffProposalDialogState extends State<_StaffProposalDialog> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
                 children: [
                   Text(
                     owner
-                        ? 'The person is added to the staff list and payroll straight away.'
-                        : 'This is a proposal only. The person is not a staff member, and is not on payroll, until the owner approves it.',
+                        ? 'The person is added to the staff list straight away. Set their pay later in Payroll.'
+                        : 'This is a proposal only. The person is not a staff member until the owner approves it. The owner sets their pay in Payroll.',
                   ),
                   TextFormField(
                     controller: _name,
@@ -233,33 +227,10 @@ class _StaffProposalDialogState extends State<_StaffProposalDialog> {
                     ),
                     validator: (v) => _required(v, 'Enter the email address.'),
                   ),
-                  TextFormField(
-                    controller: _gross,
-                    enabled: !_saving,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Proposed monthly gross salary (₦)',
-                    ),
-                    validator: _amount,
-                  ),
-                  TextFormField(
-                    controller: _deductions,
-                    enabled: !_saving,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Proposed deductions (₦)',
-                    ),
-                    validator: _amount,
-                  ),
                   if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
+                    Text(
+                      _error!,
+                      style: TextStyle(color: Theme.of(context).colorScheme.error),
                     ),
                 ],
               ),
@@ -456,7 +427,7 @@ class _StaffProposalsPanelState extends State<StaffProposalsPanel> with SyncRefr
                   '${p.name} · ${p.roleTitle} (${staffSystemRoleLabel(p.systemRole)})',
                 ),
                 subtitle: Text(
-                  '${p.workArea} · Proposed gross ${financePayrollMoney(p.gross)}, net ${financePayrollMoney(p.net)}\n'
+                  '${p.workArea}${p.gross > 0 ? ' · Proposed gross ${financePayrollMoney(p.gross)}, net ${financePayrollMoney(p.net)}' : ''}\n'
                   '${_status(p)}${_approver ? ' · proposed by ${p.proposedByRole}' : ''}',
                 ),
                 trailing: _approver &&

@@ -69,7 +69,7 @@ class AdministratorStaffRepository {
     if (name.trim().isEmpty || workArea.trim().isEmpty || !supportStaffRoles.containsKey(role)) {
       throw ArgumentError('Enter a name, support role and assigned work area.');
     }
-    final id = 'STAFF-${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}';
+    final id = 'STAFF-${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(0x7fffffff)}';
     final record = AdministratorStaffRecord(id: id, name: name.trim(),
       role: supportStaffRoles[role]!, section: workArea.trim(),
       fileStatus: AdministratorStaffFileStatus.missingDocument);

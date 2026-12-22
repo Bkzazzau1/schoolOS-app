@@ -310,6 +310,34 @@ void main() {
     expect(proposal.proposedBy, 'owner');
   });
 
+  test('staff added with no pay join off payroll until the owner sets it in Payroll', () async {
+    final db = _Database();
+    final owner = await _repo(db, _owner, sessions);
+    await owner.propose(
+      name: 'Aisha Bello', roleTitle: 'English Teacher', systemRole: 'teacher', workArea: 'Primary',
+      phone: '08035550101', nin: '22233344455', email: 'aisha@school.ng',
+    );
+    final proposal = (await owner.load()).single;
+    expect(proposal.status, StaffProposalStatus.approved);
+    final salary = db.records['a/${OwnerPayrollRepository.profileType}/${proposal.createdStaffId}']!.payload;
+    expect((salary['gross'], salary['deductions'], salary['onPayroll']), (0, 0, false));
+  });
+
+  test('a proposal with no pay can be approved, and the owner may still give a salary then', () async {
+    final db = _Database();
+    final principal = await _repo(db, _principal, sessions);
+    await principal.propose(
+      name: 'Sani Musa', roleTitle: 'Driver', systemRole: 'staff', workArea: 'Transport',
+      phone: '08035550202', nin: '33344455566', email: 'sani@school.ng',
+    );
+    final owner = await _repo(db, _owner, sessions);
+    final id = (await owner.load()).single.id;
+    await owner.approve(id, gross: 80000, deductions: 0);
+    final staffId = (await owner.load()).single.createdStaffId;
+    final salary = db.records['a/${OwnerPayrollRepository.profileType}/$staffId']!.payload;
+    expect((salary['gross'], salary['onPayroll']), (80000, true));
+  });
+
   test('proposal details are validated', () async {
     final db = _Database();
     final repo = await _repo(db, _principal, sessions);
@@ -324,7 +352,8 @@ void main() {
     expect(go(name: ' '), throwsArgumentError);
     expect(go(role: ''), throwsArgumentError);
     expect(go(area: ''), throwsArgumentError);
-    expect(go(gross: 0), throwsArgumentError);
+    expect(go(gross: -1), throwsArgumentError);
+    expect(go(gross: 0, ded: 1), throwsArgumentError);
     expect(go(gross: 100, ded: 200), throwsArgumentError);
     expect(go(ded: -1), throwsArgumentError);
     expect(go(email: 'nope'), throwsArgumentError);
@@ -863,7 +892,7 @@ void main() {
     expect(find.text('Propose new staff'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Approve'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Only the owner can change the role or the salary'), findsOneWidget);
+    expect(find.textContaining('Only the owner can change the role.'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Gross salary (₦)'), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, 'Approve').last);
     await tester.pumpAndSettle();
@@ -1050,7 +1079,9 @@ void main() {
     await fill('Phone number', '0803 123 4567');
     await fill('NIN (11 digits)', '12345678901');
     await fill('Email address', 'musa@school.ng');
-    await fill('Proposed monthly gross salary (₦)', '200000');
+    // Pay is not asked for here: the owner sets it later in Payroll.
+    expect(find.textContaining('salary'), findsNothing);
+    expect(find.textContaining('eductions'), findsNothing);
 
     // Without a role nothing is submitted.
     await tester.tap(find.text('Submit for owner approval'));
@@ -1072,6 +1103,7 @@ void main() {
     await tester.pumpAndSettle();
     final saved = (await principal.load()).single;
     expect((saved.systemRole, saved.roleTitle), ('accountant', 'Mathematics Teacher'));
+    expect((saved.gross, saved.deductions), (0, 0));
   });
 
   testWidgets('the owner sees the proposed role when approving and can change it', (tester) async {
