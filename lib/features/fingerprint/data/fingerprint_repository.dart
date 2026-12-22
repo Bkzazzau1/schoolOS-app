@@ -112,7 +112,13 @@ class FingerprintRepository {
     final payload = <String, Object?>{
       'id': reader.readerId,
       'kind': reader.kind.wire,
-      'label': name.isEmpty ? (reader.kind == ReaderKind.usb ? 'USB reader' : 'Bluetooth reader') : name,
+      'label': name.isEmpty
+          ? switch (reader.kind) {
+              ReaderKind.usb => 'USB reader',
+              ReaderKind.bluetooth => 'Bluetooth reader',
+              ReaderKind.computer => 'Computer reader',
+            }
+          : name,
     };
     await _db.upsertLocalRecord(
       tenantId: m.schoolId,

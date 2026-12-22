@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// How a reader is attached to this phone or tablet.
+/// How a reader is attached: to an Android phone or tablet (USB or Bluetooth), or to a Windows
+/// computer through the reader maker's helper program.
 enum ReaderKind {
   usb('usb', 'USB'),
-  bluetooth('bluetooth', 'Bluetooth');
+  bluetooth('bluetooth', 'Bluetooth'),
+  computer('pc', 'Computer');
 
   const ReaderKind(this.wire, this.label);
 
@@ -42,16 +44,19 @@ class PairedDevice {
   final String address;
 }
 
-/// What this phone or tablet can attach.
+/// What this device can attach.
 class ReaderCapabilities {
-  const ReaderCapabilities({required this.usb, required this.bluetooth});
+  const ReaderCapabilities({required this.usb, required this.bluetooth, this.computer = false});
 
   static const none = ReaderCapabilities(usb: false, bluetooth: false);
 
   final bool usb;
   final bool bluetooth;
 
-  bool get any => usb || bluetooth;
+  /// A reader plugged into this Windows computer, through the reader maker's helper program.
+  final bool computer;
+
+  bool get any => usb || bluetooth || computer;
 }
 
 /// What the reader wants the person to do now.
@@ -90,7 +95,13 @@ class ReaderEvent {
 
 /// The best match among the fingerprints loaded into the reader's matcher.
 class ReaderMatch {
-  const ReaderMatch({required this.key, required this.score, required this.runnerUp});
+  const ReaderMatch({
+    required this.key,
+    required this.score,
+    required this.runnerUp,
+    this.needed = matchScoreNeeded,
+    this.margin = matchScoreMargin,
+  });
 
   /// The person's key: `student:<code>` or `staff:<membership id>`.
   final String key;
@@ -98,16 +109,28 @@ class ReaderMatch {
 
   /// The best score of anybody else: a close second means the reader is not sure.
   final int runnerUp;
+
+  /// The score this reader's matcher needs to call it the same finger, and the lead over anybody
+  /// else it needs to be sure. Each matcher scores on its own scale.
+  final int needed;
+  final int margin;
+
+  /// Somebody scored high enough, but not clearly ahead of the next person.
+  bool get isUnsure => score >= needed && !isConfident;
 }
 
-/// The reader maker's matcher scores a finger: above this it is the same finger.
+/// The Android matcher's scores: above this it is the same finger (the reader maker's guide).
 const int matchScoreNeeded = 100;
 
 /// A second person scoring within this of the best leaves the reader unsure.
 const int matchScoreMargin = 20;
 
+/// The Windows helper's scores run lower: the maker's own page for it calls 60 a match.
+const int computerScoreNeeded = 60;
+const int computerScoreMargin = 15;
+
 extension ReaderMatchVerdict on ReaderMatch {
-  bool get isConfident => score >= matchScoreNeeded && score - runnerUp >= matchScoreMargin;
+  bool get isConfident => score >= needed && score - runnerUp >= margin;
 }
 
 /// The reader said no, in words to show the person, with a code to act on.
@@ -141,6 +164,9 @@ abstract class FingerprintReader {
   Future<List<PairedDevice>> pairedBluetooth();
 
   Future<ConnectedReader> connectBluetooth(String address);
+
+  /// A reader plugged into this Windows computer, through the reader maker's helper program.
+  Future<ConnectedReader> connectComputer();
 
   Future<void> disconnect();
 
@@ -236,6 +262,10 @@ class PlatformFingerprintReader implements FingerprintReader {
       _reader(await _call<Map<Object?, Object?>>('connectBluetooth', {'address': address}));
 
   @override
+  Future<ConnectedReader> connectComputer() async =>
+      throw const ReaderException('unsupported', 'A phone or tablet connects its reader by USB or Bluetooth.');
+
+  @override
   Future<void> disconnect() async {
     if (available) await _call<void>('disconnect');
   }
@@ -274,4 +304,5 @@ class PlatformFingerprintReader implements FingerprintReader {
 }
 
 const unavailableMessage =
-    'The fingerprint reader works in the SkulGen app on an Android phone or tablet. Open SkulGen there to use it.';
+    'The fingerprint reader works in the SkulGen app on an Android phone or tablet, or on a Windows computer '
+    '(in the SkulGen app or in the browser). Open SkulGen there to use it.';

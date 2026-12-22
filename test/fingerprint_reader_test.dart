@@ -33,7 +33,13 @@ const usbReader = ConnectedReader(readerId: 'FP0001ABCD', kind: ReaderKind.usb, 
 
 /// A reader that does what each test scripts: fingers to read, and who each one matches.
 class FakeFingerprintReader implements FingerprintReader {
-  FakeFingerprintReader({this.available = true, this.attached});
+  FakeFingerprintReader({
+    this.available = true,
+    this.attached,
+    this.attachable = const ReaderCapabilities(usb: true, bluetooth: true),
+  });
+
+  final ReaderCapabilities attachable;
 
   @override
   final bool available;
@@ -68,7 +74,7 @@ class FakeFingerprintReader implements FingerprintReader {
   Stream<ReaderEvent> get events => _events.stream;
 
   @override
-  Future<ReaderCapabilities> capabilities() async => const ReaderCapabilities(usb: true, bluetooth: true);
+  Future<ReaderCapabilities> capabilities() async => attachable;
 
   @override
   Future<ConnectedReader?> status() async => attached;
@@ -82,6 +88,10 @@ class FakeFingerprintReader implements FingerprintReader {
   @override
   Future<ConnectedReader> connectBluetooth(String address) async =>
       attached = const ConnectedReader(readerId: 'BT001122334455', kind: ReaderKind.bluetooth, name: 'BT-FP');
+
+  @override
+  Future<ConnectedReader> connectComputer() async =>
+      attached = const ConnectedReader(readerId: 'PC0123456789AB', kind: ReaderKind.computer, name: 'Reader on this computer');
 
   @override
   Future<void> disconnect() async => attached = null;
@@ -361,7 +371,7 @@ void main() {
       final reader = FakeFingerprintReader(attached: usbReader);
       final station = FingerprintStation(reader: reader, repository: repository(), api: api);
       await station.start();
-      expect(await station.refreshTemplates(), contains('kept on this phone'));
+      expect(await station.refreshTemplates(), contains('kept on this device'));
       expect(station.templatesFromPhone, isTrue);
       expect(station.loadedCount, 3);
       station.dispose();
@@ -463,7 +473,7 @@ void main() {
       expect(find.text('Order fingerprint readers'), findsNothing);
     });
 
-    testWidgets('in a browser or on an iPhone the reader cannot be used, and the screen says where it can', (tester) async {
+    testWidgets('on an iPhone or a Mac the reader cannot be used, and the screen says where it can', (tester) async {
       await tester.runAsync(() => readersActivated(1));
       await open(tester, admin, reader: FakeFingerprintReader(available: false));
       expect(find.text(unavailableMessage), findsOneWidget);
@@ -481,11 +491,32 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('fingerprint-reader-label')), 'Main gate');
       await tester.tap(find.text('Use this reader'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('as soon as this phone is online'), findsWidgets);
+      expect(find.textContaining('as soon as this device is online'), findsWidgets);
       final pending = (await tester.runAsync(() => db.pendingMutations(tenantId: 'school-1')))!.single;
       expect(pending.payload['label'], 'Main gate');
       // Waiting for the server: no gate yet.
       expect(find.text('At the gate'), findsNothing);
+    });
+
+    testWidgets('on a Windows computer the reader plugged into it is connected and named a computer reader',
+        (tester) async {
+      await tester.runAsync(() => readersActivated(1));
+      await open(
+        tester,
+        admin,
+        reader: FakeFingerprintReader(attachable: const ReaderCapabilities(usb: false, bluetooth: false, computer: true)),
+      );
+      expect(find.text('Connect USB reader'), findsNothing);
+      expect(find.textContaining('reader program SkulGen supplied'), findsOneWidget);
+      await tester.tap(find.text('Connect the reader on this computer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reader on this computer is connected.'), findsOneWidget);
+      expect(find.text('Computer reader · PC0123456789AB'), findsOneWidget);
+      await tester.tap(find.text('Use this reader'));
+      await tester.pumpAndSettle();
+      final pending = (await tester.runAsync(() => db.pendingMutations(tenantId: 'school-1')))!.single;
+      expect(pending.payload['kind'], 'pc');
+      expect(pending.payload['label'], 'Computer reader');
     });
 
     testWidgets('at the gate a recognised pupil is recorded once, and a stranger is not', (tester) async {

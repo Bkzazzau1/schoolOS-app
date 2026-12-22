@@ -116,7 +116,11 @@ class FingerprintReadersCard extends StatelessWidget {
             key: ValueKey('fingerprint-reader-${reader.id}'),
             contentPadding: EdgeInsets.zero,
             dense: true,
-            leading: Icon(reader.kind == 'bluetooth' ? Icons.bluetooth_rounded : Icons.usb_rounded),
+            leading: Icon(switch (reader.kind) {
+              'bluetooth' => Icons.bluetooth_rounded,
+              'pc' => Icons.computer_rounded,
+              _ => Icons.usb_rounded,
+            }),
             title: Text(reader.label.isEmpty ? reader.id : reader.label),
             subtitle: Text(
               reader.confirmed
@@ -124,7 +128,7 @@ class FingerprintReadersCard extends StatelessWidget {
                       reader.id,
                       if (reader.registeredByName.isNotEmpty) 'connected by ${reader.registeredByName}',
                     ].join(' · ')
-                  : 'Waiting to reach the school. It is sent as soon as this phone is online.',
+                  : 'Waiting to reach the school. It is sent as soon as this device is online.',
             ),
           ),
         for (final order in shown)

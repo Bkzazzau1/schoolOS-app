@@ -8,7 +8,7 @@ import 'fingerprint_api.dart';
 import 'fingerprint_reader.dart';
 import 'fingerprint_repository.dart';
 
-/// The reader attached to this phone or tablet, and the school's fingerprints loaded into it.
+/// The reader attached to this phone, tablet or computer, and the school's fingerprints loaded into it.
 /// One for the Fingerprint Reader screen; the gate and the registering share it.
 class FingerprintStation extends ChangeNotifier {
   FingerprintStation({required this.reader, required this.repository, this.api});
@@ -22,7 +22,7 @@ class FingerprintStation extends ChangeNotifier {
   ReaderCapabilities capabilities = ReaderCapabilities.none;
   ConnectedReader? connected;
 
-  /// The fingerprints loaded into the reader's matcher, and whether they are this phone's copy
+  /// The fingerprints loaded into the reader's matcher, and whether they are this device's copy
   /// (the school could not be reached).
   TemplateSet? templates;
   bool templatesFromPhone = false;
@@ -45,6 +45,9 @@ class FingerprintStation extends ChangeNotifier {
     try {
       capabilities = await reader.capabilities();
       connected = await reader.status();
+      // Still connected from an earlier screen, perhaps of another school: nothing loaded then
+      // stays loaded until this school's fingerprints are brought in.
+      if (connected != null) await reader.load(const []);
     } on ReaderException {
       capabilities = ReaderCapabilities.none;
     }
@@ -74,6 +77,8 @@ class FingerprintStation extends ChangeNotifier {
 
   Future<ConnectedReader> connectBluetooth(String address) => _connect(() => reader.connectBluetooth(address));
 
+  Future<ConnectedReader> connectComputer() => _connect(reader.connectComputer);
+
   Future<ConnectedReader> _connect(Future<ConnectedReader> Function() how) async {
     lostMessage = null;
     final attached = await how();
@@ -99,7 +104,7 @@ class FingerprintStation extends ChangeNotifier {
   }
 
   /// Brings the school's registered fingerprints into the reader: fresh from the school when it can
-  /// be reached, otherwise this phone's last copy. Returns words for the person when something is
+  /// be reached, otherwise this device's last copy. Returns words for the person when something is
   /// not right, or null when all is well.
   Future<String?> refreshTemplates() async {
     final attached = connected;
@@ -113,10 +118,10 @@ class FingerprintStation extends ChangeNotifier {
         set = await remote.templates(repository.membership, attached.readerId);
         await repository.keepTemplates(set);
       } on ApiOfflineException {
-        problem = 'The school could not be reached, so the fingerprints kept on this phone are used.';
+        problem = 'The school could not be reached, so the fingerprints kept on this device are used.';
       } on ApiException catch (error) {
         if (error.code == 'reader_not_active') {
-          // SkulGen or the school stopped this reader: nothing of the school's stays on this phone.
+          // SkulGen or the school stopped this reader: nothing of the school's stays on this device.
           await repository.forgetTemplates(attached.readerId);
           templates = null;
           loadedCount = 0;
@@ -127,7 +132,7 @@ class FingerprintStation extends ChangeNotifier {
         problem = error.message;
       }
     } else {
-      problem = 'Without your school server, only the fingerprints kept on this phone can be used.';
+      problem = 'Without your school server, only the fingerprints kept on this device can be used.';
     }
     if (set == null) {
       set = await repository.keptTemplates(attached.readerId);
@@ -136,6 +141,7 @@ class FingerprintStation extends ChangeNotifier {
     if (set == null) {
       templates = null;
       loadedCount = 0;
+      await reader.load(const []);
       _changed();
       return problem ?? 'No fingerprints are registered yet.';
     }

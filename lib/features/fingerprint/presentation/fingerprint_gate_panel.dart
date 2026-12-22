@@ -162,7 +162,7 @@ class _FingerprintGatePanelState extends State<FingerprintGatePanel> {
     final now = _now();
     final person = match == null ? null : widget.station.person(match.key);
     if (match == null || person == null || !match.isConfident) {
-      _show(GateSighting(at: now, unsure: match != null && match.score >= matchScoreNeeded));
+      _show(GateSighting(at: now, unsure: match != null && match.isUnsure));
       return;
     }
     final direction = _direction;
@@ -211,7 +211,7 @@ class _FingerprintGatePanelState extends State<FingerprintGatePanel> {
       children: [
         const Text(
           'Each recognised pupil is recorded and their parents are told the time. Each one reaches the school '
-          'as soon as this phone is online, with the time it really happened.',
+          'as soon as this device is online, with the time it really happened.',
         ),
         const SizedBox(height: 12),
         SegmentedButton<GateDirection>(
@@ -448,7 +448,7 @@ class _FingerprintCheckPanelState extends State<FingerprintCheckPanel> {
             )
           else
             Text(
-              _match != null && _match!.score >= matchScoreNeeded
+              _match != null && _match!.score >= _match!.needed
                   ? 'Not sure who this is. Press the finger again, flat on the reader.'
                   : 'This finger is not registered at the school.',
               key: const ValueKey('fingerprint-check-result'),

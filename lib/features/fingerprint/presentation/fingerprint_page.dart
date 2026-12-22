@@ -13,14 +13,15 @@ import '../data/fingerprint_api.dart';
 import '../data/fingerprint_reader.dart';
 import '../data/fingerprint_repository.dart';
 import '../data/fingerprint_station.dart';
+import '../data/helper_fingerprint_reader.dart';
 import '../domain/fingerprint_models.dart';
 import 'fingerprint_gate_panel.dart';
 import 'fingerprint_register_panel.dart';
 import 'fingerprint_widgets.dart';
 
 /// The school's fingerprint reader: ordering readers from SkulGen (the owner), connecting one to
-/// this phone or tablet, recording pupils and staff at the gate, checking who somebody is, and
-/// registering fingers (the owner and the administrator). Shown inside a workspace.
+/// this phone, tablet or Windows computer, recording pupils and staff at the gate, checking who
+/// somebody is, and registering fingers (the owner and the administrator). Shown inside a workspace.
 class FingerprintPage extends StatefulWidget {
   const FingerprintPage({
     super.key,
@@ -37,7 +38,8 @@ class FingerprintPage extends StatefulWidget {
   final LocalDatabase localDatabase;
   final SchoolSessionController schoolSession;
 
-  /// The reader to use; the Android app's own when not given.
+  /// The reader to use; when not given, the Android app's own, or on Windows the reader maker's
+  /// helper program.
   final FingerprintReader? reader;
 
   /// The school server's fingerprint API; taken from [FingerprintScope] when not given.
@@ -85,7 +87,7 @@ class _FingerprintPageState extends State<FingerprintPage> with SyncRefresh<Fing
     super.didChangeDependencies();
     if (_station != null) return;
     final station = FingerprintStation(
-      reader: widget.reader ?? PlatformFingerprintReader(),
+      reader: widget.reader ?? defaultFingerprintReader(),
       repository: _repository,
       api: widget.api ?? FingerprintScope.maybeOf(context),
     );
@@ -229,6 +231,12 @@ class _FingerprintPageState extends State<FingerprintPage> with SyncRefresh<Fing
         await _readyReader();
       });
 
+  Future<void> _connectComputer() => _run(() async {
+        final reader = await _station!.connectComputer();
+        _say('${reader.name} is connected.');
+        await _readyReader();
+      });
+
   Future<void> _disconnect() => _run(() async {
         await _station!.disconnect();
         _say('The reader is disconnected.');
@@ -249,7 +257,7 @@ class _FingerprintPageState extends State<FingerprintPage> with SyncRefresh<Fing
         _say(
           _registeredReader(_snapshot) != null
               ? 'This reader is now one of ${widget.membership.schoolName}\'s readers.'
-              : 'Saved on this phone. It becomes one of the school\'s readers as soon as this phone is online.',
+              : 'Saved on this device. It becomes one of the school\'s readers as soon as this device is online.',
         );
       });
 
@@ -434,7 +442,11 @@ class _FingerprintPageState extends State<FingerprintPage> with SyncRefresh<Fing
                 'Plug a USB reader into this phone or tablet (through an OTG adapter if its plug does not fit) and choose Allow when asked.',
               if (station.capabilities.bluetooth)
                 'For a Bluetooth reader, turn it on and pair it in the phone\'s Bluetooth settings first.',
-              if (!station.capabilities.any) 'This phone or tablet cannot attach a reader by USB or Bluetooth.',
+              if (station.capabilities.computer)
+                'Plug the reader into this computer. The reader program SkulGen supplied must be installed and '
+                    'running on it. If the browser asks whether app.skulgen.com may use devices on this computer, '
+                    'choose Allow.',
+              if (!station.capabilities.any) 'This device cannot attach a fingerprint reader.',
             ].join(' '),
           ),
           const SizedBox(height: 12),
@@ -455,6 +467,13 @@ class _FingerprintPageState extends State<FingerprintPage> with SyncRefresh<Fing
                   onPressed: _busy ? null : _connectBluetooth,
                   icon: const Icon(Icons.bluetooth_rounded),
                   label: const Text('Connect Bluetooth reader'),
+                ),
+              if (station.capabilities.computer)
+                FilledButton.icon(
+                  key: const ValueKey('fingerprint-connect-computer'),
+                  onPressed: _busy ? null : _connectComputer,
+                  icon: const Icon(Icons.computer_rounded),
+                  label: const Text('Connect the reader on this computer'),
                 ),
             ],
           ),
@@ -486,14 +505,14 @@ class _FingerprintPageState extends State<FingerprintPage> with SyncRefresh<Fing
             child: const Text('Use this reader'),
           ),
         ] else if (registered == null)
-          const Text('Waiting for the school\'s server to accept this reader. It is sent as soon as this phone is online.')
+          const Text('Waiting for the school\'s server to accept this reader. It is sent as soon as this device is online.')
         else
           Text(
             station.templates == null
                 ? 'No fingerprints loaded yet.'
                 : '${station.templates!.peopleCount} ${station.templates!.peopleCount == 1 ? 'person' : 'people'} '
                     'can be recognised (${station.loadedCount} finger${station.loadedCount == 1 ? '' : 's'}), '
-                    '${station.templatesFromPhone ? 'from the copy kept on this phone' : 'updated ${fingerprintTime(station.templates!.at ?? DateTime.now())}'}.',
+                    '${station.templatesFromPhone ? 'from the copy kept on this device' : 'updated ${fingerprintTime(station.templates!.at ?? DateTime.now())}'}.',
           ),
         const SizedBox(height: 8),
         Wrap(
