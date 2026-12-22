@@ -10,12 +10,16 @@ class ParentChildProfilePage extends StatelessWidget {
     required this.schoolName,
     required this.academicPeriod,
     required this.onNavigate,
+    this.fingerprint,
   });
 
   final ParentLinkedChild child;
   final String schoolName;
   final String academicPeriod;
   final ValueChanged<String> onNavigate;
+
+  /// The child's fingerprint registration at the school's reader, if the school has one.
+  final Widget? fingerprint;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +48,7 @@ class ParentChildProfilePage extends StatelessWidget {
               const SizedBox(height: 16),
               _ProfileHero(child: child),
               const SizedBox(height: 16),
+              if (fingerprint != null) fingerprint!,
               _ResponsivePair(
                 left: _LearningCard(child: child),
                 right: _FinanceCard(

@@ -66,6 +66,7 @@ const administratorNavigation = <AdministratorNavItem>[
   AdministratorNavItem(key: 'records', label: 'Records & Documents'),
   AdministratorNavItem(key: 'lifecycle', label: 'Transfers & Promotion'),
   AdministratorNavItem(key: 'attendance', label: 'Attendance Desk'),
+  AdministratorNavItem(key: 'fingerprint', label: 'Fingerprint Reader'),
   AdministratorNavItem(key: 'operations', label: 'Operations'),
   AdministratorNavItem(key: 'notices', label: 'Notices'),
   AdministratorNavItem(key: 'community', label: 'Community'),

@@ -56,6 +56,8 @@ android {
             // Real release signing when key.properties exists; debug signing otherwise (so
             // `flutter run --release` still works on a machine with no keystore).
             signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            // The fingerprint reader maker's code is called from its native libraries by name.
+            proguardFiles("fingerprint-reader-rules.pro")
         }
     }
 }
@@ -68,4 +70,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // The fingerprint reader kit SkulGen sells with its readers (USB and Bluetooth). Its
+    // native libraries are in src/main/jniLibs (32- and 64-bit ARM only, like the app).
+    implementation(files("libs/fplib-reader-v3.jar"))
 }

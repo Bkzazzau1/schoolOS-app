@@ -32,6 +32,7 @@ const accessCatalogEntries = <CatalogEntry>[
   CatalogEntry('owner.structure', 'Structure & Leadership', 'Owner', {'proprietor'}),
   CatalogEntry('owner.appearance', 'School Appearance', 'Owner', {'proprietor'}),
   CatalogEntry('owner.school-life', 'School Life', 'Owner', {'proprietor'}),
+  CatalogEntry('owner.fingerprint', 'Fingerprint Reader', 'Owner', {'proprietor'}),
   CatalogEntry('owner.transferverify', 'TransferVerify', 'Owner', {'proprietor'}, sensitive: true),
   CatalogEntry('owner.subscriptions', 'Subscriptions', 'Owner', {'proprietor'}, sensitive: true),
   CatalogEntry('owner.settings', 'Settings', 'Owner', {'proprietor'}),
@@ -44,6 +45,7 @@ const accessCatalogEntries = <CatalogEntry>[
   CatalogEntry('principal.academics', 'Academics', 'Principal', {'principal'}),
   CatalogEntry('principal.students', 'Students', 'Principal', {'principal'}),
   CatalogEntry('principal.attendance', 'Attendance', 'Principal', {'principal'}),
+  CatalogEntry('principal.fingerprint', 'Fingerprint Reader', 'Principal', {'principal'}),
   CatalogEntry('principal.approvals', 'Approvals', 'Principal', {'principal'}),
   CatalogEntry('principal.results', 'Results & Reports', 'Principal', {'principal'}),
   CatalogEntry('principal.timetable', 'Timetable', 'Principal', {'principal'}),
@@ -74,6 +76,7 @@ const accessCatalogEntries = <CatalogEntry>[
   CatalogEntry('administrator.records', 'Records & Documents', 'Administrator', {'administrator'}, sensitive: true),
   CatalogEntry('administrator.lifecycle', 'Transfers & Promotion', 'Administrator', {'administrator'}),
   CatalogEntry('administrator.attendance', 'Attendance Desk', 'Administrator', {'administrator'}),
+  CatalogEntry('administrator.fingerprint', 'Fingerprint Reader', 'Administrator', {'administrator'}),
   CatalogEntry('administrator.operations', 'Operations', 'Administrator', {'administrator'}),
   CatalogEntry('administrator.notices', 'Notices', 'Administrator', {'administrator'}),
   CatalogEntry('administrator.community', 'Community', 'Administrator', {'administrator'}),
@@ -162,6 +165,7 @@ const accessCatalogEntries = <CatalogEntry>[
   CatalogEntry('general.academics', 'Academics', 'General', {'student'}),
   CatalogEntry('general.messages', 'Messages', 'General', {'staff', 'student'}),
   CatalogEntry('general.my-duties', 'My Duties', 'General', {'staff'}, sensitive: true),
+  CatalogEntry('general.fingerprint', 'Fingerprint Reader', 'General', {'staff'}),
   // Alumni has no manager role at all (self-service throughout) so none of these are something the
   // owner grants to someone else - all eight are not grantable, matching apps.access.catalog.alumni.
   CatalogEntry('alumni.dashboard', 'Home', 'Alumni', {'alumni'}, essential: true, grantable: false),

@@ -25,6 +25,7 @@ import '../features/account/data/organization_repository.dart';
 import '../features/alumni/data/alumni_server_api.dart';
 import '../features/bankconnect/data/bank_connect_api.dart';
 import '../features/familyfees/data/family_fees_api.dart';
+import '../features/fingerprint/data/fingerprint_api.dart';
 import '../features/mandates/data/mandates_api.dart';
 import '../features/smartcollect/data/smart_collect_api.dart';
 import '../features/billing/data/billing_repository.dart';
@@ -64,6 +65,7 @@ class AppServices {
     this.mandates,
     this.mediaApi,
     this.familyFees,
+    this.fingerprints,
     this.transferVerifyAssociations,
     this.transferVerifyNetwork,
     this.serverConfirm,
@@ -121,6 +123,9 @@ class AppServices {
 
   /// Families and the accounts each one pays into (the school's own accounts, never SkulGen's). Online only.
   final FamilyFeesApi? familyFees;
+
+  /// The school's registered fingerprints, for its fingerprint readers. Online only.
+  final FingerprintApi? fingerprints;
   final TransferVerifyAssociationsApi? transferVerifyAssociations;
   final TransferVerifyNetworkApi? transferVerifyNetwork;
   final ServerConfirm? serverConfirm;
@@ -211,6 +216,7 @@ class AppServices {
     MandatesApi? mandates;
     MediaApi? mediaApi;
     FamilyFeesApi? familyFees;
+    FingerprintApi? fingerprints;
     TransferVerifyAssociationsApi? transferVerifyAssociations;
     TransferVerifyNetworkApi? transferVerifyNetwork;
     ServerConfirm? serverConfirm;
@@ -275,6 +281,7 @@ class AppServices {
       mediaApi = MediaApi(api: api);
       mediaQueue.api = mediaApi;
       familyFees = FamilyFeesApi(api: api);
+      fingerprints = FingerprintApi(api: api);
       transferVerifyAssociations = TransferVerifyAssociationsApi(api: api);
       transferVerifyNetwork = TransferVerifyNetworkApi(api: api);
       access = AccessController(api: api, store: localDatabase);
@@ -326,6 +333,7 @@ class AppServices {
       mandates: mandates,
       mediaApi: mediaApi,
       familyFees: familyFees,
+      fingerprints: fingerprints,
       transferVerifyAssociations: transferVerifyAssociations,
       transferVerifyNetwork: transferVerifyNetwork,
       serverConfirm: serverConfirm,

@@ -1,3 +1,4 @@
+import '../../fingerprint/presentation/fingerprint_page.dart';
 import '../../staff_clock/presentation/staff_clock_button.dart';
 import '../../../core/appearance/school_colors.dart';
 import '../../account/presentation/account_menu_button.dart';
@@ -231,6 +232,7 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
         'academics' => PrincipalAcademicsPage(repository: _academics, classes: _academicClasses, onNavigate: _select),
         'students' => PrincipalStudentsPage(repository: _students, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'attendance' => PrincipalAttendancePage(repository: _attendance, onNavigate: _select, onMutationQueued: _refreshPendingCount),
+        'fingerprint' => FingerprintPage(membership: widget.membership, localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, onMutationQueued: _refreshPendingCount),
         'approvals' => PrincipalApprovalsPage(repository: _approvals, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'results' => PrincipalResultsPage(repository: _results, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'timetable' => PrincipalTimetablePage(repository: _timetable, onNavigate: _select, onMutationQueued: _refreshPendingCount),
@@ -325,6 +327,7 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
         'academics' => Icons.menu_book_rounded,
         'students' => Icons.groups_rounded,
         'attendance' => Icons.fact_check_outlined,
+        'fingerprint' => Icons.fingerprint_rounded,
         'approvals' => Icons.approval_outlined,
         'results' => Icons.assessment_outlined,
         'timetable' => Icons.calendar_month_outlined,

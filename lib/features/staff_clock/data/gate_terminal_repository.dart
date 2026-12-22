@@ -124,13 +124,22 @@ class GateTerminalRepository {
 
   /// The owner orders terminals from SkulGen. SkulGen calls back with the
   /// price, then delivers and activates them; nothing is charged by ordering.
-  Future<void> placeOrder({required int quantity, required String contactPhone, String note = ''}) async {
+  Future<void> placeOrder({
+    required int quantity,
+    required String contactPhone,
+    String note = '',
+    String kind = 'terminal',
+  }) async {
     final membership = _session.requireActiveMembership();
+    final things = kind == 'reader' ? 'fingerprint readers' : 'terminals';
+    if (kind != 'terminal' && kind != 'reader') {
+      throw const StaffClockRefused('SkulGen supplies gate terminals and fingerprint readers.');
+    }
     if (membership.role != SchoolRole.proprietor) {
-      throw const StaffClockRefused('Only the school owner orders terminals from SkulGen.');
+      throw StaffClockRefused('Only the school owner orders $things from SkulGen.');
     }
     if (quantity < 1 || quantity > maxTerminals) {
-      throw const StaffClockRefused('Order between 1 and $maxTerminals terminals.');
+      throw StaffClockRefused('Order between 1 and $maxTerminals $things.');
     }
     final phone = contactPhone.replaceAll(RegExp(r'[^0-9+]'), '');
     if (phone.length < 7 || phone.length > 16) {
@@ -143,6 +152,7 @@ class GateTerminalRepository {
     final id = 'ORDER-${_clock().microsecondsSinceEpoch}';
     final payload = <String, Object?>{
       'id': id,
+      'kind': kind,
       'quantity': quantity,
       'contactPhone': phone,
       'note': note.trim().replaceAll(RegExp(r'\s+'), ' '),

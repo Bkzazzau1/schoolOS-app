@@ -333,8 +333,8 @@ class _GateTerminalCardsState extends State<GateTerminalCards>
         scheme = Theme.of(context).colorScheme;
     final now = (widget.clock ?? DateTime.now)();
     final shownOrders = [
-      ...snapshot.orders.where((order) => order.isOpen || !order.confirmed),
-      ...snapshot.orders
+      ...snapshot.terminalOrders.where((order) => order.isOpen || !order.confirmed),
+      ...snapshot.terminalOrders
           .where((order) => !(order.isOpen || !order.confirmed))
           .take(3),
     ];

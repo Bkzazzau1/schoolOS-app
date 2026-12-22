@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Staff clock-in: the phone's own fingerprint check, and the phone's position once at the moment of the press. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -7,6 +8,19 @@
     <!-- Staff clock-in: which Wi-Fi routers are in range, to tell whether the school's own is one of them. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- The school's fingerprint reader: plugged into the phone or tablet (USB), or paired by
+         Bluetooth. Neither is needed to install the app. The app never searches for Bluetooth
+         devices or uses them to find where the phone is: it only connects to a reader the school
+         has already paired in the phone's settings. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
     <application
         android:label="SkulGen"
         android:name="${applicationName}"

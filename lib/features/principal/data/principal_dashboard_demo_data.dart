@@ -9,6 +9,7 @@ const principalNavigation = <PrincipalNavItem>[
   PrincipalNavItem(key: 'academics', label: 'Academics'),
   PrincipalNavItem(key: 'students', label: 'Students'),
   PrincipalNavItem(key: 'attendance', label: 'Attendance'),
+  PrincipalNavItem(key: 'fingerprint', label: 'Fingerprint Reader'),
   PrincipalNavItem(key: 'approvals', label: 'Approvals'),
   PrincipalNavItem(key: 'results', label: 'Results & Reports'),
   PrincipalNavItem(key: 'timetable', label: 'Timetable'),

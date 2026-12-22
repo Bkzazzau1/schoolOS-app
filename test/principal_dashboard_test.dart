@@ -69,7 +69,7 @@ void main() {
   tearDown(() => db?.close());
 
   test('principal workspace preserves every real website destination', () {
-    expect(principalNavigation.length, 21);
+    expect(principalNavigation.length, 22);
     expect(principalNavigation.map((item) => item.label).toList(), [
       'Dashboard',
       'Teachers',
@@ -79,6 +79,7 @@ void main() {
       'Academics',
       'Students',
       'Attendance',
+      'Fingerprint Reader',
       'Approvals',
       'Results & Reports',
       'Timetable',

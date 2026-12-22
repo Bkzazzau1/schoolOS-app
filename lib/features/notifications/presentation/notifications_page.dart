@@ -184,6 +184,8 @@ IconData _iconFor(String kind) => switch (kind) {
       'concession_request' || 'concession_decided' => Icons.volunteer_activism_outlined,
       'staff_invitation_accepted' => Icons.mark_email_read_outlined,
       'community_report' => Icons.flag_outlined,
+      'attendance' => Icons.fact_check_outlined,
+      'fingerprint' => Icons.fingerprint_rounded,
       _ => Icons.notifications_outlined,
     };
 

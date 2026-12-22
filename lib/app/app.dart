@@ -10,6 +10,7 @@ import '../features/administrator/presentation/administrator_workspace_page.dart
 import '../features/alumni/data/alumni_server_api.dart';
 import '../features/bankconnect/data/bank_connect_api.dart';
 import '../features/familyfees/data/family_fees_api.dart';
+import '../features/fingerprint/data/fingerprint_api.dart';
 import '../core/media/media_api.dart';
 import '../features/mandates/data/mandates_api.dart';
 import '../features/smartcollect/data/smart_collect_api.dart';
@@ -297,6 +298,8 @@ class SchoolOsApp extends StatelessWidget {
             if (mediaApi != null) tree = MediaScope(api: mediaApi, queue: services.mediaQueue, child: tree);
             final familyFees = services.familyFees;
             if (familyFees != null) tree = FamilyFeesScope(api: familyFees, child: tree);
+            final fingerprints = services.fingerprints;
+            if (fingerprints != null) tree = FingerprintScope(api: fingerprints, child: tree);
             final transferVerifyAssociations = services.transferVerifyAssociations;
             if (transferVerifyAssociations != null) {
               tree = TransferVerifyAssociationsScope(api: transferVerifyAssociations, child: tree);

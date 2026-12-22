@@ -1,3 +1,4 @@
+import '../../fingerprint/presentation/fingerprint_page.dart';
 import '../../staff_clock/presentation/staff_clock_button.dart';
 import '../../../core/appearance/school_colors.dart';
 import '../../account/presentation/account_menu_button.dart';
@@ -417,6 +418,13 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
           repository: _attendanceRepository,
           students: _studentsRepository,
         );
+      case 'fingerprint':
+        return FingerprintPage(
+          membership: widget.membership,
+          localDatabase: widget.localDatabase,
+          schoolSession: widget.schoolSession,
+          onMutationQueued: _refreshPendingCount,
+        );
       case 'operations':
         return AdministratorOperationsPage(
           schoolName: widget.membership.schoolName,
@@ -719,6 +727,7 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
         'records' => Icons.folder_copy_outlined,
         'lifecycle' => Icons.swap_horiz_rounded,
         'attendance' => Icons.fact_check_outlined,
+        'fingerprint' => Icons.fingerprint_rounded,
         'operations' => Icons.hub_outlined,
         'notices' => Icons.campaign_outlined,
         'community' => Icons.forum_outlined,

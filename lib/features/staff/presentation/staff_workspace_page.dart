@@ -17,6 +17,8 @@ import '../../dashboard/presentation/dashboard_page.dart';
 import '../../duties/data/my_duties_repository.dart';
 import '../../duties/presentation/my_duties_page.dart';
 import '../../finance_office/presentation/finance_office_workspace_page.dart';
+import '../../fingerprint/data/fingerprint_repository.dart';
+import '../../fingerprint/presentation/fingerprint_page.dart';
 import '../../notifications/presentation/notifications_bell.dart';
 import '../../principal/presentation/principal_workspace_page.dart';
 import '../../proprietor/data/owner_staff_profile_repository.dart';
@@ -47,13 +49,17 @@ class StaffWorkspacePage extends StatefulWidget {
   State<StaffWorkspacePage> createState() => _StaffWorkspacePageState();
 }
 
-enum _StaffTab { profile, students, community, myDuties }
+enum _StaffTab { profile, students, community, myDuties, fingerprint }
 
 class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefresh<StaffWorkspacePage> {
   late final StaffSelfServiceRepository _repository;
   late final AdministratorStudentsRepository _students;
   _StaffTab _tab = _StaffTab.profile;
   int _pendingSyncCount = 0;
+
+  /// Whether SkulGen has activated fingerprint readers for this school (the Fingerprint tab is
+  /// shown only then).
+  bool _schoolHasReaders = false;
 
   @override
   void initState() {
@@ -67,10 +73,24 @@ class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefres
       schoolSession: widget.schoolSession,
     );
     _refreshPendingCount();
+    _checkReaders();
   }
 
   @override
-  void onSynced() => _refreshPendingCount();
+  void onSynced() {
+    _refreshPendingCount();
+    _checkReaders();
+  }
+
+  Future<void> _checkReaders() async {
+    final setup = await widget.localDatabase.getLocalRecord(
+      tenantId: widget.membership.schoolId,
+      entityType: FingerprintRepository.setupEntityType,
+      entityId: FingerprintRepository.schoolId,
+    );
+    final has = ((setup?.payload['readersAllowed'] as num?) ?? 0) > 0;
+    if (mounted && has != _schoolHasReaders) setState(() => _schoolHasReaders = has);
+  }
 
   void _refreshPendingCount() {
     final count = widget.localDatabase.pendingCount(tenantId: widget.membership.schoolId);
@@ -168,13 +188,26 @@ class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefres
       ];
 
   Widget _shell() {
-    final destinations = const [
-      NavigationDestination(icon: Icon(Icons.badge_outlined), selectedIcon: Icon(Icons.badge_rounded), label: 'My Profile'),
-      NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: 'Students'),
-      NavigationDestination(icon: Icon(Icons.forum_outlined), selectedIcon: Icon(Icons.forum_rounded), label: 'Community'),
-      NavigationDestination(icon: Icon(Icons.assignment_ind_outlined), selectedIcon: Icon(Icons.assignment_ind_rounded), label: 'My Duties'),
+    final fingerprint = _schoolHasReaders && (AccessScope.maybeOf(context)?.allows('general.fingerprint') ?? true);
+    final tabs = [
+      _StaffTab.profile,
+      _StaffTab.students,
+      _StaffTab.community,
+      _StaffTab.myDuties,
+      if (fingerprint) _StaffTab.fingerprint,
     ];
-    final content = switch (_tab) {
+    final tab = tabs.contains(_tab) ? _tab : _StaffTab.profile;
+    final selected = tabs.indexOf(tab);
+    void select(int index) => setState(() => _tab = tabs[index]);
+    final destinations = [
+      const NavigationDestination(icon: Icon(Icons.badge_outlined), selectedIcon: Icon(Icons.badge_rounded), label: 'My Profile'),
+      const NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: 'Students'),
+      const NavigationDestination(icon: Icon(Icons.forum_outlined), selectedIcon: Icon(Icons.forum_rounded), label: 'Community'),
+      const NavigationDestination(icon: Icon(Icons.assignment_ind_outlined), selectedIcon: Icon(Icons.assignment_ind_rounded), label: 'My Duties'),
+      if (fingerprint)
+        const NavigationDestination(icon: Icon(Icons.fingerprint_rounded), label: 'Fingerprint'),
+    ];
+    final content = switch (tab) {
       _StaffTab.profile => _ProfileTab(repository: _repository),
       _StaffTab.students => _StudentsTab(repository: _students),
       _StaffTab.community => CommunityPage(
@@ -186,6 +219,12 @@ class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefres
       _StaffTab.myDuties => MyDutiesPage(
           membership: widget.membership,
           repository: MyDutiesRepository(database: widget.localDatabase, membership: widget.membership),
+        ),
+      _StaffTab.fingerprint => FingerprintPage(
+          membership: widget.membership,
+          localDatabase: widget.localDatabase,
+          schoolSession: widget.schoolSession,
+          onMutationQueued: _refreshPendingCount,
         ),
     };
     return LayoutBuilder(
@@ -221,8 +260,8 @@ class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefres
                   child: SafeArea(
                   child: NavigationRail(
                     extended: constraints.maxWidth >= 1180,
-                    selectedIndex: _tab.index,
-                    onDestinationSelected: (index) => setState(() => _tab = _StaffTab.values[index]),
+                    selectedIndex: selected,
+                    onDestinationSelected: select,
                     leading: const Padding(
                       padding: EdgeInsets.fromLTRB(12, 12, 12, 24),
                       child: Icon(Icons.badge_outlined),
@@ -249,8 +288,8 @@ class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefres
           ),
           body: body,
           bottomNavigationBar: NavigationBar(
-            selectedIndex: _tab.index,
-            onDestinationSelected: (index) => setState(() => _tab = _StaffTab.values[index]),
+            selectedIndex: selected,
+            onDestinationSelected: select,
             destinations: destinations,
           ),
         );

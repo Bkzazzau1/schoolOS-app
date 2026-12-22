@@ -149,13 +149,15 @@ class GateNumber {
       ];
 }
 
-/// The owner's order for terminals from SkulGen. Terminals are an add-on,
-/// priced separately; SkulGen agrees the price, delivers and activates them.
+/// The owner's order for terminals (or fingerprint readers) from SkulGen.
+/// Both are add-ons, priced separately; SkulGen agrees the price, delivers
+/// and activates them.
 class GateOrder {
   const GateOrder({
     required this.id,
     required this.quantity,
     required this.status,
+    this.kind = 'terminal',
     this.contactPhone = '',
     this.note = '',
     this.statusNote = '',
@@ -167,6 +169,11 @@ class GateOrder {
 
   final String id;
   final int quantity;
+
+  /// 'terminal' for a gate terminal, 'reader' for a fingerprint reader.
+  final String kind;
+
+  bool get isReader => kind == 'reader';
 
   /// requested, in_progress, activated, declined or cancelled.
   final String status;
@@ -188,7 +195,7 @@ class GateOrder {
   bool get cancellable => confirmed && status == 'requested';
 
   String get headline =>
-      '$quantity terminal${quantity == 1 ? '' : 's'}${orderedAt == null ? '' : ' · ordered ${gateDate(orderedAt!)}'}';
+      '$quantity ${isReader ? 'fingerprint reader' : 'terminal'}${quantity == 1 ? '' : 's'}${orderedAt == null ? '' : ' · ordered ${gateDate(orderedAt!)}'}';
 
   String get progress {
     if (!confirmed) return 'Waiting to reach SkulGen. It is sent as soon as this device is online.';
@@ -209,15 +216,16 @@ class GateOrder {
   static GateOrder? maybeFromJson(Map<String, Object?> json, {bool confirmed = true}) {
     final id = json['id'], quantity = json['quantity'];
     if (id is! String || quantity is! num) return null;
-    final serials = json['activatedSerials'];
+    final serials = json['activatedSerials'], readers = json['activatedReaders'];
     return GateOrder(
       id: id,
       quantity: quantity.toInt(),
+      kind: json['kind'] == 'reader' ? 'reader' : 'terminal',
       status: json['status'] as String? ?? 'requested',
       contactPhone: json['contactPhone'] as String? ?? '',
       note: json['note'] as String? ?? '',
       statusNote: json['statusNote'] as String? ?? '',
-      activated: serials is List ? serials.length : 0,
+      activated: serials is List ? serials.length : (readers is num ? readers.toInt() : 0),
       orderedByName: json['orderedByName'] as String? ?? '',
       orderedAt: DateTime.tryParse(json['orderedAt'] as String? ?? '')?.toLocal(),
       confirmed: confirmed,
@@ -286,7 +294,12 @@ class GateSnapshot {
   final bool numbersConfirmed;
   final List<GateUnmatched> unmatched;
 
-  bool get hasOpenOrder => orders.any((order) => order.isOpen || !order.confirmed);
+  /// Orders for gate terminals; fingerprint reader orders show on the
+  /// Fingerprint Reader page instead.
+  List<GateOrder> get terminalOrders => [for (final order in orders) if (!order.isReader) order];
+  List<GateOrder> get readerOrders => [for (final order in orders) if (order.isReader) order];
+
+  bool get hasOpenOrder => terminalOrders.any((order) => order.isOpen || !order.confirmed);
 
   /// Whether this school uses terminals at all, as far as this person can tell.
   bool get inUse => terminals.isNotEmpty || myNumber != null || numbers.isNotEmpty;

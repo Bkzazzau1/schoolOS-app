@@ -1,7 +1,8 @@
 import '../../../core/database/local_database.dart';
 
 /// One pupil's school day as the school holds it: one record per pupil per day, made by the
-/// class teacher's register (and later by the gate reader). The server sends a parent only
+/// class teacher's register or by the fingerprint reader at the gate (which also keeps the
+/// times the pupil arrived and left). The server sends a parent only
 /// their own children's days (`apps/class_register/handlers.py`).
 class StudentAttendanceDay {
   const StudentAttendanceDay({
@@ -13,6 +14,8 @@ class StudentAttendanceDay {
     required this.source,
     required this.markedBy,
     this.markedAt,
+    this.arrivedAt,
+    this.leftAt,
   });
 
   static const entityType = 'student_attendance_day';
@@ -31,6 +34,11 @@ class StudentAttendanceDay {
   final String markedBy;
   final DateTime? markedAt;
 
+  /// When the fingerprint reader at the gate saw the pupil arrive (the first time that day)
+  /// and leave (the last time). Null without a reader.
+  final DateTime? arrivedAt;
+  final DateTime? leftAt;
+
   bool get countsAsPresent => status == 'present' || status == 'late';
   bool get isAbsent => status == 'absent';
   bool get isLate => status == 'late';
@@ -46,7 +54,7 @@ class StudentAttendanceDay {
 
   String get sourceLabel => switch (source) {
         'register' => 'Class register',
-        'gate' => 'Gate reader',
+        'gate' => 'Fingerprint at the gate',
         _ => source.isEmpty ? 'School' : source,
       };
 
@@ -63,6 +71,8 @@ class StudentAttendanceDay {
       source: json['source'] as String? ?? '',
       markedBy: json['markedBy'] as String? ?? '',
       markedAt: DateTime.tryParse(json['markedAt'] as String? ?? '')?.toLocal(),
+      arrivedAt: DateTime.tryParse(json['arrivedAt'] as String? ?? '')?.toLocal(),
+      leftAt: DateTime.tryParse(json['leftAt'] as String? ?? '')?.toLocal(),
     );
   }
 }
@@ -103,10 +113,14 @@ class StudentAttendanceRecord {
   /// Null when no day has been marked yet this school year.
   int? get percent => countedDays == 0 ? null : (presentDays * 100 / countedDays).round();
 
-  /// "Absent today", "Present today", ... or null when today is not marked yet.
+  /// "Absent today", "Present today", "Left school at 15:05", ... or null when today is not
+  /// marked yet.
   String? get todayLabel {
     final day = today;
-    return day == null ? null : '${day.statusLabel} today';
+    if (day == null) return null;
+    if (day.leftAt != null) return 'Left school at ${clockLabel(day.leftAt)}';
+    if (day.arrivedAt != null) return '${day.statusLabel} · arrived ${clockLabel(day.arrivedAt)}';
+    return '${day.statusLabel} today';
   }
 }
 

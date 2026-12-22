@@ -63,6 +63,7 @@ import '../../visitors/presentation/visitors_page.dart';
 import '../data/concession_repository.dart';
 import '../data/proprietor_school_life_data.dart';
 import '../data/proprietor_structure_repository.dart';
+import '../../fingerprint/presentation/fingerprint_page.dart';
 import 'proprietor_ai_page.dart';
 import 'proprietor_appearance_page.dart';
 import 'proprietor_campuses_page.dart';
@@ -136,6 +137,7 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
     _OwnerNavItem('structure', 'Structure & Leadership', Icons.account_tree_rounded),
     _OwnerNavItem('appearance', 'School Appearance', Icons.palette_outlined),
     _OwnerNavItem('school-life', 'School Life', Icons.celebration_outlined),
+    _OwnerNavItem('fingerprint', 'Fingerprint Reader', Icons.fingerprint_rounded),
     _OwnerNavItem('access', 'Access & Activities', Icons.admin_panel_settings_outlined),
     _OwnerNavItem('alumni', 'Alumni', Icons.diversity_3_outlined),
     _OwnerNavItem('transferverify', 'TransferVerify', Icons.shield_outlined),
@@ -781,6 +783,12 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
       'access' => _ownerAccess() == null
           ? const SizedBox.shrink()
           : OwnerAccessPage(controller: _ownerAccess()!),
+      'fingerprint' => FingerprintPage(
+          membership: widget.membership,
+          localDatabase: widget.localDatabase,
+          schoolSession: widget.schoolSession,
+          onMutationQueued: _refreshPendingCount,
+        ),
       'collections' => CollectionsHubPage(membership: widget.membership),
       'mandates' => MandatesHubPage(membership: widget.membership),
       'alumni' => AlumniManagementPage(

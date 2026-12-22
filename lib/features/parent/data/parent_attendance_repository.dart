@@ -84,7 +84,12 @@ class ParentAttendanceRepository {
           presentDays: record.presentDays,
           totalSchoolDays: record.countedDays,
           lateArrivals: record.lateDays,
-          latestCheckInLabel: '${schoolDayLabel(latest.date, now)} · ${latest.statusLabel}',
+          latestCheckInLabel: [
+            schoolDayLabel(latest.date, now),
+            latest.statusLabel,
+            if (latest.arrivedAt != null) 'arrived ${clockLabel(latest.arrivedAt)}',
+            if (latest.leftAt != null) 'left ${clockLabel(latest.leftAt)}',
+          ].join(' · '),
           captureDevice: _markedByLabel(latest),
           checkedInToday: markedToday?.countsAsPresent ?? event?.countsAsPresent ?? false,
           absentDays: record.absentDays,
@@ -94,8 +99,10 @@ class ParentAttendanceRepository {
       }
 
       for (final day in days) {
-        // Today's front-desk time, when there is one, is the real arrival time.
-        final arrived = day.date == today && event != null && day.countsAsPresent ? event.time : '—';
+        // The gate reader's time is the real arrival time; otherwise today's front-desk time, if any.
+        final arrived = day.arrivedAt != null
+            ? clockLabel(day.arrivedAt)
+            : (day.date == today && event != null && day.countsAsPresent ? event.time : '—');
         history.add((
           day.date,
           ParentAttendanceEvent(
@@ -103,7 +110,7 @@ class ParentAttendanceRepository {
             childId: child.id,
             childName: child.name,
             checkIn: arrived,
-            checkOut: '—',
+            checkOut: day.leftAt == null ? '—' : clockLabel(day.leftAt),
             gate: day.sourceLabel,
             captureMethod: day.markedBy.isEmpty ? clockLabel(day.markedAt) : day.markedBy,
             status: day.statusLabel,
@@ -168,6 +175,13 @@ class ParentAttendanceRepository {
         : (isToday ? '$first came late today' : '$first came late ${when == 'Yesterday' ? 'yesterday' : 'on $when'}');
     final by = day.markedBy.isEmpty ? '' : ' by ${day.markedBy}';
     final at = day.markedAt == null ? '' : ' at ${clockLabel(day.markedAt)}';
+    if (day.source == 'gate' && day.isLate) {
+      return ParentAttendanceNotification(
+        title: title,
+        detail: 'Recognised by fingerprint arriving at school at ${clockLabel(day.arrivedAt ?? day.markedAt)}, '
+            'and marked late.',
+      );
+    }
     final detail = day.isAbsent
         ? 'Marked absent in the ${day.sourceLabel.toLowerCase()}$by$at. If you did not know about this, please contact the school.'
         : 'Marked late in the ${day.sourceLabel.toLowerCase()}$by$at.';

@@ -6,6 +6,7 @@ import '../../../core/sync/sync_scope.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../billing/presentation/premium_capability_notice.dart';
+import '../../fingerprint/presentation/fingerprint_registration_card.dart';
 import '../data/staff_clock_device.dart';
 import '../data/staff_clock_repository.dart';
 import '../domain/staff_clock_models.dart';
@@ -295,6 +296,14 @@ class _StaffClockPageState extends State<StaffClockPage>
                   schoolSession: widget.schoolSession,
                   clock: widget.clock,
                 ),
+                // Staff may also clock in at the school's fingerprint reader; theirs is removable here.
+                if (LocalDatabase.blockDemoSeeds)
+                  FingerprintRegistrationCard.own(
+                    membership: widget.membership,
+                    localDatabase: widget.localDatabase,
+                    schoolSession: widget.schoolSession,
+                    padding: const EdgeInsets.only(top: 12),
+                  ),
               ],
             ),
     );

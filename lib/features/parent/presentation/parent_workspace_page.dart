@@ -9,6 +9,8 @@ import '../../../core/appearance/school_appearance_controller.dart';
 import '../../../core/database/local_database.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
+import '../../fingerprint/data/fingerprint_api.dart';
+import '../../fingerprint/presentation/fingerprint_registration_card.dart';
 import '../../administrator/data/administrator_attendance_repository.dart';
 import '../../administrator/data/administrator_students_repository.dart';
 import '../../administrator/presentation/administrator_workspace_page.dart';
@@ -294,6 +296,17 @@ class _ParentWorkspacePageState extends State<ParentWorkspacePage> with SyncRefr
             repository: _childrenRepository,
             schoolName: widget.membership.schoolName,
             onNavigate: _select,
+            fingerprintOf: LocalDatabase.blockDemoSeeds
+                ? (child) => FingerprintRegistrationCard.child(
+                      membership: widget.membership,
+                      localDatabase: widget.localDatabase,
+                      schoolSession: widget.schoolSession,
+                      studentCode: child.id,
+                      childName: child.name,
+                      api: FingerprintScope.maybeOf(context),
+                      padding: const EdgeInsets.only(bottom: 16),
+                    )
+                : null,
           ),
         'progress' => ParentLearningProgressPage(
             repository: _learningProgressRepository,

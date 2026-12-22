@@ -11,11 +11,15 @@ class ParentChildrenPage extends StatefulWidget {
     required this.repository,
     required this.schoolName,
     required this.onNavigate,
+    this.fingerprintOf,
   });
 
   final ParentChildrenRepository repository;
   final String schoolName;
   final ValueChanged<String> onNavigate;
+
+  /// The child's fingerprint card for their profile (live schools only).
+  final Widget Function(ParentLinkedChild child)? fingerprintOf;
 
   @override
   State<ParentChildrenPage> createState() => _ParentChildrenPageState();
@@ -97,6 +101,7 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> with SyncRefres
           schoolName: widget.schoolName,
           academicPeriod: snapshot.academicPeriod,
           onNavigate: widget.onNavigate,
+          fingerprint: widget.fingerprintOf?.call(child),
         ),
       ),
     );

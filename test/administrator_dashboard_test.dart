@@ -66,7 +66,7 @@ void main() {
   });
 
   test('administrator workspace exposes every real website destination', () {
-    expect(administratorNavigation, hasLength(20));
+    expect(administratorNavigation, hasLength(21));
     expect(
       administratorNavigation.map((item) => item.label).toList(),
       [
@@ -86,6 +86,7 @@ void main() {
         'Records & Documents',
         'Transfers & Promotion',
         'Attendance Desk',
+        'Fingerprint Reader',
         'Operations',
         'Notices',
         'Community',
