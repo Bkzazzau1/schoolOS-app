@@ -109,7 +109,8 @@ class _ConnectMandateProviderPageState extends State<ConnectMandateProviderPage>
           for (final p in _offered)
             Card(
               key: ValueKey('provider-${p.code}'),
-              color: p.code == _code ? const Color(0xFFEAF1FF) : null,
+              // The picked one wears the school's accent, as everything picked does.
+              color: p.code == _code ? Theme.of(context).colorScheme.secondaryContainer : null,
               child: InkWell(
                 onTap: _busy ? null : () => _choose(p),
                 child: Padding(

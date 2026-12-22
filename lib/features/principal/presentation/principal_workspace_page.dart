@@ -1,4 +1,5 @@
 import '../../staff_clock/presentation/staff_clock_button.dart';
+import '../../../core/appearance/school_colors.dart';
 import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../proprietor/data/staff_server_api.dart';
@@ -262,6 +263,9 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
 
   Widget _phone(BuildContext context) => Scaffold(
         appBar: AppBar(
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          titleTextStyle: schoolBarTitleStyle(context),
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.membership.schoolName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)), const Text('Principal · Secondary', style: TextStyle(fontSize: 12))]),
           actions: [
             const AccountMenuButton(),
@@ -276,7 +280,7 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
             Builder(builder: (context) => IconButton(onPressed: () => Scaffold.of(context).openEndDrawer(), icon: const Icon(Icons.menu_rounded), tooltip: 'Principal menu')),
           ],
         ),
-        endDrawer: Drawer(child: SafeArea(child: ListView(children: [
+        endDrawer: SchoolDrawer(child: SafeArea(child: ListView(children: [
           const ListTile(title: Text('Principal Portal', style: TextStyle(fontWeight: FontWeight.w900)), subtitle: Text('Secondary School')), const Divider(),
           for (final item in _navigation) ListTile(selected: item.key == _activeKey, leading: Icon(_iconFor(item.key)), title: Text(item.label), onTap: () { Navigator.of(context).pop(); _select(item.key); }),
         ]))),
@@ -286,16 +290,16 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
   Widget _wide(BuildContext context, BoxConstraints constraints) {
     final extended = constraints.maxWidth >= 1180;
     return Scaffold(body: Row(children: [
-      SafeArea(child: Container(width: extended ? 282 : 88, decoration: BoxDecoration(border: Border(right: BorderSide(color: Theme.of(context).colorScheme.outlineVariant))), child: Column(children: [
+      SafeArea(child: SchoolSideMenu(width: extended ? 282 : 88, child: Column(children: [
         Padding(padding: const EdgeInsets.all(16), child: extended ? ListTile(contentPadding: EdgeInsets.zero, leading: SchoolLogo(schoolName: widget.membership.schoolName), title: Text(widget.membership.schoolName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900)), subtitle: const Text('Principal Portal')) : SchoolLogo(schoolName: widget.membership.schoolName)),
         if (extended) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 12), child: Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('ACTIVE LEADERSHIP SCOPE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)), const SizedBox(height: 4), Text(widget.membership.schoolName, style: const TextStyle(fontWeight: FontWeight.w900)), const Text('Secondary School · Principal', style: TextStyle(fontSize: 12))])))),
-        Expanded(child: ListView(children: [for (final item in _navigation) ListTile(selected: item.key == _activeKey, selectedTileColor: Theme.of(context).colorScheme.primaryContainer, leading: Icon(_iconFor(item.key)), title: extended ? Text(item.label) : null, trailing: extended && item.key == 'ai' ? const Chip(label: Text('AI')) : null, onTap: () => _select(item.key))])),
+        Expanded(child: ListView(children: [for (final item in _navigation) ListTile(selected: item.key == _activeKey, leading: Icon(_iconFor(item.key)), title: extended ? Text(item.label) : null, trailing: extended && item.key == 'ai' ? const Chip(label: Text('AI')) : null, onTap: () => _select(item.key))])),
         if (extended) Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Secondary section health', style: TextStyle(fontSize: 12)),
           Text(_sectionHealth == null ? 'Not recorded' : '$_sectionHealth%', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
           if (_sectionHealth != null) LinearProgressIndicator(value: _sectionHealth! / 100),
           const SizedBox(height: 6),
-          Text('Real mean progress toward target, from School Performance', style: Theme.of(context).textTheme.bodySmall),
+          const Text('Real mean progress toward target, from School Performance', style: TextStyle(fontSize: 12)),
         ])),
       ]))),
       Expanded(child: SafeArea(child: Column(children: [

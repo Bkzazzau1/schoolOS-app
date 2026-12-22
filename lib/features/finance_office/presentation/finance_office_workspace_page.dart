@@ -1,4 +1,5 @@
 import '../../staff_clock/presentation/staff_clock_button.dart';
+import '../../../core/appearance/school_colors.dart';
 import '../../account/presentation/account_menu_button.dart';
 import '../../administrator/data/administrator_students_repository.dart';
 import '../../proprietor/data/concession_repository.dart';
@@ -231,6 +232,9 @@ class _FinanceOfficeWorkspacePageState extends State<FinanceOfficeWorkspacePage>
   Widget _phone(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        titleTextStyle: schoolBarTitleStyle(context),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -276,7 +280,7 @@ class _FinanceOfficeWorkspacePageState extends State<FinanceOfficeWorkspacePage>
           ),
         ],
       ),
-      endDrawer: Drawer(
+      endDrawer: SchoolDrawer(
         child: SafeArea(
           child: ListView(
             children: [
@@ -324,13 +328,8 @@ class _FinanceOfficeWorkspacePageState extends State<FinanceOfficeWorkspacePage>
       body: Row(
         children: [
           SafeArea(
-            child: Container(
+            child: SchoolSideMenu(
               width: extended ? 290 : 88,
-              decoration: BoxDecoration(
-                border: Border(
-                  right: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-                ),
-              ),
               child: Column(
                 children: [
                   Padding(
@@ -372,7 +371,6 @@ class _FinanceOfficeWorkspacePageState extends State<FinanceOfficeWorkspacePage>
                         for (final item in _navigation)
                           ListTile(
                             selected: item.key == _activeKey,
-                            selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
                             leading: Icon(_iconFor(item.key)),
                             title: extended ? Text(item.label) : null,
                             trailing: extended && item.key == 'ai' ? const Chip(label: Text('AI')) : null,

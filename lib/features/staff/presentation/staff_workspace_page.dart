@@ -1,4 +1,5 @@
 import '../../staff_clock/presentation/staff_clock_button.dart';
+import '../../../core/appearance/school_colors.dart';
 import '../../account/presentation/account_menu_button.dart';
 import 'package:flutter/material.dart';
 
@@ -216,7 +217,8 @@ class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefres
           return Scaffold(
             body: Row(
               children: [
-                SafeArea(
+                SchoolBand(
+                  child: SafeArea(
                   child: NavigationRail(
                     extended: constraints.maxWidth >= 1180,
                     selectedIndex: _tab.index,
@@ -231,7 +233,7 @@ class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefres
                     ],
                   ),
                 ),
-                const VerticalDivider(width: 1),
+                ),
                 Expanded(child: SafeArea(child: body)),
               ],
             ),
@@ -239,6 +241,9 @@ class _StaffWorkspacePageState extends State<StaffWorkspacePage> with SyncRefres
         }
         return Scaffold(
           appBar: AppBar(
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+            titleTextStyle: schoolBarTitleStyle(context),
             title: Text('${widget.membership.schoolName} · Staff'),
             actions: _topActions(),
           ),

@@ -1,4 +1,5 @@
 import '../../staff_clock/presentation/staff_clock_button.dart';
+import '../../../core/appearance/school_colors.dart';
 import '../../account/presentation/account_menu_button.dart';
 import 'package:flutter/material.dart';
 
@@ -463,6 +464,9 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
   Widget _buildPhone(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        titleTextStyle: schoolBarTitleStyle(context),
         title: _SchoolTitle(membership: widget.membership),
         actions: [
           const AccountMenuButton(),
@@ -502,7 +506,7 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
           ),
         ],
       ),
-      endDrawer: Drawer(
+      endDrawer: SchoolDrawer(
         child: SafeArea(
           child: ListView(
             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -548,18 +552,12 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
 
   Widget _buildWide(BuildContext context, BoxConstraints constraints) {
     final extended = constraints.maxWidth >= 1180;
-    final theme = Theme.of(context);
     return Scaffold(
       body: Row(
         children: [
           SafeArea(
-            child: Container(
+            child: SchoolSideMenu(
               width: extended ? 278 : 88,
-              decoration: BoxDecoration(
-                border: Border(
-                  right: BorderSide(color: theme.colorScheme.outlineVariant),
-                ),
-              ),
               child: Column(
                 children: [
                   Padding(
@@ -619,7 +617,7 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
                       padding: const EdgeInsets.all(14),
                       child: Text(
                         'Manage school operations, academic structure and timetables.',
-                        style: theme.textTheme.bodySmall,
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                 ],
@@ -845,7 +843,6 @@ class _AdminNavTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
         child: ListTile(
           selected: selected,
-          selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),

@@ -3,8 +3,10 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/appearance/logo_processor.dart';
 import '../../../core/appearance/school_appearance_controller.dart';
+import '../../../core/appearance/school_colors.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../../core/appearance/school_theme.dart';
 import '../../../core/media/media_api.dart';
@@ -225,7 +227,7 @@ class _ProprietorAppearancePageState extends State<ProprietorAppearancePage> {
                               onPressed: _draft == null ? null : () => setState(() => _draft = null),
                               child: const Text('Cancel changes'),
                             ),
-                            TextButton(onPressed: () => _pickPreset(schoolThemePresets.first), child: const Text('Back to default')),
+                            TextButton(onPressed: () => _pickPreset(skulgenSchoolTheme), child: const Text('Back to default')),
                           ],
                         ),
                         if (_message.isNotEmpty) ...[
@@ -415,7 +417,8 @@ class _ThemeTile extends StatelessWidget {
   }
 }
 
-/// A small sample of the school's look with the chosen colours and logo, before anything is saved.
+/// The school's look with the chosen colours and logo, before anything is saved: drawn with the very theme and the
+/// very coloured menu the app will use, so what the owner sees here is what everyone will see.
 class _Preview extends StatelessWidget {
   const _Preview({required this.schoolName, required this.theme, required this.controller});
 
@@ -425,50 +428,88 @@ class _Preview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Color(theme.darkArgb), accent = Color(theme.accentArgb);
+    final look = buildSkulGenTheme(schoolColorScheme(mainArgb: theme.darkArgb, accentArgb: theme.accentArgb));
+    final scheme = look.colorScheme;
     return _Panel(
       title: 'Preview',
       subtitle: '${theme.name}${theme.isCustom ? ' · ${hexOf(theme.darkArgb)} and ${hexOf(theme.accentArgb)}' : ''}',
       child: Container(
         key: const ValueKey('theme-preview'),
+        height: 248,
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            Container(
-              color: dark,
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  SchoolLogo(schoolName: schoolName, size: 36, appearance: controller),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(schoolName, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+        child: Theme(
+          data: look,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 170,
+                child: SchoolBand(
+                  child: ListView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(8),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 4, 6, 10),
+                        child: Row(
+                          children: [
+                            SchoolLogo(schoolName: schoolName, size: 30, appearance: controller),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(schoolName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12))),
+                          ],
+                        ),
+                      ),
+                      for (final (icon, label) in const [
+                        (Icons.dashboard_outlined, 'Overview'),
+                        (Icons.payments_outlined, 'Fees'),
+                        (Icons.groups_outlined, 'Students'),
+                      ])
+                        ListTile(
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
+                          selected: label == 'Overview',
+                          leading: Icon(icon, size: 20),
+                          title: Text(label),
+                        ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(color: dark, borderRadius: BorderRadius.circular(999)),
-                    child: const Text('Button', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              Expanded(
+                child: Material(
+                  color: scheme.surface,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Overview', style: look.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
+                          child: Text('Fees for this term are open.', style: TextStyle(color: scheme.onPrimaryContainer, fontSize: 12)),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            FilledButton(onPressed: () {}, child: const Text('Button')),
+                            FilledButton.tonal(onPressed: () {}, child: const Text('Picked')),
+                            FilterChip(label: const Text('JSS 1'), selected: true, onSelected: (_) {}),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(999)),
-                    child: Text('Highlight', style: TextStyle(color: dark, fontWeight: FontWeight.w700)),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

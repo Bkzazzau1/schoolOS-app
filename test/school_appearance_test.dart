@@ -111,7 +111,7 @@ void main() {
       controller.applyLogo(Uint8List(SchoolAppearanceController.maxLogoBytes + 1)),
       throwsA(isA<StateError>()),
     );
-    expect(controller.theme.id, 'forest');
+    expect(controller.theme.id, 'skulgen');
   });
 
   test('only the owner may change the school look', () async {
@@ -167,7 +167,7 @@ void main() {
     await tester.runAsync(setUpSchool);
     await tester.pumpWidget(pageFor());
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, '#153D34').first, '#FFFF00');
+    await tester.enterText(find.widgetWithText(TextField, '#2140AC').first, '#FFFF00');
     await tester.pumpAndSettle();
     expect(find.textContaining('too light'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('apply-theme'))).onPressed, isNull);

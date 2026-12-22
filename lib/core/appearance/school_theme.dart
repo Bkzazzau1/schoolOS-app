@@ -37,7 +37,17 @@ class SchoolThemePreset {
 
 const customThemeId = 'custom';
 
+/// What a school wears until its owner chooses: SkulGen's own cobalt and mint.
+const skulgenSchoolTheme = SchoolThemePreset(
+  id: 'skulgen',
+  name: 'SkulGen',
+  description: 'Cobalt and mint, until you choose',
+  darkArgb: 0xFF2140AC,
+  accentArgb: 0xFFA8F0C8,
+);
+
 const schoolThemePresets = <SchoolThemePreset>[
+  skulgenSchoolTheme,
   SchoolThemePreset(id: 'forest', name: 'Forest', description: 'Evergreen and fresh mint', darkArgb: 0xFF153D34, accentArgb: 0xFFC9F28D),
   SchoolThemePreset(id: 'ocean', name: 'Ocean', description: 'Deep blue and sky', darkArgb: 0xFF152B4D, accentArgb: 0xFFA8D7FF),
   SchoolThemePreset(id: 'violet', name: 'Violet', description: 'Plum and soft lavender', darkArgb: 0xFF352047, accentArgb: 0xFFE3BEFF),
@@ -68,12 +78,12 @@ SchoolThemePreset schoolThemeById(String? id) {
   for (final preset in schoolThemePresets) {
     if (preset.id == id) return preset;
   }
-  return schoolThemePresets.first;
+  return skulgenSchoolTheme;
 }
 
 /// The theme a saved appearance record describes: a built-in one by id, or the owner's own colours.
 SchoolThemePreset schoolThemeFromPayload(Map<String, Object?>? payload) {
-  if (payload == null) return schoolThemePresets.first;
+  if (payload == null) return skulgenSchoolTheme;
   if (payload['themeId'] == customThemeId) {
     final dark = payload['primaryArgb'];
     final accent = payload['accentArgb'];
@@ -108,12 +118,18 @@ double contrastRatio(int a, int b) {
 }
 
 /// Why a pair of colours would be hard to read, in words for the owner, or null when they are fine.
-/// The main colour carries white text, and the accent sits on the main colour.
+///
+/// The main colour carries white words (buttons, the side menu, the top bar), so it must be dark enough for ordinary
+/// text: 4.5 to 1, the usual standard. The accent is the background of whatever is picked, with dark words on it, so
+/// it must be light; and it must stand out from the main colour it sits on.
 String? colourProblem({required int darkArgb, required int accentArgb}) {
-  if (contrastRatio(darkArgb, 0xFFFFFFFF) < 3) {
-    return 'The main colour is too light: white text on it would be hard to read. Choose a darker main colour.';
+  if (contrastRatio(darkArgb, 0xFFFFFFFF) < 4.5) {
+    return 'The main colour is too light: white words on it would be hard to read. Choose a darker main colour.';
   }
-  if (contrastRatio(darkArgb, accentArgb) < 2) {
+  if (contrastRatio(accentArgb, 0xFF15171C) < 7) {
+    return 'The accent colour is too dark: it is the background of whatever is picked, under dark words. Choose a lighter accent.';
+  }
+  if (contrastRatio(darkArgb, accentArgb) < 3) {
     return 'The accent colour is too close to the main colour. Choose an accent that stands out from it.';
   }
   return null;

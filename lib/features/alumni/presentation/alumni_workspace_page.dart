@@ -1,4 +1,5 @@
 import '../../account/presentation/account_menu_button.dart';
+import '../../../core/appearance/school_colors.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/appearance/school_appearance_controller.dart';
@@ -83,12 +84,15 @@ class _AlumniWorkspacePageState extends State<AlumniWorkspacePage>
         final wide = constraints.maxWidth >= 900;
         return Scaffold(
           appBar: AppBar(
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+            titleTextStyle: schoolBarTitleStyle(context),
             title: Text('${widget.membership.schoolName} · Alumni'),
             actions: const [AccountMenuButton(), SizedBox(width: 8)],
           ),
           drawer: wide
               ? null
-              : Drawer(
+              : SchoolDrawer(
                   child: _navigationList(navigation, closeDrawer: true),
                 ),
           body: Row(
@@ -96,8 +100,7 @@ class _AlumniWorkspacePageState extends State<AlumniWorkspacePage>
               if (wide)
                 SizedBox(
                   width: 260,
-                  child: Material(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  child: SchoolBand(
                     child: _navigationList(navigation),
                   ),
                 ),
@@ -127,19 +130,14 @@ class _AlumniWorkspacePageState extends State<AlumniWorkspacePage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'ALUMNI',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1,
-                      ),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   widget.membership.schoolName,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                 ),
               ],
             ),

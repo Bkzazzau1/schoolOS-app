@@ -1,4 +1,5 @@
 import '../../account/presentation/account_menu_button.dart';
+import '../../../core/appearance/school_colors.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../notifications/presentation/notifications_bell.dart';
 import '../../../core/sync/sync_scope.dart';
@@ -362,6 +363,9 @@ class _ParentWorkspacePageState extends State<ParentWorkspacePage> with SyncRefr
   Widget _buildPhone() {
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        titleTextStyle: schoolBarTitleStyle(context),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -402,7 +406,7 @@ class _ParentWorkspacePageState extends State<ParentWorkspacePage> with SyncRefr
           ),
         ],
       ),
-      endDrawer: Drawer(
+      endDrawer: SchoolDrawer(
         child: SafeArea(
           child: Column(
             children: [
@@ -458,15 +462,8 @@ class _ParentWorkspacePageState extends State<ParentWorkspacePage> with SyncRefr
       body: Row(
         children: [
           SafeArea(
-            child: Container(
+            child: SchoolSideMenu(
               width: extended ? 292 : 88,
-              decoration: BoxDecoration(
-                border: Border(
-                  right: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-              ),
               child: Column(
                 children: [
                   Padding(
@@ -643,7 +640,6 @@ class _ParentNavigationTile extends StatelessWidget {
         child: ListTile(
           dense: true,
           selected: selected,
-          selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),

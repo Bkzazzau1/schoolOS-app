@@ -1,4 +1,5 @@
 import '../../account/presentation/account_menu_button.dart';
+import '../../../core/appearance/school_colors.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1158,6 +1159,9 @@ class _StudentWorkspacePageState extends State<StudentWorkspacePage>
 
   Widget _phone() => Scaffold(
         appBar: AppBar(
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          titleTextStyle: schoolBarTitleStyle(context),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1197,7 +1201,7 @@ class _StudentWorkspacePageState extends State<StudentWorkspacePage>
             ),
           ],
         ),
-        endDrawer: Drawer(
+        endDrawer: SchoolDrawer(
           child: SafeArea(
             child: ListView(
               children: [
@@ -1245,15 +1249,8 @@ class _StudentWorkspacePageState extends State<StudentWorkspacePage>
       body: Row(
         children: [
           SafeArea(
-            child: Container(
+            child: SchoolSideMenu(
               width: extended ? 260 : 88,
-              decoration: BoxDecoration(
-                border: Border(
-                  right: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-              ),
               child: Column(
                 children: [
                   Padding(
@@ -1281,8 +1278,6 @@ class _StudentWorkspacePageState extends State<StudentWorkspacePage>
                         for (final item in _studentNavigation)
                           ListTile(
                             selected: item.key == _activeKey,
-                            selectedTileColor:
-                                Theme.of(context).colorScheme.primaryContainer,
                             leading: Icon(item.icon),
                             title: extended ? Text(item.label) : null,
                             onTap: () => _select(item.key),

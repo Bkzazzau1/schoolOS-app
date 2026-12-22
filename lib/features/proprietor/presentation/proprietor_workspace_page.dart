@@ -17,6 +17,7 @@ import 'proprietor_subscription_page.dart';
 import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/appearance/school_colors.dart';
 import '../../../core/appearance/school_appearance_controller.dart';
 import '../../../core/database/local_database.dart';
 import '../../../core/tenancy/school_session_controller.dart';
@@ -828,8 +829,12 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
   }
 
   Widget _buildPhone(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        titleTextStyle: schoolBarTitleStyle(context),
         title: _SchoolTitle(membership: widget.membership),
         actions: [
           PopupMenuButton<String>(
@@ -841,7 +846,8 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
                   value: item.key,
                   child: Row(
                     children: [
-                      Icon(item.icon, size: 19),
+                      // Its own colour: the menu opens from the coloured bar, whose white icons it would otherwise take.
+                      Icon(item.icon, size: 19, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(width: 10),
                       Expanded(child: Text(item.label)),
                     ],
@@ -903,16 +909,10 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
     return Scaffold(
       body: Row(
         children: [
-          SafeArea(
-            child: Container(
+          SchoolBand(
+            child: SafeArea(
+            child: SizedBox(
               width: extended ? 268 : 88,
-              decoration: BoxDecoration(
-                border: Border(
-                  right: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-              ),
               child: Column(
                 children: [
                   Padding(
@@ -939,6 +939,7 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
                 ],
               ),
             ),
+          ),
           ),
           Expanded(
             child: SafeArea(
@@ -1070,12 +1071,16 @@ class _OwnerNavigationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final foreground = selected ? theme.colorScheme.onPrimaryContainer : theme.colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       child: Material(
         color: selected ? theme.colorScheme.primaryContainer : Colors.transparent,
+        textStyle: theme.textTheme.bodyMedium?.copyWith(color: foreground),
         borderRadius: BorderRadius.circular(14),
-        child: InkWell(
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground),
+          child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
           child: Padding(
@@ -1104,6 +1109,7 @@ class _OwnerNavigationTile extends StatelessWidget {
             ),
           ),
         ),
+        ),
       ),
     );
   }
@@ -1115,7 +1121,6 @@ class _SchoolTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1131,7 +1136,7 @@ class _SchoolTitle extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
-              Text('Proprietor', style: theme.textTheme.bodySmall),
+              const Text('Proprietor', style: TextStyle(fontSize: 12)),
             ],
           ),
         ),

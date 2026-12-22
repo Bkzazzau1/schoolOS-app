@@ -1,4 +1,5 @@
 import '../../staff_clock/presentation/staff_clock_button.dart';
+import '../../../core/appearance/school_colors.dart';
 import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../notifications/presentation/notifications_bell.dart';
@@ -249,6 +250,9 @@ class _DriverWorkspacePageState extends State<DriverWorkspacePage> with SyncRefr
   Widget _buildPhone() {
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        titleTextStyle: schoolBarTitleStyle(context),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -294,7 +298,7 @@ class _DriverWorkspacePageState extends State<DriverWorkspacePage> with SyncRefr
           ),
         ],
       ),
-      endDrawer: Drawer(
+      endDrawer: SchoolDrawer(
         child: SafeArea(
           child: Column(
             children: [
@@ -316,8 +320,6 @@ class _DriverWorkspacePageState extends State<DriverWorkspacePage> with SyncRefr
                     for (final item in _navigation)
                       ListTile(
                         selected: item.key == _activeKey,
-                        selectedTileColor:
-                            Theme.of(context).colorScheme.primaryContainer,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -358,15 +360,8 @@ class _DriverWorkspacePageState extends State<DriverWorkspacePage> with SyncRefr
       body: Row(
         children: [
           SafeArea(
-            child: Container(
+            child: SchoolSideMenu(
               width: extended ? 282 : 88,
-              decoration: BoxDecoration(
-                border: Border(
-                  right: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-              ),
               child: Column(
                 children: [
                   Padding(
@@ -391,8 +386,6 @@ class _DriverWorkspacePageState extends State<DriverWorkspacePage> with SyncRefr
                               child: ListTile(
                                 dense: true,
                                 selected: item.key == _activeKey,
-                                selectedTileColor:
-                                    Theme.of(context).colorScheme.primaryContainer,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),

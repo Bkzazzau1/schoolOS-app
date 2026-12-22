@@ -30,7 +30,7 @@ class SchoolAppearanceController extends ChangeNotifier {
   final LocalDatabase _localDatabase;
   final SchoolSessionController _schoolSession;
 
-  SchoolThemePreset _theme = schoolThemePresets.first;
+  SchoolThemePreset _theme = skulgenSchoolTheme;
   Uint8List? _logo;
   bool _ready = false;
   bool _hasSchool = false;
@@ -126,7 +126,7 @@ class SchoolAppearanceController extends ChangeNotifier {
     final membership = _schoolSession.activeMembership;
 
     if (membership == null) {
-      _theme = schoolThemePresets.first;
+      _theme = skulgenSchoolTheme;
       _logo = null;
       _ready = true;
       _hasSchool = false;

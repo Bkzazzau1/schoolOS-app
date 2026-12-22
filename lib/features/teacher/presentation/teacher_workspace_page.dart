@@ -1,4 +1,5 @@
 import '../../staff_clock/presentation/staff_clock_button.dart';
+import '../../../core/appearance/school_colors.dart';
 import '../../account/presentation/account_menu_button.dart';
 import '../../../core/appearance/school_logo.dart';
 import '../../notifications/presentation/notifications_bell.dart';
@@ -277,6 +278,9 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
 
   Widget _phone() => Scaffold(
         appBar: AppBar(
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          titleTextStyle: schoolBarTitleStyle(context),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -312,7 +316,7 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
             ),
           ],
         ),
-        endDrawer: Drawer(
+        endDrawer: SchoolDrawer(
           child: SafeArea(
             child: ListView(
               children: [
@@ -352,9 +356,8 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
       body: Row(
         children: [
           SafeArea(
-            child: Container(
+            child: SchoolSideMenu(
               width: extended ? 290 : 88,
-              decoration: BoxDecoration(border: Border(right: BorderSide(color: Theme.of(context).colorScheme.outlineVariant))),
               child: Column(
                 children: [
                   Padding(
@@ -402,7 +405,6 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
                         for (final item in _navigation)
                           ListTile(
                             selected: item.key == _activeKey,
-                            selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
                             leading: Icon(_iconFor(item.key)),
                             title: extended ? Text(item.label) : null,
                             trailing: extended && item.key == 'ai' ? const Chip(label: Text('AI')) : null,

@@ -1,4 +1,5 @@
 import '../core/appearance/school_appearance_controller.dart';
+import '../core/appearance/school_colors.dart';
 import 'package:flutter/material.dart';
 
 import '../core/network/api_exceptions.dart';
@@ -151,22 +152,13 @@ class SchoolOsApp extends StatelessWidget {
       builder: (context, _) {
         final restoredMembership = services.schoolSession.activeMembership;
         final schoolTheme = services.schoolAppearance.theme;
-        final primary = Color(schoolTheme.darkArgb);
-        final accent = Color(schoolTheme.accentArgb);
-        final baseScheme = ColorScheme.fromSeed(
-          seedColor: primary,
-          brightness: Brightness.light,
-        );
         // With no school open (welcome, registration, invitations, the
         // SkulGen account home) the app wears SkulGen's own brand; once a
-        // school is open, that school's colours take over.
+        // school is open, that school's colours take over: the main colour on
+        // the bars and buttons, the accent on whatever is picked.
         final colorScheme = !services.schoolAppearance.hasSchool
             ? skulgenColorScheme()
-            : baseScheme.copyWith(
-                primary: primary,
-                secondary: accent,
-                onSecondary: primary,
-              );
+            : schoolColorScheme(mainArgb: schoolTheme.darkArgb, accentArgb: schoolTheme.accentArgb);
 
         final Widget home;
         if (restoredMembership == null && initialInvitationLink != null && services.usesBackend) {

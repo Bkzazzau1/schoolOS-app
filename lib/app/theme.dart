@@ -104,16 +104,17 @@ ThemeData buildSkulGenTheme(ColorScheme colorScheme) {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: colorScheme.primaryContainer,
+      // The accent marks where you are (a school's second colour), as on chips, tabs and the side menu.
+      indicatorColor: colorScheme.secondaryContainer,
       elevation: 0,
       height: 68,
       labelTextStyle: WidgetStatePropertyAll(textTheme.labelMedium),
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: colorScheme.surface,
-      indicatorColor: colorScheme.primaryContainer,
+      indicatorColor: colorScheme.secondaryContainer,
       useIndicator: true,
-      selectedIconTheme: IconThemeData(color: colorScheme.onPrimaryContainer),
+      selectedIconTheme: IconThemeData(color: colorScheme.onSecondaryContainer),
       unselectedIconTheme: IconThemeData(color: colorScheme.onSurfaceVariant),
       selectedLabelTextStyle: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
       unselectedLabelTextStyle: textTheme.labelMedium,
