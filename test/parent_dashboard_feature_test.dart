@@ -108,6 +108,35 @@ void main() {
     }
   });
 
+  test('a child the class register marked absent today is called absent, with the register\'s figures', () async {
+    await setUpFamily();
+    final now = DateTime.now();
+    final today = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    await db!.upsertLocalRecord(
+      tenantId: parent.schoolId,
+      entityType: 'student_attendance_day',
+      entityId: 'STU-001|$today',
+      payload: {
+        'id': 'STU-001|$today',
+        'studentId': 'STU-001',
+        'studentName': 'Maryam Abdullahi',
+        'className': 'JSS 2A',
+        'date': today,
+        'status': 'absent',
+        'source': 'register',
+        'markedBy': 'Grace Okafor',
+        'markedAt': now.toIso8601String(),
+      },
+    );
+    final snapshot = await dashboard.load();
+    final maryam = snapshot.children.single;
+    expect(maryam.absentToday, isTrue);
+    expect(maryam.todayLabel, 'Absent today');
+    expect(maryam.attendancePercent, 0);
+    final item = snapshot.attentionItems.firstWhere((item) => item.destinationKey == 'attendance');
+    expect(item.title, 'Maryam Abdullahi is absent today');
+  });
+
   test('finance roll-up reconciles exactly with the real Parent Finance screen', () async {
     await setUpFamily();
     final realFinance = (await finance.load()).snapshot;

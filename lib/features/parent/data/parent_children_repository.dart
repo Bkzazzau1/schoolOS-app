@@ -8,6 +8,7 @@ import '../../administrator/data/administrator_students_repository.dart';
 import '../../administrator/domain/administrator_students_models.dart';
 import '../../finance_office/data/finance_ledger_repository.dart';
 import '../domain/parent_children_models.dart';
+import 'student_attendance_days.dart';
 
 const _notRecorded = 'Not recorded yet';
 
@@ -84,11 +85,13 @@ class ParentChildrenRepository {
     required AdministratorStudentsRepository students,
     required AdministratorAttendanceRepository attendance,
     required FinanceLedgerRepository ledger,
+    DateTime Function()? now,
   }) : _localDatabase = localDatabase,
        _schoolSession = schoolSession,
        _students = students,
        _attendance = attendance,
-       _ledger = ledger;
+       _ledger = ledger,
+       attendanceDays = StudentAttendanceDays(localDatabase: localDatabase, now: now);
 
   static const _linkEntityType = 'parent_family_link';
 
@@ -97,6 +100,9 @@ class ParentChildrenRepository {
   final AdministratorStudentsRepository _students;
   final AdministratorAttendanceRepository _attendance;
   final FinanceLedgerRepository _ledger;
+
+  /// Each child's marked school days (class register, later the gate reader).
+  final StudentAttendanceDays attendanceDays;
 
   Future<Map<String, Object?>?> _familyPayload(
     SchoolMembership membership,
@@ -136,6 +142,7 @@ class ParentChildrenRepository {
     final register = (await _students.load()).students;
     final accounts = await _ledger.accounts();
     final attendanceSnapshot = await _attendance.load(students: register);
+    final markedDays = await attendanceDays.byStudent(membership.schoolId);
 
     String key(String name) => name.trim().toLowerCase();
     final children = <ParentLinkedChild>[];
@@ -172,11 +179,15 @@ class ParentChildrenRepository {
             (event) => !event.isUnknown && key(event.student) == key(name),
           )
           .firstOrNull;
-      final attendanceLabel = todayEvent == null
-          ? _notRecorded
-          : (todayEvent.countsAsPresent
-                ? 'Present today'
-                : todayEvent.status.label);
+      // The school's own mark for the day wins; the front desk's check-in is the fallback.
+      final days = markedDays[id] ?? attendanceDays.emptyRecord();
+      final markedToday = days.today;
+      final attendanceLabel = days.todayLabel ??
+          (todayEvent == null
+              ? _notRecorded
+              : (todayEvent.countsAsPresent
+                    ? 'Present today'
+                    : todayEvent.status.label));
       final progression = [
         for (final item in (canonical?['progressionHistory'] as List? ?? const []))
           if (item is Map) Map<String, Object?>.from(item),
@@ -215,7 +226,9 @@ class ParentChildrenRepository {
           active: canonical != null
               ? (canonical['active'] as bool? ?? false)
               : (student?.status == AdministratorStudentStatus.active),
-          presentToday: todayEvent?.countsAsPresent ?? false,
+          presentToday: markedToday?.countsAsPresent ?? todayEvent?.countsAsPresent ?? false,
+          absentToday: markedToday?.isAbsent ?? false,
+          attendancePercent: days.percent,
         ),
       );
     }

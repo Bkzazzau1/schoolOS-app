@@ -305,7 +305,7 @@ class _ChildCard extends StatelessWidget {
                 (child.learningMetricLabel, child.learningLabel),
                 ('House', child.house),
                 ('Current balance', _naira(child.currentBalance)),
-                ('Today', child.presentToday ? 'Present' : 'Not marked present'),
+                ('Today', child.absentToday ? 'Absent' : (child.presentToday ? 'Present' : 'Not marked present')),
               ],
             ),
             const SizedBox(height: 16),

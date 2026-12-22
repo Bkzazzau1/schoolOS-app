@@ -113,7 +113,7 @@ class _Header extends StatelessWidget {
             ),
             const SizedBox(height: 5),
             Text(
-              'See check-in, check-out and weekly attendance records for your linked children.',
+              'Each school day as the school marked it: present, late, absent or excused.',
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -169,23 +169,29 @@ class _KpiGrid extends StatelessWidget {
       for (final child in snapshot.children)
         _KpiItem(
           label: '${child.name.split(' ').first} attendance',
-          value: '${child.attendancePercent}%',
-          detail: '${child.presentDays} of ${child.totalSchoolDays} school days',
+          value: child.percentLabel,
+          detail: child.hasMarkedDays
+              ? '${child.presentDays} of ${child.totalSchoolDays} school days this year'
+              : 'No school days marked yet',
           icon: Icons.fact_check_outlined,
         ),
       _KpiItem(
         label: 'Late arrivals',
         value: '${snapshot.totalLateArrivals}',
-        detail: 'Across both children',
+        detail: snapshot.children.length == 1 ? 'This school year' : 'Across your children, this school year',
         icon: Icons.schedule_outlined,
       ),
       _KpiItem(
         label: 'Today',
-        value: '${snapshot.checkedInTodayCount} checked in',
-        detail: snapshot.checkedInTodayCount == snapshot.children.length
-            ? 'Both children arrived'
-            : 'Current school arrival status',
-        icon: Icons.login_rounded,
+        value: snapshot.absentTodayCount > 0
+            ? '${snapshot.absentTodayCount} absent'
+            : '${snapshot.checkedInTodayCount} in school',
+        detail: snapshot.absentTodayCount > 0
+            ? 'Marked absent in today\'s register'
+            : snapshot.children.isNotEmpty && snapshot.checkedInTodayCount == snapshot.children.length
+                ? (snapshot.children.length == 1 ? 'In school today' : 'All your children are in school')
+                : 'Not every child is marked yet today',
+        icon: snapshot.absentTodayCount > 0 ? Icons.person_off_outlined : Icons.login_rounded,
       ),
     ];
 
@@ -352,7 +358,7 @@ class _ChildAttendanceCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${child.attendancePercent}%',
+                  child.percentLabel,
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w900,
@@ -366,8 +372,9 @@ class _ChildAttendanceCard extends StatelessWidget {
               items: [
                 ('Present days', child.presentDaysLabel),
                 ('Late arrivals', '${child.lateArrivals}'),
-                ('Latest check-in', child.latestCheckInLabel),
-                ('Captured by', child.captureDevice),
+                if (child.hasMarkedDays) ('Absent days', '${child.absentDays}'),
+                (child.hasMarkedDays ? 'Latest day' : 'Latest check-in', child.latestCheckInLabel),
+                (child.hasMarkedDays ? 'Marked in' : 'Captured by', child.captureDevice),
               ],
             ),
             const SizedBox(height: 12),
@@ -380,12 +387,16 @@ class _ChildAttendanceCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.sensors_outlined, size: 18, color: scheme.primary),
+                  Icon(
+                    child.hasMarkedDays ? Icons.how_to_reg_outlined : Icons.sensors_outlined,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      parentAttendanceArrivalNote,
-                      style: TextStyle(height: 1.4),
+                      child.hasMarkedDays ? parentAttendanceRegisterNote : parentAttendanceArrivalNote,
+                      style: const TextStyle(height: 1.4),
                     ),
                   ),
                 ],
@@ -466,7 +477,7 @@ class _AttendanceHistory extends StatelessWidget {
           children: [
             const _SectionHeader(
               title: 'Attendance history',
-              subtitle: 'Arrival and departure facts for your linked children.',
+              subtitle: 'Every school day the school has marked, newest first.',
             ),
             const SizedBox(height: 14),
             if (events.isEmpty)
@@ -494,9 +505,9 @@ class _AttendanceHistory extends StatelessWidget {
                         columns: const [
                           DataColumn(label: Text('Date')),
                           DataColumn(label: Text('Child')),
-                          DataColumn(label: Text('Check-in')),
-                          DataColumn(label: Text('Check-out')),
-                          DataColumn(label: Text('Gate')),
+                          DataColumn(label: Text('Arrived')),
+                          DataColumn(label: Text('Left')),
+                          DataColumn(label: Text('Recorded by')),
                           DataColumn(label: Text('Status')),
                         ],
                         rows: [
@@ -564,9 +575,9 @@ class _MobileEventCard extends StatelessWidget {
             spacing: 16,
             runSpacing: 8,
             children: [
-              _Fact(label: 'Check-in', value: event.checkIn),
-              _Fact(label: 'Check-out', value: event.checkOut),
-              _Fact(label: 'Gate', value: event.captureLabel),
+              if (event.checkIn != '—') _Fact(label: 'Arrived', value: event.checkIn),
+              if (event.checkOut != '—') _Fact(label: 'Left', value: event.checkOut),
+              _Fact(label: 'Recorded by', value: event.captureLabel),
             ],
           ),
         ],
@@ -583,10 +594,15 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final (background, foreground) = event.isAbsent
+        ? (scheme.errorContainer, scheme.onErrorContainer)
+        : event.isLate
+            ? (scheme.tertiaryContainer, scheme.onTertiaryContainer)
+            : (scheme.secondaryContainer, scheme.onSecondaryContainer);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: event.isLate ? scheme.errorContainer : scheme.secondaryContainer,
+        color: background,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -594,7 +610,7 @@ class _StatusPill extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w900,
-          color: event.isLate ? scheme.onErrorContainer : scheme.onSecondaryContainer,
+          color: foreground,
         ),
       ),
     );
@@ -644,7 +660,7 @@ class _NotificationHistory extends StatelessWidget {
           children: [
             const _SectionHeader(
               title: 'Notification history',
-              subtitle: 'Examples of family-facing attendance messages.',
+              subtitle: 'Absences and late arrivals from the last 30 days.',
             ),
             const SizedBox(height: 12),
             if (items.isEmpty)

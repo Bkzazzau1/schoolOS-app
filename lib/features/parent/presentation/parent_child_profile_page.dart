@@ -239,7 +239,7 @@ class _ProfileHero extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    child.presentToday ? 'Present' : 'Not marked present',
+                    child.absentToday ? 'Absent' : (child.presentToday ? 'Present' : 'Not marked present'),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,

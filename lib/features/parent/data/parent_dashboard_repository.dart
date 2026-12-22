@@ -62,20 +62,28 @@ class ParentDashboardRepository {
           name: child.name,
           className: child.className,
           section: child.section,
-          // The real gate-scan record only ever keeps today's attendance (see Parent Attendance);
-          // there is no real second attendance source to compute a running percentage from.
-          attendancePercent: child.presentToday ? 100 : 0,
+          // The class register's school year when the school has marked any day; otherwise the
+          // front desk's today-only check-in (see Parent Attendance).
+          attendancePercent: child.attendancePercent ?? (child.presentToday ? 100 : 0),
           academicPercent: learningSnapshot.childById(child.id)?.averagePercent ?? 0,
           hasScores: learningSnapshot.childById(child.id)?.hasScores ?? false,
           feeBalance: financeByChildId[child.id]?.balance ?? 0,
           initials: _initials(child.name),
           presentToday: child.presentToday,
+          absentToday: child.absentToday,
         ),
     ];
 
     final attentionItems = <ParentAttentionItem>[
-      for (final child in children)
-        if (!child.presentToday)
+      for (final child in linked)
+        if (child.absentToday)
+          ParentAttentionItem(
+            title: '${child.name} is absent today',
+            detail: 'Marked absent in today\'s class register. If you did not know about this, please contact the school.',
+            area: 'Attendance · ${child.className}',
+            destinationKey: 'attendance',
+          )
+        else if (!child.presentToday)
           ParentAttentionItem(
             title: '${child.name} is not marked present today',
             detail: 'Check today\'s real attendance record and contact the school if context is missing.',

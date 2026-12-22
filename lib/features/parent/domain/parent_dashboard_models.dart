@@ -17,6 +17,7 @@ class ParentChildSummary {
     required this.initials,
     required this.presentToday,
     this.hasScores = true,
+    this.absentToday = false,
   });
 
   final String id;
@@ -35,6 +36,11 @@ class ParentChildSummary {
   final String initials;
   final bool presentToday;
 
+  /// Marked absent in today's class register (not merely unmarked).
+  final bool absentToday;
+
+  String get todayLabel => absentToday ? 'Absent today' : (presentToday ? 'Present today' : 'Not marked present');
+
   String get academicLabel => section == 'Primary' ? 'Learning' : 'Average';
 
   Map<String, Object?> toJson() => {
@@ -48,6 +54,7 @@ class ParentChildSummary {
         'initials': initials,
         'presentToday': presentToday,
         'hasScores': hasScores,
+        'absentToday': absentToday,
       };
 
   factory ParentChildSummary.fromJson(Map<String, dynamic> json) => ParentChildSummary(
@@ -61,6 +68,7 @@ class ParentChildSummary {
         initials: json['initials'] as String,
         presentToday: json['presentToday'] as bool,
         hasScores: json['hasScores'] as bool? ?? true,
+        absentToday: json['absentToday'] as bool? ?? false,
       );
 }
 

@@ -3,3 +3,6 @@ const parentAttendancePrinciple =
 
 const parentAttendanceArrivalNote =
     'Today’s arrival record was captured by school attendance hardware and synchronized to the family portal.';
+
+const parentAttendanceRegisterNote =
+    'The class teacher marks the register every school day. You get a message for every mark, and an email when your child is absent if the school has your email address.';

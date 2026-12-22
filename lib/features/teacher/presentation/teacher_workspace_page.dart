@@ -31,6 +31,7 @@ import '../data/teacher_assignment_repository.dart';
 import '../data/teacher_assessment_repository.dart';
 import '../data/teacher_attendance_repository.dart';
 import '../data/teacher_cbt_repository.dart';
+import '../data/class_register_repository.dart';
 import '../data/teacher_class_teacher_repository.dart';
 import '../data/teacher_classes_repository.dart';
 import '../data/teacher_dashboard_policy_copy.dart' show teacherNavigation;
@@ -50,6 +51,7 @@ import '../domain/teacher_profile_models.dart';
 import 'teacher_ai_page.dart';
 import 'teacher_assignments_page.dart';
 import 'teacher_assessments_page.dart';
+import 'class_register_page.dart';
 import 'teacher_class_teacher_page.dart';
 import 'teacher_attendance_page.dart';
 import 'teacher_cbt_page.dart';
@@ -103,6 +105,7 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
   late final TeacherAssignmentRepository _assignments;
   late final TeacherAssessmentRepository _assessments;
   late final TeacherClassTeacherRepository _classTeacher;
+  late final ClassRegisterRepository _classRegister;
   late final TeacherCbtRepository _cbt;
   late final TeacherLearningProgressRepository _learningProgress;
   late final TeacherStudentsRepository _students;
@@ -135,6 +138,7 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
     _assignments = TeacherAssignmentRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession);
     _assessments = TeacherAssessmentRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, roster: _roster);
     _classTeacher = TeacherClassTeacherRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession);
+    _classRegister = ClassRegisterRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, roster: _roster);
     _cbt = TeacherCbtRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, roster: _roster);
     _learningProgress = TeacherLearningProgressRepository(schoolSession: widget.schoolSession, roster: _roster);
     _students = TeacherStudentsRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, roster: _roster);
@@ -231,6 +235,11 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
         'timetable' => TeacherTimetablePage(repository: _timetable, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'classes' => TeacherClassesPage(schoolName: widget.membership.schoolName, repository: _classes, onNavigate: _select),
         'attendance' => TeacherAttendancePage(repository: _attendance, onNavigate: _select, onMutationQueued: _refreshPendingCount),
+        'class-register' => ClassRegisterPage(
+            repository: _classRegister,
+            schoolId: widget.membership.schoolId,
+            onMutationQueued: _refreshPendingCount,
+          ),
         'lesson-plans' => TeacherLessonPlansPage(repository: _lessonPlans, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'weekly-progress' => TeacherWeeklyLearningPage(repository: _weeklyLearning, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'syllabus' => TeacherSyllabusPage(repository: _syllabus, onNavigate: _select, onMutationQueued: _refreshPendingCount),
@@ -488,6 +497,7 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
         'timetable' => Icons.calendar_month_outlined,
         'classes' => Icons.class_outlined,
         'attendance' => Icons.fact_check_outlined,
+        'class-register' => Icons.how_to_reg_outlined,
         'lesson-plans' => Icons.description_outlined,
         'weekly-progress' => Icons.update_rounded,
         'syllabus' => Icons.menu_book_outlined,

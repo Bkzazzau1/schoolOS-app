@@ -158,7 +158,7 @@ void main() {
     expect(snapshot.events.map((e) => e.checkIn), ['07:38', '08:14']);
   });
 
-  test('there is no real push-notification source for attendance check-ins', () async {
+  test('with no day marked in the class register there are no attendance messages', () async {
     await setUpFamily();
     final snapshot = await attendance.load();
     expect(snapshot.notifications, isEmpty);

@@ -62,6 +62,8 @@ class ParentLinkedChild {
     required this.timeline,
     this.active = true,
     this.presentToday = true,
+    this.absentToday = false,
+    this.attendancePercent,
   });
 
   final String id;
@@ -90,6 +92,14 @@ class ParentLinkedChild {
   final List<ParentChildTimelineEvent> timeline;
   final bool active;
   final bool presentToday;
+
+  /// The class teacher (or, later, the gate reader) marked this child absent today. Not the
+  /// same as ![presentToday]: a child nobody has marked yet is neither.
+  final bool absentToday;
+
+  /// Present or late, out of the school days marked this school year (excused days left out);
+  /// null when no day has been marked yet.
+  final int? attendancePercent;
 
   bool get isPrimary => section.toLowerCase() == 'primary';
 
@@ -121,6 +131,8 @@ class ParentLinkedChild {
         'timeline': timeline.map((item) => item.toJson()).toList(),
         'active': active,
         'presentToday': presentToday,
+        'absentToday': absentToday,
+        'attendancePercent': attendancePercent,
       };
 
   factory ParentLinkedChild.fromJson(Map<String, dynamic> json) => ParentLinkedChild(
@@ -156,6 +168,8 @@ class ParentLinkedChild {
             .toList(growable: false),
         active: json['active'] as bool? ?? true,
         presentToday: json['presentToday'] as bool? ?? true,
+        absentToday: json['absentToday'] as bool? ?? false,
+        attendancePercent: (json['attendancePercent'] as num?)?.toInt(),
       );
 }
 

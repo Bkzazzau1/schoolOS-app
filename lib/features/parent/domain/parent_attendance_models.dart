@@ -10,6 +10,9 @@ class ParentAttendanceChildSummary {
     required this.latestCheckInLabel,
     required this.captureDevice,
     required this.checkedInToday,
+    this.absentDays = 0,
+    this.absentToday = false,
+    this.hasMarkedDays = false,
   });
 
   final String childId;
@@ -22,6 +25,16 @@ class ParentAttendanceChildSummary {
   final String latestCheckInLabel;
   final String captureDevice;
   final bool checkedInToday;
+
+  /// Days the school marked this child absent this school year.
+  final int absentDays;
+  final bool absentToday;
+
+  /// The school has marked at least one of this child's days in its register; until then the
+  /// percentage is not shown.
+  final bool hasMarkedDays;
+
+  String get percentLabel => hasMarkedDays ? '$attendancePercent%' : '—';
 
   String get presentDaysLabel => '$presentDays / $totalSchoolDays';
 
@@ -36,6 +49,9 @@ class ParentAttendanceChildSummary {
         'latestCheckInLabel': latestCheckInLabel,
         'captureDevice': captureDevice,
         'checkedInToday': checkedInToday,
+        'absentDays': absentDays,
+        'absentToday': absentToday,
+        'hasMarkedDays': hasMarkedDays,
       };
 
   factory ParentAttendanceChildSummary.fromJson(Map<String, dynamic> json) =>
@@ -50,6 +66,9 @@ class ParentAttendanceChildSummary {
         latestCheckInLabel: json['latestCheckInLabel'] as String,
         captureDevice: json['captureDevice'] as String,
         checkedInToday: json['checkedInToday'] as bool,
+        absentDays: (json['absentDays'] as num?)?.toInt() ?? 0,
+        absentToday: json['absentToday'] as bool? ?? false,
+        hasMarkedDays: json['hasMarkedDays'] as bool? ?? false,
       );
 }
 
@@ -75,6 +94,7 @@ class ParentAttendanceEvent {
   final String status;
 
   bool get isLate => status.toLowerCase() == 'late';
+  bool get isAbsent => status.toLowerCase() == 'absent';
   String get captureLabel => '$gate · $captureMethod';
 
   Map<String, Object?> toJson() => {
@@ -137,6 +157,9 @@ class ParentAttendanceSnapshot {
 
   int get checkedInTodayCount =>
       children.where((child) => child.checkedInToday).length;
+
+  int get absentTodayCount =>
+      children.where((child) => child.absentToday).length;
 
   Map<String, Object?> toJson() => {
         'familyAccountId': familyAccountId,

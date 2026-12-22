@@ -124,9 +124,8 @@ class ParentLearningProgressRepository {
         className: child.className,
         section: child.section,
         averagePercent: averagePercent,
-        // The real gate-scan record only ever keeps today's attendance (see Parent Attendance);
-        // there is no real second attendance source to compute this from.
-        attendancePercent: child.presentToday ? 100 : 0,
+        // The same figure Parent Attendance and the Dashboard show (see ParentLinkedChild).
+        attendancePercent: child.attendancePercent ?? (child.presentToday ? 100 : 0),
         // No real longitudinal series exists to compute a trend from; a single current snapshot
         // cannot honestly claim to be rising or falling, so this stays at zero rather than guessing.
         trendPercent: 0,

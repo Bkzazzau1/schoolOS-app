@@ -644,7 +644,7 @@ class _ChildCard extends StatelessWidget {
                 ),
               ),
               _StatusPill(
-                label: child.presentToday ? 'Present today' : 'Not marked present',
+                label: child.todayLabel,
                 positive: child.presentToday,
               ),
             ],

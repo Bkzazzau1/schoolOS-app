@@ -5,6 +5,7 @@ const teacherNavigation = <TeacherNavItem>[
   TeacherNavItem(key: 'timetable', label: 'My Timetable'),
   TeacherNavItem(key: 'classes', label: 'My Classes'),
   TeacherNavItem(key: 'attendance', label: 'Attendance'),
+  TeacherNavItem(key: 'class-register', label: 'Class Register'),
   TeacherNavItem(key: 'lesson-plans', label: 'Lesson Plans'),
   TeacherNavItem(key: 'weekly-progress', label: 'Weekly Learning'),
   TeacherNavItem(key: 'syllabus', label: 'Syllabus'),
