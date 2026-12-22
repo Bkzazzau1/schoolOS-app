@@ -8,6 +8,13 @@
     <!-- Staff clock-in: which Wi-Fi routers are in range, to tell whether the school's own is one of them. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- Clock-in works without either (it is recorded without a position, or without routers), so a
+         tablet with no GPS or no Wi-Fi can still install SkulGen. Without these lines the location and
+         Wi-Fi permissions above would make Google Play require both. -->
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <!-- The school's fingerprint reader: plugged into the phone or tablet (USB), or paired by
          Bluetooth. Neither is needed to install the app. The app never searches for Bluetooth
          devices or uses them to find where the phone is: it only connects to a reader the school
