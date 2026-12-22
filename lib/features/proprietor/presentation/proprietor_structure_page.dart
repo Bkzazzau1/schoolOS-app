@@ -31,8 +31,14 @@ class _ProprietorStructurePageState extends State<ProprietorStructurePage> with 
   List<String> _people = const [];
   String _selectedSectionId = 'secondary';
   String _person = '';
-  String _title = '';
-  LeadershipLevel _level = LeadershipLevel.deputy;
+  final _title = TextEditingController();
+
+  /// Whether the owner typed their own title; until they do, it follows the level and section.
+  bool _titleTyped = false;
+  LeadershipLevel _level = LeadershipLevel.sectionHead;
+
+  /// Changes when a head choice is refused, so the dropdown goes back to showing who really is the head.
+  int _headChoiceReset = 0;
   String _department = '';
   String? _reportsTo;
   bool _loading = true;
@@ -43,6 +49,26 @@ class _ProprietorStructurePageState extends State<ProprietorStructurePage> with 
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  bool _hasHead(String sectionId) =>
+      _snapshot?.leaders.any((l) => l.sectionId == sectionId && l.level == LeadershipLevel.sectionHead) ?? false;
+
+  /// Keeps the form on a post that can actually be made: a section with no head yet can only get its head (everyone else
+  /// reports to the head), and a section that has one cannot get a second. The title follows unless the owner typed one.
+  void _fitFormToSection() {
+    final snapshot = _snapshot;
+    if (snapshot == null || snapshot.sections.isEmpty) return;
+    final hasHead = _hasHead(_selectedSectionId);
+    if (!hasHead && _level != LeadershipLevel.sectionHead) _level = LeadershipLevel.sectionHead;
+    if (hasHead && _level == LeadershipLevel.sectionHead) _level = LeadershipLevel.deputy;
+    if (!_titleTyped) _title.text = ProprietorStructureRepository.suggestedTitle(_selectedSection, _level);
   }
 
   Future<void> _load() async {
@@ -61,6 +87,7 @@ class _ProprietorStructurePageState extends State<ProprietorStructurePage> with 
         _selectedSectionId = snapshot.sections.first.id;
       }
       _loading = false;
+      _fitFormToSection();
     });
     _resetManagerForSection();
   }
@@ -91,6 +118,7 @@ class _ProprietorStructurePageState extends State<ProprietorStructurePage> with 
     setState(() {
       _selectedSectionId = sectionId;
       _notice = null;
+      _fitFormToSection();
     });
     _resetManagerForSection();
   }
@@ -129,7 +157,7 @@ class _ProprietorStructurePageState extends State<ProprietorStructurePage> with 
       section: _selectedSection,
       person: _person,
       level: _level,
-      title: _title,
+      title: _title.text,
       department: _department,
       reportsTo: _reportsTo,
     );
@@ -137,6 +165,7 @@ class _ProprietorStructurePageState extends State<ProprietorStructurePage> with 
     setState(() {
       _saving = false;
       _notice = result.message;
+      if (result.success) _titleTyped = false;
     });
     if (result.success) {
       widget.onStructureChanged();
@@ -158,6 +187,7 @@ class _ProprietorStructurePageState extends State<ProprietorStructurePage> with 
     setState(() {
       _saving = false;
       _notice = result.message;
+      if (!result.success) _headChoiceReset++;
     });
     if (result.success) {
       widget.onStructureChanged();
@@ -218,17 +248,19 @@ class _ProprietorStructurePageState extends State<ProprietorStructurePage> with 
                       possibleManagers: _possibleManagers,
                       saving: _saving,
                       notice: _notice,
+                      headChoiceReset: _headChoiceReset,
                       onReplaceHead: _replaceHead,
                       onPersonChanged: (value) => setState(() => _person = value),
                       onLevelChanged: (value) => setState(() {
                         _level = value;
+                        if (!_titleTyped) _title.text = ProprietorStructureRepository.suggestedTitle(_selectedSection, value);
                         if (_level == LeadershipLevel.sectionHead) {
                           _reportsTo = null;
                         } else if (_reportsTo == null && _possibleManagers.isNotEmpty) {
                           _reportsTo = _possibleManagers.first.id;
                         }
                       }),
-                      onTitleChanged: (value) => setState(() => _title = value),
+                      onTitleChanged: (value) => _titleTyped = value.trim().isNotEmpty,
                       onDepartmentChanged: (value) => setState(() => _department = value),
                       onReportsToChanged: (value) => setState(() => _reportsTo = value),
                       onAppoint: _appoint,
@@ -501,6 +533,7 @@ class _StructureWorkspace extends StatelessWidget {
     required this.possibleManagers,
     required this.saving,
     required this.notice,
+    required this.headChoiceReset,
     required this.onReplaceHead,
     required this.onPersonChanged,
     required this.onLevelChanged,
@@ -518,12 +551,13 @@ class _StructureWorkspace extends StatelessWidget {
   final List<String> people;
   final String selectedPerson;
   final LeadershipLevel level;
-  final String title;
+  final TextEditingController title;
   final String department;
   final String? reportsTo;
   final List<LeadershipAppointment> possibleManagers;
   final bool saving;
   final String? notice;
+  final int headChoiceReset;
   final ValueChanged<String> onReplaceHead;
   final ValueChanged<String> onPersonChanged;
   final ValueChanged<LeadershipLevel> onLevelChanged;
@@ -541,7 +575,14 @@ class _StructureWorkspace extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _HeadControl(section: section, people: people, saving: saving, onChanged: onReplaceHead, onInviteStaff: onInviteStaff),
+          _HeadControl(
+            section: section,
+            people: people,
+            saving: saving,
+            resetToken: headChoiceReset,
+            onChanged: onReplaceHead,
+            onInviteStaff: onInviteStaff,
+          ),
           const SizedBox(height: 16),
           for (final leader in leaders)
             _HierarchyRow(leader: leader, allLeaders: allLeaders),
@@ -593,7 +634,7 @@ class _StructureWorkspace extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           TextFormField(
-            initialValue: title,
+            controller: title,
             decoration: const InputDecoration(labelText: 'Official title', hintText: 'e.g. Vice Principal Academics'),
             onChanged: onTitleChanged,
           ),
@@ -611,7 +652,13 @@ class _StructureWorkspace extends StatelessWidget {
             isExpanded: true,
               key: ValueKey('manager-${section.id}-${reportsTo ?? 'none'}'),
               initialValue: possibleManagers.any((m) => m.id == reportsTo) ? reportsTo : null,
-              decoration: const InputDecoration(labelText: 'Reports to'),
+              decoration: InputDecoration(
+                labelText: 'Reports to',
+                helperText: possibleManagers.isEmpty
+                    ? 'Appoint the section head first: everyone else reports to the head or a deputy.'
+                    : null,
+                helperMaxLines: 2,
+              ),
               items: [
                 for (final manager in possibleManagers)
                   DropdownMenuItem(value: manager.id, child: Text('${manager.title} · ${manager.person}')),
@@ -659,6 +706,7 @@ class _HeadControl extends StatelessWidget {
     required this.section,
     required this.people,
     required this.saving,
+    required this.resetToken,
     required this.onChanged,
     required this.onInviteStaff,
   });
@@ -666,6 +714,7 @@ class _HeadControl extends StatelessWidget {
   final AcademicSection section;
   final List<String> people;
   final bool saving;
+  final int resetToken;
   final ValueChanged<String> onChanged;
   final VoidCallback onInviteStaff;
 
@@ -695,9 +744,11 @@ class _HeadControl extends StatelessWidget {
           else
             DropdownButtonFormField<String>(
             isExpanded: true,
-              key: ValueKey('head-${section.id}-${section.leaderName}'),
+              key: ValueKey('head-${section.id}-${section.leaderName}-$resetToken'),
               initialValue: people.contains(section.leaderName) ? section.leaderName : null,
-              decoration: const InputDecoration(labelText: 'Replace section head'),
+              decoration: InputDecoration(
+                labelText: hasLeader ? 'Replace section head' : 'Appoint the ${section.leaderTitle.isEmpty ? 'section head' : section.leaderTitle}',
+              ),
               items: [for (final person in people) DropdownMenuItem(value: person, child: Text(person))],
               onChanged: saving ? null : (value) { if (value != null && value != section.leaderName) onChanged(value); },
             ),

@@ -174,6 +174,42 @@ void main() {
       expect((await structure.load()).leaders.length, snapshot.leaders.length + 1);
     });
 
+    test('a section with nobody appointed gets its first head from the head box, and its card shows the name', () async {
+      final structure = await setUpFirst();
+      final section = (await structure.load()).sections.firstWhere((s) => s.id == 'secondary');
+      final result = await structure.replaceSectionHead(section: section, person: 'Mr. Ikram Bashir');
+      expect((result.success, result.message), (true, 'Mr. Ikram Bashir is now the Principal of Secondary School.'));
+      expect(sent, ['leadership_appointment:L-001', 'academic_section:secondary']);
+      final after = await structure.load();
+      final head = after.leaders.single;
+      expect((head.person, head.title, head.level, head.sectionId), ('Mr. Ikram Bashir', 'Principal', LeadershipLevel.sectionHead, 'secondary'));
+      expect(after.sections.firstWhere((s) => s.id == 'secondary').leaderName, 'Mr. Ikram Bashir');
+    });
+
+    test('a head appointed from the form also goes on the section; a refused one leaves the section alone', () async {
+      final structure = await setUpFirst();
+      final section = (await structure.load()).sections.firstWhere((s) => s.id == 'primary');
+      serverSays = (item) => item.entityType == 'leadership_appointment' ? 'That section does not exist.' : 'ok';
+      final refused = await structure.appoint(section: section, person: 'Mrs. Head', level: LeadershipLevel.sectionHead, title: 'Headmistress');
+      expect((refused.success, refused.message), (false, 'That section does not exist.'));
+      expect(sent, ['leadership_appointment:L-001']); // the section was never touched
+      expect((await structure.load()).sections.firstWhere((s) => s.id == 'primary').leaderName, '');
+
+      serverSays = (_) => 'ok';
+      final appointed = await structure.appoint(section: section, person: 'Mrs. Head', level: LeadershipLevel.sectionHead, title: 'Headmistress');
+      expect(appointed.success, isTrue);
+      expect((await structure.load()).sections.firstWhere((s) => s.id == 'primary').leaderName, 'Mrs. Head');
+    });
+
+    test('every post has a title to start from', () {
+      final secondary = standardAcademicSections.firstWhere((s) => s.id == 'secondary');
+      final nursery = standardAcademicSections.firstWhere((s) => s.id == 'nursery');
+      expect(ProprietorStructureRepository.suggestedTitle(secondary, LeadershipLevel.sectionHead), 'Principal');
+      expect(ProprietorStructureRepository.suggestedTitle(secondary, LeadershipLevel.deputy), 'Vice Principal');
+      expect(ProprietorStructureRepository.suggestedTitle(nursery, LeadershipLevel.deputy), 'Assistant Head Teacher');
+      expect(ProprietorStructureRepository.suggestedTitle(nursery, LeadershipLevel.hod), 'Head of Department');
+    });
+
     test('replacing a head sends the appointment first and then the section', () async {
       final (structure, section) = await setUpWithHead();
       final result = await structure.replaceSectionHead(section: section, person: 'Mrs. Amina Yusuf');
@@ -277,6 +313,50 @@ void main() {
       expect(find.text(standardAcademicSections.first.name), findsWidgets);
       expect(find.text('Not yet appointed'), findsWidgets); // never a fake leader name
       expect(changed, 1);
+    });
+
+    testWidgets('a section with nobody appointed offers its head, with a title ready, and picking someone appoints them', (tester) async {
+      final original = FlutterError.onError;
+      FlutterError.onError = (details) {
+        if (!details.exceptionAsString().contains('overflowed')) original?.call(details);
+      };
+      addTearDown(() => FlutterError.onError = original);
+      tester.view.physicalSize = const Size(1800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await db.upsertLocalRecord(
+        tenantId: owner.schoolId,
+        entityType: AdministratorStaffRepository.directoryEntityType,
+        entityId: 's1',
+        payload: {'id': 's1', 'name': 'Mr. Ikram Bashir', 'role': 'Teacher', 'section': 'Secondary', 'fileStatus': 'Complete'},
+        serverVersion: 1,
+      );
+      final structure = repo();
+      await tester.runAsync(() => structure.setUpStandardStructure());
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ProprietorStructurePage(schoolName: 'BrightGate', repository: structure, onActionRequested: (_) {}, onStructureChanged: () {}),
+        ),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.pump();
+
+      // Secondary is selected: no head yet, so the form is on Section Head with its title filled in.
+      expect(find.text('Appoint the Principal'), findsOneWidget);
+      expect(find.text('Section Head'), findsWidgets);
+      expect(find.widgetWithText(TextFormField, 'Principal'), findsOneWidget);
+
+      await tester.tap(find.text('Appoint the Principal'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mr. Ikram Bashir').last);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Mr. Ikram Bashir is now the Principal of Secondary School.'), findsOneWidget);
+      expect(find.text('Replace section head'), findsOneWidget);
+      // With a head, the form moves on to a deputy, titled to match.
+      expect(find.widgetWithText(TextFormField, 'Vice Principal'), findsOneWidget);
     });
 
     testWidgets('a refusal while setting up is shown on the card', (tester) async {

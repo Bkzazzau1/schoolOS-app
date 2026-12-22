@@ -56,6 +56,25 @@ class ProprietorStructureRepository {
     return [for (final person in staff) person.name]..sort();
   }
 
+  /// The title a section's head holds: the section's own (Principal, Headmistress...) or the usual one for its stage.
+  static String headTitleFor(AcademicSection section) {
+    final own = section.leaderTitle.trim();
+    if (own.isNotEmpty) return own;
+    return switch (section.stage) {
+      'Primary' => 'Headmaster / Headmistress',
+      'Secondary' => 'Principal',
+      _ => 'Head Teacher',
+    };
+  }
+
+  /// An official title to start from for a new post, so the owner does not have to make one up.
+  static String suggestedTitle(AcademicSection section, LeadershipLevel level) => switch (level) {
+        LeadershipLevel.sectionHead => headTitleFor(section),
+        LeadershipLevel.deputy => section.stage == 'Secondary' ? 'Vice Principal' : 'Assistant Head Teacher',
+        LeadershipLevel.hod => 'Head of Department',
+        LeadershipLevel.coordinator => 'Coordinator',
+      };
+
   static const _sectionEntity = 'academic_section';
   static const _leaderEntity = 'leadership_appointment';
   static const _campusEntity = 'campus';
@@ -170,6 +189,10 @@ class ProprietorStructureRepository {
       reportsTo: level == LeadershipLevel.sectionHead ? null : reportsTo,
     );
 
+    if (level == LeadershipLevel.sectionHead) {
+      return _saveHead(section, appointment, SyncOperation.create);
+    }
+
     final membership = _schoolSession.requireActiveMembership();
     await _localDatabase.upsertLocalRecord(
       tenantId: membership.schoolId,
@@ -191,15 +214,19 @@ class ProprietorStructureRepository {
 
     return StructureChangeResult(
       success: true,
-      message:
-          '${appointment.person} appointed as ${appointment.title} for ${section.name}. Saved offline and queued for sync.',
+      message: '${appointment.person} appointed as ${appointment.title} for ${section.name}.',
     );
   }
 
+  /// Makes [person] the section's head: replaces the current one, or - when nobody has been appointed yet - appoints the
+  /// first. Either way the section itself is updated too, so its card shows the name.
   Future<StructureChangeResult> replaceSectionHead({
     required AcademicSection section,
     required String person,
   }) async {
+    if (person.trim().isEmpty) {
+      return const StructureChangeResult(success: false, message: 'Choose a staff member.');
+    }
     final snapshot = await load();
     LeadershipAppointment? currentHead;
     for (final leader in snapshot.leaders) {
@@ -209,64 +236,68 @@ class ProprietorStructureRepository {
         break;
       }
     }
+    final title = headTitleFor(section);
     if (currentHead == null) {
-      return const StructureChangeResult(
-        success: false,
-        message: 'This section has no active Section Head to replace.',
+      final first = LeadershipAppointment(
+        id: _nextLeaderId(snapshot.leaders),
+        person: person,
+        title: title,
+        level: LeadershipLevel.sectionHead,
+        sectionId: section.id,
       );
+      return _saveHead(section, first, SyncOperation.create);
     }
+    return _saveHead(section, currentHead.copyWith(person: person, title: title), SyncOperation.update);
+  }
 
-    final title = switch (section.stage) {
-      'Primary' => 'Headmaster / Headmistress',
-      'Secondary' => 'Principal',
-      _ => 'Head Teacher',
-    };
-    final updatedHead = currentHead.copyWith(person: person, title: title);
-    final updatedSection = section.copyWith(
-      leaderName: person,
-      leaderTitle: title,
-    );
+  /// Saves a section's head: the appointment first (the server checks it), then the section that shows the head's name.
+  /// When the server refuses the appointment, the section is left as it was.
+  Future<StructureChangeResult> _saveHead(
+    AcademicSection section,
+    LeadershipAppointment head,
+    SyncOperation operation,
+  ) async {
     final membership = _schoolSession.requireActiveMembership();
-
     await _localDatabase.upsertLocalRecord(
       tenantId: membership.schoolId,
       entityType: _leaderEntity,
-      entityId: updatedHead.id,
-      payload: updatedHead.toJson(),
-      isDirty: true,
-    );
-    await _localDatabase.upsertLocalRecord(
-      tenantId: membership.schoolId,
-      entityType: _sectionEntity,
-      entityId: updatedSection.id,
-      payload: updatedSection.toJson(),
+      entityId: head.id,
+      payload: head.toJson(),
       isDirty: true,
     );
     await _localDatabase.queueMutation(
       tenantId: membership.schoolId,
       membershipId: membership.id,
       entityType: _leaderEntity,
-      entityId: updatedHead.id,
-      operation: SyncOperation.update,
-      payload: updatedHead.toJson(),
+      entityId: head.id,
+      operation: operation,
+      payload: head.toJson(),
     );
-    await _localDatabase.queueMutation(
-      tenantId: membership.schoolId,
-      membershipId: membership.id,
-      entityType: _sectionEntity,
-      entityId: updatedSection.id,
-      operation: SyncOperation.update,
-      payload: updatedSection.toJson(),
-    );
-
-    // The appointment first, then the section that shows its name.
-    final refused = await _confirm(membership.schoolId, _leaderEntity, updatedHead.id) ??
-        await _confirm(membership.schoolId, _sectionEntity, updatedSection.id);
+    final refused = await _confirm(membership.schoolId, _leaderEntity, head.id);
     if (refused != null) return refused;
+
+    final updatedSection = section.copyWith(leaderName: head.person, leaderTitle: head.title);
+    await _localDatabase.upsertLocalRecord(
+      tenantId: membership.schoolId,
+      entityType: _sectionEntity,
+      entityId: updatedSection.id,
+      payload: updatedSection.toJson(),
+      isDirty: true,
+    );
+    await _localDatabase.queueMutation(
+      tenantId: membership.schoolId,
+      membershipId: membership.id,
+      entityType: _sectionEntity,
+      entityId: updatedSection.id,
+      operation: SyncOperation.update,
+      payload: updatedSection.toJson(),
+    );
+    final sectionRefused = await _confirm(membership.schoolId, _sectionEntity, updatedSection.id);
+    if (sectionRefused != null) return sectionRefused;
 
     return StructureChangeResult(
       success: true,
-      message: '$person is now the active $title for ${section.name}.',
+      message: '${head.person} is now the ${head.title} of ${section.name}.',
     );
   }
 
