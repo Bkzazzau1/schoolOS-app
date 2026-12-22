@@ -12,6 +12,7 @@ import 'package:schoolos_app/features/proprietor/presentation/proprietor_workspa
 import 'package:schoolos_app/shared/models/school_membership.dart';
 
 import 'core/backend_test_support.dart';
+import 'core/school_plan_fixture.dart';
 
 const owner = SchoolMembership(
   id: '55555555-5555-5555-5555-555555555555',
@@ -40,7 +41,7 @@ final subscriptionJson = {
 };
 
 void main() {
-  Future<void> openMenu(WidgetTester tester, {required bool backend}) async {
+  Future<void> openMenu(WidgetTester tester, {required bool backend, int daysLeft = 18, bool menu = true}) async {
     tester.view.physicalSize = const Size(420, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -58,6 +59,10 @@ void main() {
       final server = FakeServer((request) async {
         if (request.url.path.endsWith('/subscription/')) return jsonResponse(subscriptionJson);
         if (request.url.path.endsWith('/invoices/')) return jsonResponse({'invoices': []});
+        if (request.url.path.endsWith('/schools/${owner.schoolId}/plan/')) {
+          return jsonResponse(planJson(schoolId: owner.schoolId, daysLeft: daysLeft));
+        }
+        if (request.url.path.endsWith('/schools/${owner.schoolId}/rewards/')) return jsonResponse(rewardsJson());
         return jsonResponse({}, 404);
       });
       home = BillingScope(repository: BillingRepository(api: apiFor(server)), child: home);
@@ -68,6 +73,10 @@ void main() {
     }
     await tester.pumpWidget(MaterialApp(home: home));
     await tester.pump();
+    if (!menu) {
+      await tester.pumpAndSettle();
+      return;
+    }
     await tester.tap(find.byTooltip('Owner workspace'));
     await tester.pumpAndSettle();
   }
@@ -90,14 +99,35 @@ void main() {
     expect(find.textContaining('no connected SkulGen server'), findsOneWidget);
   });
 
-  testWidgets('opening it shows the real plan and status from the server', (tester) async {
+  testWidgets('opening it shows the school plan from the server, in plain words', (tester) async {
     await openMenu(tester, backend: true);
     await tester.tap(find.text('Subscriptions').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('Standard'), findsOneWidget);
-    expect(find.text('Active'), findsOneWidget);
-    expect(find.textContaining('648'), findsWidgets);
+    expect(find.text('Your SkulGen plan'), findsOneWidget);
+    expect(find.text('Free start'), findsOneWidget);
+    expect(find.textContaining('18 days left'), findsOneWidget);
+    expect(find.text('Wi-Fi clock-in for staff'), findsOneWidget);
+    expect(find.text('Free months and invites'), findsOneWidget);
+    // None of the old engineering words.
+    expect(find.textContaining('billable'), findsNothing);
+    expect(find.textContaining('Cadence'), findsNothing);
+    expect(find.textContaining('configure'), findsNothing);
+  });
+
+  testWidgets('the home screen says when the free start is nearly over, and opens Subscriptions', (tester) async {
+    await openMenu(tester, backend: true, daysLeft: 5, menu: false);
+
+    expect(find.textContaining('Your free start ends in 5 days'), findsOneWidget);
+    await tester.ensureVisible(find.text('Open Subscriptions'));
+    await tester.tap(find.text('Open Subscriptions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your SkulGen plan'), findsOneWidget);
+  });
+
+  testWidgets('the home screen says nothing about the plan while the free start has weeks left', (tester) async {
+    await openMenu(tester, backend: true, menu: false);
+    expect(find.textContaining('Your free start ends'), findsNothing);
   });
 }
 

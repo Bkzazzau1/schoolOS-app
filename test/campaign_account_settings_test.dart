@@ -153,8 +153,11 @@ void main() {
     expect(withPlace.toJson(), {
       'name': 'Second Campus', 'schoolType': 'primary', 'location': 'Zaria', 'state': 'kaduna', 'lga': 'Zaria',
     });
-    const without = CreateSchoolDraft(name: 'X', kind: SchoolKind.other, location: 'Y');
+    const without = CreateSchoolDraft(name: 'X', kind: SchoolKind.other, location: 'Y', code: '  ');
     expect(without.toJson().containsKey('state'), isFalse);
+    expect(without.toJson().containsKey('code'), isFalse, reason: 'a blank code is left out');
+    const withCode = CreateSchoolDraft(name: 'X', kind: SchoolKind.other, location: 'Y', code: ' BRIGHT7 ');
+    expect(withCode.toJson()['code'], 'BRIGHT7');
   });
 
   testWidgets('creating a school asks for its state and LGA and sends them', (tester) async {
@@ -188,9 +191,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('4 Zaria Road, Aba North, Abia'), findsOneWidget);
 
+    expect(find.byKey(const ValueKey('create-school-code')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('create-school-code')), 'BRIGHT7');
     await tester.tap(find.text('Create school').hitTestable().first);
     await tester.pumpAndSettle();
     final sent = bodyOf(server.to('organizations/org-1/schools/').single);
+    expect(sent['code'], 'BRIGHT7');
     expect(sent['state'], 'abia');
     expect(sent['lga'], 'Aba North');
     expect(sent['location'], '4 Zaria Road');

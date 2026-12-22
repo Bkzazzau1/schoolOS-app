@@ -7,7 +7,6 @@ import '../../../app/open_home.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../billing/data/billing_repository.dart';
-import '../../billing/presentation/organization_subscription_card.dart';
 import '../data/organization_repository.dart';
 import '../domain/organization_membership.dart';
 import '../domain/organization_school_summary.dart';
@@ -114,11 +113,9 @@ class AccountHomePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     for (final organization in organizations) ...[
-                      if (services.billing != null) ...[
-                        OrganizationSubscriptionCard(
-                          organization: organization,
-                          repository: services.billing!,
-                        ),
+                      if (services.billing != null &&
+                          organization.canManageBilling) ...[
+                        const _PlansNote(),
                         const SizedBox(height: 10),
                       ],
                       _OrganizationCard(
@@ -717,6 +714,36 @@ class _EmptyAccountCard extends StatelessWidget {
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Each school pays for its own plan, so the account itself has nothing to choose: this only
+/// says where each school's plan is.
+class _PlansNote extends StatelessWidget {
+  const _PlansNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(Icons.workspace_premium_outlined, color: theme.colorScheme.primary),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Each school has its own SkulGen plan. Open a school and go to Subscriptions to see its '
+                'free start, its price and its bills.',
               ),
             ),
           ],

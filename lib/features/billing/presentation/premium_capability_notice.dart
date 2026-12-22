@@ -134,7 +134,7 @@ class _PremiumCapabilityNoticeState extends State<PremiumCapabilityNotice>
     if (!_ready || _available || !_premiumEnforcementEnabled) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final message = _reason.isEmpty
-        ? "${widget.featureLabel} needs this school's current term subscription to be paid."
+        ? "${widget.featureLabel} needs a paid SkulGen plan."
         : _reason;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -159,5 +159,25 @@ class _PremiumCapabilityNoticeState extends State<PremiumCapabilityNotice>
         ),
       ),
     );
+  }
+}
+
+/// Why [code] cannot be used at [schoolId] right now, or null when it can. Asks the server
+/// once, at the moment of use, for actions that have no screen of their own to carry a
+/// [PremiumCapabilityNotice] (printing ID cards, for example).
+///
+/// Null whenever SkulGen has enforcement off, and on any error or with no [BillingScope]:
+/// like the notice, it fails open, since the server stays the real authority.
+Future<String?> premiumLockReason(BuildContext context, {required String schoolId, required String code}) async {
+  final repository = BillingScope.maybeOf(context);
+  if (repository == null || schoolId.isEmpty) return null;
+  try {
+    final summary = await repository.schoolEntitlements(schoolId);
+    if (!summary.premiumEnforcementEnabled) return null;
+    final capability = summary.capability(code);
+    if (capability.available) return null;
+    return capability.reason.isEmpty ? 'This needs a paid SkulGen plan.' : capability.reason;
+  } catch (_) {
+    return null;
   }
 }

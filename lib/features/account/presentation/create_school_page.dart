@@ -27,6 +27,7 @@ class _CreateSchoolPageState extends State<CreateSchoolPage> {
   final _nameController = TextEditingController();
   final _locationController = TextEditingController();
   final _lgaController = TextEditingController();
+  final _codeController = TextEditingController();
 
   SchoolKind? _kind;
   String? _state;
@@ -39,6 +40,7 @@ class _CreateSchoolPageState extends State<CreateSchoolPage> {
     _nameController.dispose();
     _locationController.dispose();
     _lgaController.dispose();
+    _codeController.dispose();
     super.dispose();
   }
 
@@ -196,15 +198,32 @@ class _CreateSchoolPageState extends State<CreateSchoolPage> {
                       title: const Text('Review'),
                       subtitle: const Text('Confirm before creation'),
                       isActive: _step >= 2,
-                      content: _ReviewCard(
-                        schoolName: _nameController.text.trim(),
-                        schoolType: _kind?.label ?? 'Not selected',
-                        location: [
-                          _locationController.text.trim(),
-                          _lgaController.text.trim(),
-                          nigerianStateLabel(_state ?? ''),
-                        ].where((part) => part.isNotEmpty).join(', '),
-                        organization: widget.organization.organizationName,
+                      content: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 16,
+                        children: [
+                          _ReviewCard(
+                            schoolName: _nameController.text.trim(),
+                            schoolType: _kind?.label ?? 'Not selected',
+                            location: [
+                              _locationController.text.trim(),
+                              _lgaController.text.trim(),
+                              nigerianStateLabel(_state ?? ''),
+                            ].where((part) => part.isNotEmpty).join(', '),
+                            organization: widget.organization.organizationName,
+                          ),
+                          TextField(
+                            key: const ValueKey('create-school-code'),
+                            controller: _codeController,
+                            enabled: !_busy,
+                            textCapitalization: TextCapitalization.characters,
+                            decoration: const InputDecoration(
+                              labelText: 'Promo or invite code (optional)',
+                              helperText: 'If another school invited you, or you have a SkulGen promo code, type it here.',
+                              prefixIcon: Icon(Icons.card_giftcard_outlined),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -292,6 +311,10 @@ class _CreateSchoolPageState extends State<CreateSchoolPage> {
           location: _locationController.text,
           state: _state ?? '',
           lga: _lgaController.text,
+          code: _codeController.text,
+        ),
+        onCodeMessage: (message) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(message)),
         ),
       );
       if (!mounted) return;

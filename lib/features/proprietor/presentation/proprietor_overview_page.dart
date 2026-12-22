@@ -14,7 +14,11 @@ class ProprietorOverviewPage extends StatefulWidget {
     required this.schoolName,
     this.onModuleRequested,
     this.reports,
+    this.notice,
   });
+
+  /// Shown under the header when set, for example the school plan's notice.
+  final Widget? notice;
 
   /// The school's real records - staff, finance, enrollment and what is waiting on the owner. Every
   /// figure on this page comes from here; without it, the page shows an honest empty state rather
@@ -138,6 +142,7 @@ class _ProprietorOverviewPageState extends State<ProprietorOverviewPage> with Sy
                     onAi: () => _openModule('ai'),
                   ),
                   const SizedBox(height: 20),
+                  if (widget.notice != null) widget.notice!,
                   _ExecutiveBrief(
                     reports: _reports,
                     onAskAi: () => _openModule('ai'),

@@ -5,6 +5,7 @@ import '../../../core/database/local_database.dart';
 import '../../../core/sync/sync_scope.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
+import '../../billing/presentation/premium_capability_notice.dart';
 import '../data/staff_clock_device.dart';
 import '../data/staff_clock_repository.dart';
 import '../domain/staff_clock_models.dart';
@@ -45,6 +46,10 @@ class _StaffClockPageState extends State<StaffClockPage>
 
   /// Whether that was about the school's location (shown in that card) or about clocking.
   bool _saidAboutPlace = false;
+
+  /// Whether SkulGen has phone clock-in locked for this school (its free start is over and the
+  /// plan is not paid). Only ever true while SkulGen has the locks switched on.
+  bool _clockLocked = false;
 
   // The location card's unsaved choices.
   ClockPosition? _newSpot;
@@ -375,10 +380,20 @@ class _StaffClockPageState extends State<StaffClockPage>
                 ),
             const SizedBox(height: 16),
             if (today?.left == null)
+              PremiumCapabilityNotice(
+                schoolId: widget.membership.schoolId,
+                code: 'staff_phone_clock_in',
+                featureLabel: 'Clocking in with the phone',
+                onStatus: (enforced, available) {
+                  final locked = enforced && !available;
+                  if (mounted && locked != _clockLocked) setState(() => _clockLocked = locked);
+                },
+              ),
+            if (today?.left == null)
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: _busy
+                  onPressed: _busy || _clockLocked
                       ? null
                       : () => _press(arriving: today == null),
                   icon: _busy

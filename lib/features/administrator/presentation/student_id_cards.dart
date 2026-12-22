@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/media/media_api.dart';
 import '../../../core/media/media_upload_queue.dart';
+import '../../billing/presentation/premium_capability_notice.dart';
 import '../data/administrator_registration_repository.dart';
 import '../domain/administrator_students_models.dart';
 import '../domain/student_id_card_pdf.dart';
@@ -58,6 +59,16 @@ Future<void> printStudentIdCards(
   final api = MediaScope.maybeOf(context);
   final queue = MediaScope.queueOf(context);
   final messenger = ScaffoldMessenger.of(context);
+  final locked = await premiumLockReason(
+    context,
+    schoolId: registrations.activeMembership.schoolId,
+    code: 'student_id_cards',
+  );
+  if (locked != null) {
+    messenger.showSnackBar(SnackBar(content: Text('ID cards cannot be printed yet. $locked')));
+    return;
+  }
+  if (!context.mounted) return;
   final navigator = Navigator.of(context, rootNavigator: true);
   final progress = ValueNotifier<int>(0);
   var preparing = true;

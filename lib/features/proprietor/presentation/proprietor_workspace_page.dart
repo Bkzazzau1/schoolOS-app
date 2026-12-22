@@ -10,6 +10,7 @@ import '../../alumni/presentation/alumni_management_page.dart';
 import '../../bankconnect/presentation/collections_hub_page.dart';
 import '../../mandates/presentation/mandates_hub_page.dart';
 import '../../billing/presentation/billing_scope.dart';
+import '../../billing/presentation/school_plan_notice.dart';
 import '../../transferverify/data/bad_debt_classification_repository.dart';
 import '../../transferverify/presentation/bad_debt_classification_page.dart';
 import 'owner_access_page.dart';
@@ -808,6 +809,13 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
           schoolName: widget.membership.schoolName,
           onModuleRequested: _openFromOverview,
           reports: _reportsRepository(),
+          notice: BillingScope.maybeOf(context) == null || (widget.membership.organizationId ?? '').isEmpty
+              ? null
+              : SchoolPlanNotice(
+                  repository: BillingScope.maybeOf(context)!,
+                  schoolId: widget.membership.schoolId,
+                  onOpen: () => _selectModule('subscriptions'),
+                ),
         ),
     };
   }

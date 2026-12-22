@@ -4,6 +4,8 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exceptions.dart';
 import '../domain/billing_invoice.dart';
 import '../domain/school_entitlement_summary.dart';
+import '../domain/school_plan.dart';
+import '../domain/school_rewards.dart';
 import '../domain/subscription_summary.dart';
 
 class BillingRepository extends ChangeNotifier {
@@ -114,5 +116,47 @@ class BillingRepository extends ChangeNotifier {
     } on FormatException {
       throw const ApiException(500, 'The server sent an unexpected answer.');
     }
+  }
+  // -- the school's own plan (schools/<id>/plan/) -------------------------------------------
+
+  /// This school's price for its number of students, its free start, what is paid and what
+  /// locks. A live read every time, like [schoolEntitlements].
+  Future<SchoolPlan> schoolPlan(String schoolId) async =>
+      SchoolPlan.fromJson(_map(await _api.get('schools/$schoolId/plan/')));
+
+  /// Makes the bill for one term or one year and opens its Paystack checkout - or, when free
+  /// months cover all of it, settles it at once ([PlanPaymentResult.paid]).
+  Future<PlanPaymentResult> payForPlan(String schoolId, String cadence) async {
+    final result = PlanPaymentResult.fromJson(
+      _map(await _api.post('schools/$schoolId/plan/pay/', body: {'cadence': cadence})),
+    );
+    if (result.paid) notifyEntitlementsChanged();
+    return result;
+  }
+
+  /// After coming back from Paystack: asks the server (which asks Paystack) whether it was paid.
+  Future<PlanPaymentResult> checkPlanPayment(String schoolId, String reference) async {
+    final result = PlanPaymentResult.fromJson(
+      _map(await _api.post('schools/$schoolId/plan/check/', body: {'reference': reference})),
+    );
+    if (result.paid) notifyEntitlementsChanged();
+    return result;
+  }
+
+  // -- free months, discounts and invites (schools/<id>/rewards/) ----------------------------
+
+  Future<SchoolRewards> rewards(String schoolId) async =>
+      SchoolRewards.fromJson(_map(await _api.get('schools/$schoolId/rewards/')));
+
+  /// Uses a promo code or another school's invite code. Throws [ApiException] with the reason
+  /// when it cannot be used.
+  Future<SchoolRewards> useCode(String schoolId, String code) async =>
+      SchoolRewards.fromJson(_map(await _api.post('schools/$schoolId/rewards/', body: {'code': code})));
+
+  static Map<String, dynamic> _map(Object? data) {
+    if (data is! Map) {
+      throw const ApiException(500, 'The server sent an unexpected answer.');
+    }
+    return Map<String, dynamic>.from(data);
   }
 }

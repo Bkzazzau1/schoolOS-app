@@ -47,6 +47,7 @@ class CreateSchoolDraft {
     required this.location,
     this.state = '',
     this.lga = '',
+    this.code = '',
   });
 
   final String name;
@@ -57,12 +58,17 @@ class CreateSchoolDraft {
   final String state;
   final String lga;
 
+  /// A promo code or another school's invite code, typed while creating the school. A code the
+  /// server cannot use stops the creation, so the owner can correct or clear it.
+  final String code;
+
   Map<String, Object?> toJson() => {
         'name': name.trim(),
         'schoolType': kind.apiValue,
         'location': location.trim(),
         if (state.isNotEmpty) 'state': state,
         if (lga.trim().isNotEmpty) 'lga': lga.trim(),
+        if (code.trim().isNotEmpty) 'code': code.trim(),
       };
 }
 
@@ -83,8 +89,10 @@ class OrganizationRepository {
 
   Future<SchoolMembership> createSchool(
     OrganizationMembership organization,
-    CreateSchoolDraft draft,
-  ) async {
+    CreateSchoolDraft draft, {
+    /// Told what the school's code gave it (for example "2 free months"), when it gave anything.
+    void Function(String message)? onCodeMessage,
+  }) async {
     if (!organization.canCreateSchools) {
       throw const ApiException(
         403,
@@ -101,6 +109,8 @@ class OrganizationRepository {
     }
 
     final response = Map<String, dynamic>.from(data);
+    final codeMessage = response['codeMessage'];
+    if (codeMessage is String && codeMessage.trim().isNotEmpty) onCodeMessage?.call(codeMessage.trim());
     final rawMembership = response['membership'] ?? response['schoolMembership'];
     if (rawMembership is! Map) {
       throw const ApiException(

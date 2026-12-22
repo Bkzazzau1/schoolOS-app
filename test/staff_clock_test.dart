@@ -4,6 +4,8 @@ import 'package:schoolos_app/core/database/local_database.dart';
 import 'package:schoolos_app/core/security/payload_cipher.dart';
 import 'package:schoolos_app/core/sync/sync_mutation.dart';
 import 'package:schoolos_app/core/tenancy/school_session_controller.dart';
+import 'package:schoolos_app/features/billing/data/billing_repository.dart';
+import 'package:schoolos_app/features/billing/presentation/billing_scope.dart';
 import 'package:schoolos_app/features/staff_clock/data/staff_clock_device.dart';
 import 'package:schoolos_app/features/staff_clock/data/staff_clock_repository.dart';
 import 'package:schoolos_app/features/staff_clock/domain/staff_clock_models.dart';
@@ -12,6 +14,7 @@ import 'package:schoolos_app/shared/models/school_membership.dart';
 
 import 'core/backend_test_support.dart';
 import 'core/local_database_queue_test.dart' show MemorySecureStorage;
+import 'fake_billing_api_client.dart';
 
 const teacher = SchoolMembership(id: 'm-teacher', schoolId: 'school-1', schoolName: 'BrightGate', role: SchoolRole.teacher);
 const admin = SchoolMembership(id: 'm-admin', schoolId: 'school-1', schoolName: 'BrightGate', role: SchoolRole.administrator);
@@ -289,12 +292,12 @@ void main() {
   });
 
   group('the screen', () {
-    Future<FakeDevice> open(WidgetTester tester, SchoolMembership who) async {
+    Future<FakeDevice> open(WidgetTester tester, SchoolMembership who, {FakeApiClient? billing}) async {
       await session.selectSchool(who);
       final device = FakeDevice();
-      await tester.pumpWidget(MaterialApp(
-        home: StaffClockPage(membership: who, localDatabase: db, schoolSession: session, device: device, clock: () => now),
-      ));
+      Widget page = StaffClockPage(membership: who, localDatabase: db, schoolSession: session, device: device, clock: () => now);
+      if (billing != null) page = BillingScope(repository: BillingRepository(api: billing), child: page);
+      await tester.pumpWidget(MaterialApp(home: page));
       await tester.pumpAndSettle();
       return device;
     }
@@ -317,6 +320,49 @@ void main() {
       expect(find.text('Day complete'), findsOneWidget);
       expect(find.text('In 7:12 am · Out 3:30 pm'), findsOneWidget);
       expect(find.text('Clock out'), findsNothing);
+    });
+
+    testWidgets('once the free start is over and the plan is unpaid, the button is locked and says why', (tester) async {
+      await tester.runAsync(placeIsSet);
+      Map<String, Object?> entitlements({required bool enforced}) => {
+            'schoolId': teacher.schoolId,
+            'premiumEnforcementEnabled': enforced,
+            'entitlements': {
+              'staff_phone_clock_in': {
+                'planEnabled': true,
+                'schoolPaid': false,
+                'available': false,
+                'reason': "This needs a paid SkulGen plan: the school's free 30 days are over and the plan is not paid yet.",
+              },
+            },
+          };
+      final billing = FakeApiClient()
+        ..respond('schools/${teacher.schoolId}/billing/entitlements/', entitlements(enforced: true));
+      final device = await open(tester, teacher, billing: billing);
+
+      expect(find.textContaining('This needs a paid SkulGen plan'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.fingerprint_rounded));
+      await tester.pumpAndSettle();
+      expect(device.identityChecks, 0);
+      expect(find.text('Not clocked in today'), findsOneWidget);
+    });
+
+    testWidgets('while SkulGen has the locks off, an unpaid school still clocks in', (tester) async {
+      await tester.runAsync(placeIsSet);
+      final billing = FakeApiClient()
+        ..respond('schools/${teacher.schoolId}/billing/entitlements/', {
+          'schoolId': teacher.schoolId,
+          'premiumEnforcementEnabled': false,
+          'entitlements': {
+            'staff_phone_clock_in': {'planEnabled': true, 'schoolPaid': false, 'available': false, 'reason': 'x'},
+          },
+        });
+      final device = await open(tester, teacher, billing: billing);
+
+      expect(find.textContaining('paid SkulGen plan'), findsNothing);
+      await tester.tap(find.byIcon(Icons.fingerprint_rounded));
+      await tester.pumpAndSettle();
+      expect(device.identityChecks, 1);
     });
 
     testWidgets('a refused fingerprint records nothing and says why', (tester) async {

@@ -24,6 +24,8 @@ import 'package:schoolos_app/features/administrator/presentation/administrator_s
 import 'package:schoolos_app/features/administrator/presentation/administrator_students_page.dart';
 import 'package:schoolos_app/features/administrator/presentation/report_card_pdf_button.dart';
 import 'package:schoolos_app/features/administrator/presentation/student_passport.dart';
+import 'package:schoolos_app/features/billing/data/billing_repository.dart';
+import 'package:schoolos_app/features/billing/presentation/billing_scope.dart';
 import 'package:schoolos_app/shared/models/school_membership.dart';
 
 import 'core/backend_test_support.dart';
@@ -208,13 +210,14 @@ void main() {
     late MediaUploadQueue queue;
     late FakeServer server;
 
-    Future<void> show(WidgetTester tester, Widget page, {Uint8List? serverPassport}) async {
+    Future<void> show(WidgetTester tester, Widget page, {Uint8List? serverPassport, Map<String, Object?>? entitlements}) async {
       tester.view.physicalSize = const Size(1400, 3200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       server = FakeServer((request) async {
         if (request.method == 'GET' && request.url.path.endsWith('/assets/')) return jsonResponse({'assets': <Object?>[]});
+        if (entitlements != null && request.url.path.endsWith('/billing/entitlements/')) return jsonResponse(entitlements);
         if (request.method == 'GET' && request.url.path.endsWith('/students/passport/')) {
           return serverPassport == null
               ? jsonResponse({'code': 'no_passport', 'message': 'No passport photograph yet.'}, 404)
@@ -231,7 +234,10 @@ void main() {
       );
       addTearDown(queue.dispose);
       await tester.pumpWidget(MaterialApp(
-        home: MediaScope(api: MediaApi(api: apiFor(server)), queue: queue, child: Scaffold(body: page)),
+        home: BillingScope(
+          repository: BillingRepository(api: apiFor(server)),
+          child: MediaScope(api: MediaApi(api: apiFor(server)), queue: queue, child: Scaffold(body: page)),
+        ),
       ));
       await tester.pumpAndSettle();
     }
@@ -419,6 +425,37 @@ void main() {
       expect(printed, ['ID card - Amina Bello']);
       expect(passportRequests(), hasLength(1));
       expect(find.textContaining('This card has no passport photograph yet'), findsOneWidget);
+    });
+
+    testWidgets('once the free start is over and the plan is unpaid, ID cards say why instead of printing', (tester) async {
+      final record = await registered();
+      final printed = <String>[];
+      await show(
+        tester,
+        AdministratorStudentProfilePage(
+          schoolName: 'BrightGate',
+          student: directoryRow(record),
+          registrations: repository,
+          idCardPrinter: (pdf, name) async => printed.add(name),
+        ),
+        entitlements: {
+          'schoolId': admin.schoolId,
+          'premiumEnforcementEnabled': true,
+          'entitlements': {
+            'student_id_cards': {
+              'planEnabled': true,
+              'schoolPaid': false,
+              'available': false,
+              'reason': "This needs a paid SkulGen plan: the school's free 30 days are over and the plan is not paid yet.",
+            },
+          },
+        },
+      );
+      await settleReal(tester);
+      await tester.tap(find.byKey(const ValueKey('student-id-card')));
+      await settleReal(tester);
+      expect(printed, isEmpty);
+      expect(find.textContaining('ID cards cannot be printed yet. This needs a paid SkulGen plan'), findsOneWidget);
     });
 
     testWidgets('ID cards print for one class or every class, only for students at the school', (tester) async {
