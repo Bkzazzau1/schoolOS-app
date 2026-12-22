@@ -520,7 +520,20 @@ class _EventsCard extends StatelessWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(item.student, style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('${item.className} · ${item.method}\n${item.device}${item.note.isEmpty ? '' : '\n${item.note}'}'),
+                // The Identify button sits under the details: the trailing side is too short for it.
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${item.className} · ${item.method}\n${item.device}${item.note.isEmpty ? '' : '\n${item.note}'}'),
+                    if (item.isUnknown && onIdentify != null)
+                      TextButton(
+                        key: const ValueKey('attendance-identify'),
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
+                        onPressed: () => onIdentify!(item),
+                        child: const Text('Identify'),
+                      ),
+                  ],
+                ),
                 isThreeLine: true,
                 trailing: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -529,12 +542,6 @@ class _EventsCard extends StatelessWidget {
                     Text(item.time, style: const TextStyle(fontWeight: FontWeight.w900)),
                     Text(item.status.label),
                     Text('Parent: ${item.parentState}', style: Theme.of(context).textTheme.bodySmall),
-                    if (item.isUnknown && onIdentify != null)
-                      TextButton(
-                        key: const ValueKey('attendance-identify'),
-                        onPressed: () => onIdentify!(item),
-                        child: const Text('Identify'),
-                      ),
                   ],
                 ),
               ),
