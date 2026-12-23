@@ -41,9 +41,11 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
   final _scroll = ScrollController();
   List<AdministratorStaffRecord> _people = [];
   List<AcademicSection> _sections = [];
+  List<Campus> _campuses = [];
   bool _registered = false;
   String? _personId;
   String? _sectionId;
+  String? _campusId;
   String? _editingId;
   String _role = 'custom';
   List<LocalRecord> _jobs = [];
@@ -61,11 +63,13 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
       final jobs = await widget.repository.load();
       final people = await widget.repository.people();
       final sections = await widget.repository.sections();
+      final campuses = await widget.repository.campuses();
       if (mounted) {
         setState(() {
           _jobs = jobs;
           _people = people;
           _sections = sections;
+          _campuses = campuses;
           _error = null;
         });
       }
@@ -74,6 +78,35 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  static const _campusPrefix = 'campus:';
+
+  /// Limiting someone to one campus means something only once the school has more than one.
+  bool get _multiCampus => _campuses.length > 1;
+
+  /// The scope dropdown's value: a section, a whole campus, or the whole school.
+  String get _scopeValue =>
+      _sectionId ?? (_campusId == null ? 'school' : '$_campusPrefix$_campusId');
+
+  String _campusName(String? campusId) =>
+      _campuses.where((c) => c.id == campusId).firstOrNull?.name ?? '';
+
+  /// 'Secondary · North' when the school has campuses and the section is on one.
+  String _sectionLabel(AcademicSection section) {
+    final campus = _multiCampus ? _campusName(section.campusId) : '';
+    return campus.isEmpty ? section.name : '${section.name} · $campus';
+  }
+
+  String _jobScope(Map<String, Object?> payload) {
+    final section = payload['sectionName'] as String?;
+    if (section != null && section.isNotEmpty) return section;
+    final campusId = payload['campusId'] as String?;
+    if (campusId != null && campusId.isNotEmpty) {
+      final name = _campusName(campusId);
+      return name.isEmpty ? 'One campus' : 'All of $name';
+    }
+    return 'Whole school';
   }
 
   Future<void> _save() async {
@@ -101,6 +134,7 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
         duties: _duties,
         registeredStaffId: _registered ? _personId : null,
         sectionId: _sectionId,
+        campusId: _sectionId == null ? _campusId : null,
         role: _role,
         assignmentId: _editingId,
       );
@@ -113,6 +147,7 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
       _editingId = null;
       _personId = null;
       _sectionId = null;
+      _campusId = null;
       _role = 'custom';
       _form.currentState!.reset();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -329,28 +364,60 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              key: ValueKey('section-$_sectionId-$_role'),
-              initialValue: _sectionId ?? 'school',
+              key: ValueKey('section-$_sectionId-$_campusId-$_role'),
+              initialValue: _scopeValue,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Assignment scope'),
+              decoration: InputDecoration(
+                labelText: 'Assignment scope',
+                helperText: !_multiCampus
+                    ? null
+                    : 'Someone given one campus, or a section on one, sees only that campus\'s classes, pupils and attendance.',
+                helperMaxLines: 3,
+              ),
               items: [
                 const DropdownMenuItem(
                   value: 'school',
                   child: Text('Whole school'),
                 ),
+                if (_multiCampus)
+                  for (final campus in _campuses)
+                    DropdownMenuItem(
+                      value: '$_campusPrefix${campus.id}',
+                      child: Text(
+                        'All of ${campus.name}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                 for (final section in _sections)
                   DropdownMenuItem(
                     value: section.id,
                     child: Text(
-                      section.name,
+                      _sectionLabel(section),
                       overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                if (_campusId != null && (!_multiCampus || _campuses.every((c) => c.id != _campusId)))
+                  DropdownMenuItem(
+                    value: '$_campusPrefix$_campusId',
+                    child: Text(
+                      _campusName(_campusId).isEmpty
+                          ? 'A campus not on this device'
+                          : 'All of ${_campusName(_campusId)}',
                     ),
                   ),
               ],
               onChanged: _busy
                   ? null
-                  : (id) =>
-                        setState(() => _sectionId = id == 'school' ? null : id),
+                  : (value) => setState(() {
+                        _sectionId = null;
+                        _campusId = null;
+                        if (value == null || value == 'school') return;
+                        if (value.startsWith(_campusPrefix)) {
+                          _campusId = value.substring(_campusPrefix.length);
+                        } else {
+                          _sectionId = value;
+                        }
+                      }),
               validator: (_) => _role == 'sectionHead' && _sectionId == null
                   ? 'Choose the section this person will head.'
                   : null,
@@ -458,6 +525,7 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
                         _editingId = null;
                         _personId = null;
                         _sectionId = null;
+                        _campusId = null;
                         _role = 'custom';
                         _name.clear();
                         _email.clear();
@@ -491,19 +559,17 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       Text('${job.payload['email']}'),
-                      Text(
-                        'Scope: ${job.payload['sectionName'] ?? 'Whole school'}',
-                      ),
+                      Text('Scope: ${_jobScope(job.payload)}'),
                       Text(
                         ((job.payload['duties'] as List).cast<String>())
                             .map((key) => assignableDuties[key] ?? key)
                             .join(', '),
                       ),
-                      Text(
-                        job.payload['status'] == 'revoked'
-                            ? 'Revoked locally · pending sync'
-                            : 'Pending account activation',
-                      ),
+                      Text(switch (job.payload['status']) {
+                        'revoked' => 'Revoked locally · pending sync',
+                        'active' => 'Active · linked to their login',
+                        _ => 'Pending account activation',
+                      }),
                       if (job.payload['status'] != 'revoked')
                         Wrap(
                           spacing: 8,
@@ -530,6 +596,9 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
                                           'custom';
                                       _sectionId =
                                           job.payload['sectionId'] as String?;
+                                      _campusId = _sectionId == null
+                                          ? job.payload['campusId'] as String?
+                                          : null;
                                       _duties
                                         ..clear()
                                         ..addAll(

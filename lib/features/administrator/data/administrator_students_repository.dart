@@ -5,7 +5,6 @@ import '../../../shared/models/school_membership.dart';
 import '../domain/administrator_registration_models.dart';
 import '../domain/administrator_lifecycle_models.dart';
 import '../domain/administrator_students_models.dart';
-import 'administrator_academics_repository.dart' show AdministratorAcademicsRepository;
 import 'administrator_lifecycle_effects.dart';
 import 'administrator_lifecycle_repository.dart';
 
@@ -106,36 +105,14 @@ class AdministratorStudentsRepository {
         .toList();
 
     final withLifecycle = applyLifecycle(students, lifecycle);
-    final campusScope = await campusScopeFor(_localDatabase, membership);
-    final visible = campusScope == null
+    final onCampus = await campusClassFilterFor(_localDatabase, membership);
+    final visible = onCampus == null
         ? withLifecycle
-        : await _restrictToCampus(membership.schoolId, withLifecycle, campusScope);
+        : withLifecycle.where((student) => onCampus(student.className)).toList(growable: false);
 
     return AdministratorStudentsSnapshot(
       students: visible,
       permissions: permissionsFor(membership),
     );
-  }
-
-  /// A real class not yet assigned to any campus is never shown to a campus-scoped membership -
-  /// isolation defaults to excluding what has not been confirmed as theirs, not including it.
-  Future<List<AdministratorStudentRecord>> _restrictToCampus(
-    String schoolId,
-    List<AdministratorStudentRecord> students,
-    String campusId,
-  ) async {
-    final classRecords = await _localDatabase.getLocalRecords(
-      tenantId: schoolId,
-      entityType: AdministratorAcademicsRepository.classEntityType,
-    );
-    final campusByClassName = <String, String>{};
-    for (final record in classRecords) {
-      final name = record.payload['name'] as String?;
-      final classCampusId = record.payload['campusId'] as String?;
-      if (name != null && name.isNotEmpty && classCampusId != null && classCampusId.isNotEmpty) {
-        campusByClassName[name] = classCampusId;
-      }
-    }
-    return students.where((student) => campusByClassName[student.className] == campusId).toList(growable: false);
   }
 }

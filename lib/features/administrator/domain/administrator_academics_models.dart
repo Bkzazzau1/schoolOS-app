@@ -156,6 +156,19 @@ class AdministratorAcademicClass {
       );
 }
 
+/// One of the school's campuses (the owner's `campus` records), for placing a class on it.
+class AdministratorCampus {
+  const AdministratorCampus({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  factory AdministratorCampus.fromJson(Map<String, Object?> json) => AdministratorCampus(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+      );
+}
+
 class AdministratorSubject {
   const AdministratorSubject({
     required this.id,
@@ -408,6 +421,8 @@ class AdministratorAcademicsSnapshot {
     required this.classSubjects,
     required this.topics,
     required this.batches,
+    this.campuses = const [],
+    this.campusScope,
   });
 
   final List<AdministratorAcademicSession> sessions;
@@ -417,6 +432,17 @@ class AdministratorAcademicsSnapshot {
   final List<AdministratorClassSubject> classSubjects;
   final List<AdministratorCurriculumTopic> topics;
   final List<AdministratorProgressionBatch> batches;
+
+  /// The school's campuses, by name. Empty for a school with one site: no campus is asked for then.
+  final List<AdministratorCampus> campuses;
+
+  /// The one campus the owner limited this person to, or null for the whole school. Classes are
+  /// already only this campus's then, and a class they create or change stays on it.
+  final String? campusScope;
+
+  /// The campus's name, or '' for no campus (or one no longer on this device).
+  String campusName(String campusId) =>
+      campuses.where((item) => item.id == campusId).firstOrNull?.name ?? '';
 
   AdministratorAcademicSession? get activeSession =>
       sessions.where((item) => item.isActive).firstOrNull;

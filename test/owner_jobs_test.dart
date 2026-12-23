@@ -340,4 +340,54 @@ void main() {
     await tester.tap(find.text('Set up sections'));
     expect(openedStructure, 1);
   });
+  testWidgets('a school with two campuses can limit someone to one of them', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final (id, name) in [('CAMPUS-N', 'North Campus'), ('CAMPUS-S', 'South Campus')]) {
+      await database.upsertLocalRecord(
+        tenantId: owner.schoolId,
+        entityType: 'campus',
+        entityId: id,
+        payload: {'id': id, 'name': name},
+      );
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OwnerJobsPage(repository: repository, onChanged: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Hauwa Musa');
+    await tester.enterText(find.byType(TextField).at(1), 'hauwa@example.com');
+    await tester.enterText(find.byType(TextField).at(2), 'Campus Administrator');
+    await tester.tap(find.text('Whole school'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All of North Campus').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('All finance duties'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('All finance duties'));
+    await tester.scrollUntilVisible(
+      find.text('Save assignment'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Save assignment'));
+    await tester.pumpAndSettle();
+    final job = (await repository.load()).single.payload;
+    expect(job['campusId'], 'CAMPUS-N');
+    expect(job['scope'], 'campus');
+    expect(job['sectionId'], isNull);
+    expect(find.text('Scope: All of North Campus'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../../core/database/local_database.dart';
 import '../../../core/sync/sync_mutation.dart';
+import '../../../core/tenancy/campus_scope.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../administrator/data/administrator_staff_repository.dart';
@@ -112,6 +113,22 @@ class JobAssignmentRepository {
     ).load()).sections;
   }
 
+  /// The school's campuses. Limiting someone to one campus keeps them to that campus's classes,
+  /// pupils and attendance (the server's apps.owner.jobs.campus).
+  /// Read straight from the school's own campus records, which exist even before any section does.
+  Future<List<Campus>> campuses() async {
+    final owner = _owner();
+    final records = await database.getLocalRecords(
+      tenantId: owner.schoolId,
+      entityType: campusScopeCampusEntityType,
+    );
+    return [
+      for (final record in records)
+        if ('${record.payload['id'] ?? ''}'.isNotEmpty && '${record.payload['name'] ?? ''}'.isNotEmpty)
+          Campus.fromJson(record.payload),
+    ]..sort((a, b) => a.name.compareTo(b.name));
+  }
+
   SchoolMembership _owner() {
     final member = session.requireActiveMembership();
     if (member.role != SchoolRole.proprietor) {
@@ -136,6 +153,7 @@ class JobAssignmentRepository {
     String? registeredStaffId,
     String role = 'custom',
     String? sectionId,
+    String? campusId,
     String? assignmentId,
   }) async {
     final owner = _owner();
@@ -144,6 +162,12 @@ class JobAssignmentRepository {
     }
     if (role == 'sectionHead' && sectionId == null) {
       throw ArgumentError('Choose a section for its head.');
+    }
+    if (sectionId != null && campusId != null) {
+      throw ArgumentError('Choose a campus or a section, not both.');
+    }
+    if (campusId != null && (await campuses()).every((c) => c.id != campusId)) {
+      throw ArgumentError('Choose a campus in this school.');
     }
     String? sectionName;
     if (sectionId != null) {
@@ -177,7 +201,7 @@ class JobAssignmentRepository {
         sha256
             .convert(
               utf8.encode(
-                '${registeredStaffId ?? contact}|${title.trim().toLowerCase()}|${sectionId ?? 'school'}',
+                '${registeredStaffId ?? contact}|${title.trim().toLowerCase()}|${sectionId ?? (campusId == null ? 'school' : 'campus:$campusId')}',
               ),
             )
             .toString();
@@ -203,7 +227,8 @@ class JobAssignmentRepository {
       'role': role,
       'sectionId': sectionId,
       'sectionName': sectionName,
-      'scope': sectionId == null ? 'school' : 'section',
+      'campusId': campusId,
+      'scope': sectionId != null ? 'section' : (campusId != null ? 'campus' : 'school'),
       'duties': duties.toList()..sort(),
       'status': 'pendingActivation',
       'createdAt':

@@ -622,6 +622,16 @@ class _AdministratorAcademicsPageState extends State<AdministratorAcademicsPage>
     var nextClassId = existing?.nextClassId ?? '';
     var terminal = existing?.isTerminal ?? false;
     var active = existing?.isActive ?? true;
+    // Someone the owner limited to one campus keeps their classes on it; anyone else places a class
+    // on any campus. A class already on a campus no longer on this device keeps it.
+    final ownCampus = snapshot.campusScope;
+    var campusId = ownCampus ?? existing?.campusId ?? '';
+    final campusChoices = [
+      for (final campus in snapshot.campuses)
+        if (ownCampus == null || campus.id == ownCampus) campus,
+    ];
+    final keepsUnlistedCampus =
+        campusId.isNotEmpty && campusChoices.every((campus) => campus.id != campusId);
     final result = await showDialog<AdministratorAcademicClass>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -656,6 +666,31 @@ class _AdministratorAcademicsPageState extends State<AdministratorAcademicsPage>
                       hintText: 'Primary / Secondary',
                     ),
                   ),
+                  if (snapshot.campuses.length > 1 || ownCampus != null || campusId.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('class-campus'),
+                      initialValue: campusId,
+                      decoration: InputDecoration(
+                        labelText: 'Campus',
+                        helperText: ownCampus == null
+                            ? 'Staff limited to one campus see only that campus\'s classes and pupils.'
+                            : 'You look after this campus only, so your classes stay on it.',
+                        helperMaxLines: 2,
+                      ),
+                      items: [
+                        if (ownCampus == null)
+                          const DropdownMenuItem(value: '', child: Text('Not on a campus yet')),
+                        if (keepsUnlistedCampus)
+                          DropdownMenuItem(value: campusId, child: const Text('Campus not on this device')),
+                        for (final campus in campusChoices)
+                          DropdownMenuItem(value: campus.id, child: Text(campus.name)),
+                      ],
+                      onChanged: ownCampus != null
+                          ? null
+                          : (value) => setState(() => campusId = value ?? ''),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   TextField(
                     controller: order,
@@ -734,6 +769,7 @@ class _AdministratorAcademicsPageState extends State<AdministratorAcademicsPage>
                     nextClassId: nextClassId,
                     isTerminal: terminal,
                     isActive: active,
+                    campusId: campusId,
                     pendingSync: true,
                   ),
                 );
@@ -750,7 +786,12 @@ class _AdministratorAcademicsPageState extends State<AdministratorAcademicsPage>
     order.dispose();
     stream.dispose();
     if (result == null) return;
-    await widget.repository.saveClass(result);
+    try {
+      await widget.repository.saveClass(result);
+    } on StateError catch (error) {
+      _say(error.message);
+      return;
+    }
     widget.onChanged();
     await _load(preserveSelection: true);
   }
@@ -924,7 +965,7 @@ class _AdministratorAcademicsPageState extends State<AdministratorAcademicsPage>
                         style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                       subtitle: Text(
-                        '${item.section}${item.stream.isEmpty ? '' : ' · Stream ${item.stream}'} · ${item.isTerminal ? 'Terminal class' : _nextClassLabel(snapshot, item)}',
+                        '${item.section}${item.stream.isEmpty ? '' : ' · Stream ${item.stream}'}${_campusLabel(snapshot, item)} · ${item.isTerminal ? 'Terminal class' : _nextClassLabel(snapshot, item)}',
                       ),
                       trailing: Wrap(
                         spacing: 8,
@@ -942,6 +983,17 @@ class _AdministratorAcademicsPageState extends State<AdministratorAcademicsPage>
                 ],
               ),
       );
+
+  /// ' · North Campus' for a school with more than one campus; nothing for a school with one.
+  String _campusLabel(
+    AdministratorAcademicsSnapshot snapshot,
+    AdministratorAcademicClass item,
+  ) {
+    if (snapshot.campuses.length < 2) return '';
+    if (item.campusId.isEmpty) return ' · No campus yet';
+    final name = snapshot.campusName(item.campusId);
+    return name.isEmpty ? '' : ' · $name';
+  }
 
   String _nextClassLabel(
     AdministratorAcademicsSnapshot snapshot,

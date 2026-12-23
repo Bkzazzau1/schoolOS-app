@@ -1,5 +1,6 @@
 import '../../../core/database/local_database.dart';
 import '../../../core/sync/sync_mutation.dart';
+import '../../../core/tenancy/campus_scope.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../events/data/event_repository.dart' show holidayNameOn;
@@ -84,9 +85,14 @@ class AdministratorAttendanceRepository {
       entityType: correctionEntityType,
     );
 
+    // Someone the owner limited to one campus sees only that campus's arrivals and corrections, as
+    // the server sends them (a record naming no class is not about one campus).
+    final onCampus = await campusClassFilterFor(_localDatabase, membership);
+    bool mine(String className) => onCampus == null || className.trim().isEmpty || onCampus(className);
+
     final events = eventRecords
         .map((record) => AdministratorAttendanceEvent.fromJson(record.payload))
-        .where((event) => event.date == today)
+        .where((event) => event.date == today && mine(event.className))
         .toList()
       ..sort((a, b) => a.time.compareTo(b.time));
     final devices = deviceRecords
@@ -94,6 +100,7 @@ class AdministratorAttendanceRepository {
         .toList();
     final corrections = correctionRecords
         .map((record) => AdministratorAttendanceCorrection.fromJson(record.payload))
+        .where((correction) => mine(correction.className))
         .toList()
       ..sort((a, b) => a.id.compareTo(b.id));
 

@@ -9,12 +9,18 @@ const campusScopeJobAssignmentEntityType = 'owner_job_assignment';
 /// here only to resolve a sectionHead assignment's own real campus.
 const campusScopeSectionEntityType = 'academic_section';
 
+/// The school's campuses and classes, as `apps.structure` and `apps.academics` sync them.
+const campusScopeCampusEntityType = 'campus';
+const campusScopeClassEntityType = 'academic_class';
+
 /// The one real campus this membership's authority is limited to, from a real active job
 /// assignment the owner gave them - either a direct campus grant, or a sectionHead assignment
 /// whose own section has a real campus. Null means whole-school: the default for everyone until
 /// the owner sets a scoped assignment up, so nothing changes for a school that never does.
 /// Mirrors `apps.owner.jobs.access.campus_scope_for` exactly - keep both in sync.
 Future<String?> campusScopeFor(LocalDatabase database, SchoolMembership membership) async {
+  // The owner always has the whole school (apps.owner.jobs.campus.scope).
+  if (membership.role == SchoolRole.proprietor) return null;
   final records = await database.getLocalRecords(
     tenantId: membership.schoolId,
     entityType: campusScopeJobAssignmentEntityType,
@@ -35,4 +41,27 @@ Future<String?> campusScopeFor(LocalDatabase database, SchoolMembership membersh
     if (sectionCampusId != null && sectionCampusId.isNotEmpty) return sectionCampusId;
   }
   return null;
+}
+
+/// How a class name is compared: class names are unique in a school with case ignored.
+String campusClassKey(Object? className) => '${className ?? ''}'.trim().toLowerCase();
+
+/// Whether records naming a class are this membership's to see, or null when they have the whole
+/// school. A class not yet placed on any campus is nobody's campus: only the whole school sees it.
+/// Mirrors `apps.owner.jobs.campus.sees_class` - keep both in sync.
+Future<bool Function(Object? className)?> campusClassFilterFor(
+  LocalDatabase database,
+  SchoolMembership membership,
+) async {
+  final campusId = await campusScopeFor(database, membership);
+  if (campusId == null) return null;
+  final classes = await database.getLocalRecords(
+    tenantId: membership.schoolId,
+    entityType: campusScopeClassEntityType,
+  );
+  final onCampus = <String>{
+    for (final record in classes)
+      if (record.payload['campusId'] == campusId) campusClassKey(record.payload['name']),
+  }..remove('');
+  return (className) => onCampus.contains(campusClassKey(className));
 }

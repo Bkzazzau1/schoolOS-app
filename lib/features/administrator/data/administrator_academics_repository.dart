@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../../../core/database/local_database.dart';
 import '../../../core/sync/sync_mutation.dart';
+import '../../../core/tenancy/campus_scope.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../domain/administrator_academics_models.dart';
@@ -159,14 +160,30 @@ class AdministratorAcademicsRepository {
         )
         .toList();
 
+    final campuses = (await _localDatabase.getLocalRecords(
+      tenantId: membership.schoolId,
+      entityType: campusScopeCampusEntityType,
+    ))
+        .map((record) => AdministratorCampus.fromJson(record.payload))
+        .where((item) => item.id.isNotEmpty)
+        .toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    // Someone the owner limited to one campus has only that campus's classes, as the server sends
+    // them; classes this device held from before they were limited are left out here too.
+    final campusScope = await campusScopeFor(_localDatabase, membership);
+
     return AdministratorAcademicsSnapshot(
       sessions: sessions,
       terms: terms,
-      classes: classes,
+      classes: campusScope == null
+          ? classes
+          : classes.where((item) => item.campusId == campusScope).toList(growable: false),
       subjects: subjects,
       classSubjects: classSubjects,
       topics: topics,
       batches: batches,
+      campuses: campuses,
+      campusScope: campusScope,
     );
   }
 
@@ -179,13 +196,31 @@ class AdministratorAcademicsRepository {
   /// A Principal may save a class too, by default - but, same as the server
   /// (apps.owner.jobs.access.require_stage_access), only their own Secondary;
   /// checked here first so they see a clear message instead of a sync failure.
-  Future<void> saveClass(AdministratorAcademicClass academicClass) {
-    final membership = _schoolSession.requireActiveMembership();
+  Future<void> saveClass(AdministratorAcademicClass academicClass) async {
+    final membership = _requireAdministrator(allowPrincipal: true);
     if (membership.role == SchoolRole.principal &&
         academicClass.section.trim().toLowerCase() != 'secondary') {
       throw StateError('A Principal can only create or edit Secondary classes.');
     }
-    return _save(classEntityType, academicClass.id, academicClass.toJson(), allowPrincipal: true);
+    final payload = academicClass.toJson();
+    // The server's own rule (apps.academics AcademicClassHandler): someone who looks after one
+    // campus keeps every class they create or change on it.
+    final campusScope = await campusScopeFor(_localDatabase, membership);
+    if (campusScope != null) {
+      final existing = await _localDatabase.getLocalRecord(
+        tenantId: membership.schoolId,
+        entityType: classEntityType,
+        entityId: academicClass.id,
+      );
+      if (existing != null && (existing.payload['campusId'] ?? '') != campusScope) {
+        throw StateError('You look after one campus only, and this class is not on it.');
+      }
+      if (academicClass.campusId.isNotEmpty && academicClass.campusId != campusScope) {
+        throw StateError('You look after one campus only: a class you create or change stays on it.');
+      }
+      payload['campusId'] = campusScope;
+    }
+    return _save(classEntityType, academicClass.id, payload, allowPrincipal: true);
   }
 
   Future<void> saveSubject(AdministratorSubject subject) =>

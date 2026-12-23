@@ -21,6 +21,11 @@ class _Database implements LocalDatabase {
     switch (invocation.memberName) {
       case #getLocalRecord:
         return Future<LocalRecord?>.value(records[key]);
+      case #getLocalRecords:
+        // saveClass reads the person's job assignments for a campus limit (none here).
+        return Future<List<LocalRecord>>.value(
+          records.values.where((r) => r.tenantId == a[#tenantId] && r.entityType == a[#entityType]).toList(),
+        );
       case #upsertLocalRecord:
         records[key] = LocalRecord(
           tenantId: a[#tenantId],
