@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../../core/database/local_database.dart';
 import '../../../core/sync/sync_mutation.dart';
+import '../../../core/tenancy/campus_scope.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../administrator/data/administrator_staff_repository.dart';
@@ -37,6 +38,7 @@ class StaffProposal {
     this.decisionNote = '',
     this.createdStaffId = '',
     this.appointmentOfStaffId = '',
+    this.campusId = '',
   });
 
   final String id;
@@ -64,6 +66,9 @@ class StaffProposal {
   /// id of that original staff record.
   final String appointmentOfStaffId;
 
+  /// The campus the new staff member will work on ('' for none yet).
+  final String campusId;
+
   int get net => gross - deductions;
 
   factory StaffProposal.fromPayload(String id, Map<String, Object?> json) =>
@@ -87,6 +92,7 @@ class StaffProposal {
         decisionNote: json['decisionNote'] as String? ?? '',
         createdStaffId: json['createdStaffId'] as String? ?? '',
         appointmentOfStaffId: json['appointmentOfStaffId'] as String? ?? '',
+        campusId: json['campusId'] as String? ?? '',
       );
 }
 
@@ -166,8 +172,16 @@ class StaffProposalRepository {
   Future<bool> canApprove() async =>
       _isDefaultApprover || (await _authorities()).contains('approveStaff');
 
-  /// The owner and assigned approvers see every proposal. Anyone else who can
-  /// propose sees only their own.
+  /// The school's campuses, id to name (campus choices show only with two or more).
+  Future<Map<String, String>> campuses() => campusNamesFor(database, _member.schoolId);
+
+  /// The one campus this person was limited to by the owner, or null for the whole school. They
+  /// propose staff for that campus only, and decide only that campus's proposals.
+  Future<String?> campusScope() => campusScopeFor(database, _member);
+
+  /// The owner and assigned approvers see every proposal (only their campus's,
+  /// if the owner limited them to one). Anyone else who can propose sees only
+  /// their own.
   Future<List<StaffProposal>> load() async {
     final member = _member;
     final approver = await canApprove();
@@ -178,9 +192,11 @@ class StaffProposalRepository {
       tenantId: member.schoolId,
       entityType: entityType,
     );
+    final scope = await campusScope();
     return [
       for (final r in records)
-        if (approver || r.payload['proposedByMembershipId'] == member.id)
+        if (r.payload['proposedByMembershipId'] == member.id ||
+            (approver && campusVisibleTo(scope, r.payload['campusId'])))
           StaffProposal.fromPayload(r.entityId, r.payload),
     ]..sort((a, b) => b.id.compareTo(a.id));
   }
@@ -200,10 +216,23 @@ class StaffProposalRepository {
     /// that this proposal is a second appointment of that exact existing
     /// staff member - never accepted on trust alone, verified again below.
     String appointmentOfStaffId = '',
+
+    /// The campus they will work on ('' for none yet). Someone limited to one
+    /// campus proposes for that campus only, whatever is passed.
+    String campusId = '',
   }) async {
     final member = _member;
     if (!await canPropose()) {
       throw StateError('You are not allowed to propose staff.');
+    }
+    final scope = await campusScope();
+    if (scope != null) {
+      if (campusId.isNotEmpty && campusId != scope) {
+        throw ArgumentError('You look after one campus only, so you propose staff for that campus.');
+      }
+      campusId = scope;
+    } else if (campusId.isNotEmpty && !(await campuses()).containsKey(campusId)) {
+      throw ArgumentError('Choose a campus in this school.');
     }
     final contact = email.trim().toLowerCase();
     if (name.trim().isEmpty ||
@@ -268,6 +297,7 @@ class StaffProposalRepository {
       'gross': gross,
       'deductions': deductions,
       'appointmentOfStaffId': appointmentOfStaffId,
+      'campusId': campusId,
       'status': StaffProposalStatus.pending.name,
       'proposedByMembershipId': member.id,
       'proposedByRole': member.role.name,
@@ -373,6 +403,9 @@ class StaffProposalRepository {
     if (proposal.status == StaffProposalStatus.rejected) {
       throw StateError('This proposal was rejected.');
     }
+    if (!campusVisibleTo(await campusScope(), proposal.campusId)) {
+      throw StateError('You look after one campus only, and this proposal is not for it.');
+    }
     if (!isOwner) {
       if (proposal.proposedBy == approver.id) {
         throw StateError(
@@ -442,6 +475,7 @@ class StaffProposalRepository {
         role: proposal.roleTitle,
         section: proposal.workArea,
         fileStatus: AdministratorStaffFileStatus.missingDocument,
+        campusId: proposal.campusId,
       ).toJson(),
       'staffCategory': 'approved',
       'systemRole': role,
@@ -528,6 +562,9 @@ class StaffProposalRepository {
     final proposal = StaffProposal.fromPayload(id, record.payload);
     if (proposal.status != StaffProposalStatus.pending) {
       throw StateError('This proposal has already been decided.');
+    }
+    if (!campusVisibleTo(await campusScope(), proposal.campusId)) {
+      throw StateError('You look after one campus only, and this proposal is not for it.');
     }
     if (!isOwner && proposal.proposedBy == approver.id) {
       throw StateError(

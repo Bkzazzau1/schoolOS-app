@@ -46,6 +46,29 @@ class _StaffProposalDialogState extends State<_StaffProposalDialog> {
   bool _saving = false;
   String? _error;
 
+  /// The school's campuses (a choice only with two or more), and the one campus this proposer
+  /// was limited to, if any: they propose for that campus only.
+  Map<String, String> _campuses = const {};
+  String? _campusScope;
+  String _campusId = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCampuses();
+  }
+
+  Future<void> _loadCampuses() async {
+    final campuses = await widget.repository.campuses();
+    final scope = await widget.repository.campusScope();
+    if (!mounted) return;
+    setState(() {
+      _campuses = campuses;
+      _campusScope = scope;
+      _campusId = scope ?? '';
+    });
+  }
+
   /// Set once the owner has explicitly confirmed a match is the same real
   /// person, appointed to a new role - see _confirmSecondAppointment.
   String _appointmentOfStaffId = '';
@@ -78,6 +101,7 @@ class _StaffProposalDialogState extends State<_StaffProposalDialog> {
         phone: _phone.text,
         nin: _nin.text,
         appointmentOfStaffId: _appointmentOfStaffId,
+        campusId: _campusId,
       );
       if (mounted) Navigator.of(context).pop(true);
     } on DuplicateIdentityError catch (error) {
@@ -196,6 +220,28 @@ class _StaffProposalDialogState extends State<_StaffProposalDialog> {
                     ),
                     validator: (v) => _required(v, 'Enter the section or area.'),
                   ),
+                  if (_campuses.length >= 2)
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('proposal-campus'),
+                      initialValue: _campuses.containsKey(_campusId) ? _campusId : '',
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: 'Campus',
+                        helperText: _campusScope != null
+                            ? 'You look after this campus, so you propose staff for it.'
+                            : 'The campus they will work on.',
+                      ),
+                      items: [
+                        if (_campusScope == null)
+                          const DropdownMenuItem(value: '', child: Text('No campus yet')),
+                        for (final campus in _campuses.entries)
+                          if (_campusScope == null || campus.key == _campusScope)
+                            DropdownMenuItem(value: campus.key, child: Text(campus.value)),
+                      ],
+                      onChanged: _saving || _campusScope != null
+                          ? null
+                          : (v) => setState(() => _campusId = v ?? ''),
+                    ),
                   TextFormField(
                     controller: _phone,
                     enabled: !_saving,
@@ -283,6 +329,7 @@ class _StaffProposalsPanelState extends State<StaffProposalsPanel> with SyncRefr
   void onSynced() => _load();
 
   List<StaffProposal> _proposals = const [];
+  Map<String, String> _campuses = const {};
   bool _allowed = false;
   bool _approver = false;
   bool _canPropose = false;
@@ -301,8 +348,10 @@ class _StaffProposalsPanelState extends State<StaffProposalsPanel> with SyncRefr
       final approver = await widget.repository.canApprove();
       final allowed = canPropose || approver;
       final proposals = allowed ? await widget.repository.load() : const <StaffProposal>[];
+      final campuses = allowed ? await widget.repository.campuses() : const <String, String>{};
       if (mounted) {
         setState(() {
+          _campuses = campuses;
           _canPropose = canPropose;
           _approver = approver;
           _allowed = allowed;
@@ -427,7 +476,7 @@ class _StaffProposalsPanelState extends State<StaffProposalsPanel> with SyncRefr
                   '${p.name} · ${p.roleTitle} (${staffSystemRoleLabel(p.systemRole)})',
                 ),
                 subtitle: Text(
-                  '${p.workArea}${p.gross > 0 ? ' · Proposed gross ${financePayrollMoney(p.gross)}, net ${financePayrollMoney(p.net)}' : ''}\n'
+                  '${p.workArea}${_campuses.length >= 2 ? ' · ${_campuses[p.campusId] ?? 'No campus yet'}' : ''}${p.gross > 0 ? ' · Proposed gross ${financePayrollMoney(p.gross)}, net ${financePayrollMoney(p.net)}' : ''}\n'
                   '${_status(p)}${_approver ? ' · proposed by ${p.proposedByRole}' : ''}',
                 ),
                 trailing: _approver &&

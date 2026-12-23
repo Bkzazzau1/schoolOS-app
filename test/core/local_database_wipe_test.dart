@@ -108,4 +108,51 @@ void main() {
       isNotNull,
     );
   });
+
+  test(
+    'forgetDownloadedRecords drops one school\'s downloads but keeps unsent edits and device notes',
+    () async {
+      Future<void> put(String school, String type, String id) => db.upsertLocalRecord(
+        tenantId: school,
+        entityType: type,
+        entityId: id,
+        payload: {'id': id},
+        serverVersion: 1,
+      );
+      await put(tenant, 'student', 'STU-1');
+      await put(tenant, '_campus_scope', membership);
+      await put('school-2', 'student', 'STU-2');
+      await db.upsertLocalRecord(
+        tenantId: tenant,
+        entityType: 'school_event',
+        entityId: 'E1',
+        payload: {'title': 'An unsent mutation'},
+        isDirty: true,
+      );
+      await db.queueMutation(
+        tenantId: tenant,
+        membershipId: membership,
+        entityType: 'school_event',
+        entityId: 'E1',
+        operation: SyncOperation.create,
+        payload: {'title': 'An unsent mutation'},
+      );
+      await db.writeSyncCursor(tenantId: tenant, membershipId: membership, cursor: 42);
+      await db.writeSyncCursor(tenantId: tenant, membershipId: 'membership-2', cursor: 7);
+      await db.writeSyncCursor(tenantId: 'school-2', membershipId: membership, cursor: 9);
+
+      await db.forgetDownloadedRecords(tenantId: tenant);
+
+      Future<LocalRecord?> get(String school, String type, String id) =>
+          db.getLocalRecord(tenantId: school, entityType: type, entityId: id);
+      expect(await get(tenant, 'student', 'STU-1'), isNull);
+      expect(await get(tenant, '_campus_scope', membership), isNotNull);
+      expect(await get(tenant, 'school_event', 'E1'), isNotNull);
+      expect(await db.pendingMutations(tenantId: tenant), isNotEmpty);
+      expect(await get('school-2', 'student', 'STU-2'), isNotNull);
+      expect(await db.readSyncCursor(tenantId: tenant, membershipId: membership), 0);
+      expect(await db.readSyncCursor(tenantId: tenant, membershipId: 'membership-2'), 0);
+      expect(await db.readSyncCursor(tenantId: 'school-2', membershipId: membership), 9);
+    },
+  );
 }

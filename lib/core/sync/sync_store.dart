@@ -35,4 +35,10 @@ abstract interface class SyncStore {
     required String entityType,
     required String entityId,
   });
+
+  /// Drops everything this device downloaded for a school so it can pull afresh: every
+  /// record without an unsent edit, and every read position (cursor) in that school.
+  /// Unsent edits stay, and so do the device's own notes (entity types starting with
+  /// "_", which never come from the server).
+  Future<void> forgetDownloadedRecords({required String tenantId});
 }

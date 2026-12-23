@@ -122,6 +122,17 @@ class MemorySyncStore implements SyncStore {
     required String entityType,
     required String entityId,
   }) async => records.remove(key(tenantId, entityType, entityId));
+
+  @override
+  Future<void> forgetDownloadedRecords({required String tenantId}) async {
+    records.removeWhere(
+      (_, record) =>
+          record.tenantId == tenantId &&
+          !record.isDirty &&
+          !record.entityType.startsWith('_'),
+    );
+    cursors.removeWhere((key, _) => key.startsWith('$tenantId|'));
+  }
 }
 
 const teacher = SchoolMembership(

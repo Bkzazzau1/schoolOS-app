@@ -305,4 +305,98 @@ void main() {
     expect(store.records, isEmpty);
     expect(store.cursors, isEmpty);
   });
+
+  group('a person limited to one campus', () {
+    Future<void> seed(String type, String id, {bool dirty = false}) =>
+        store.upsertLocalRecord(
+          tenantId: teacher.schoolId,
+          entityType: type,
+          entityId: id,
+          payload: {'id': id},
+          serverVersion: dirty ? null : 1,
+          isDirty: dirty,
+        );
+
+    FakeServer server(String? campus, {int cursor = 20}) => FakeServer(
+      (r) async => jsonResponse({
+        'records': [rec('school_event', 'E-new')],
+        'cursor': cursor,
+        'hasMore': false,
+        'campus': campus,
+      }),
+    );
+
+    test(
+      'a new campus drops what was downloaded and pulls again from the start',
+      () async {
+        await seed('student', 'S-other-campus');
+        await seed('student', 'S-unsent', dirty: true);
+        await store.writeSyncCursor(
+          tenantId: teacher.schoolId,
+          membershipId: teacher.id,
+          cursor: 50,
+        );
+        final fake = server('campus-north');
+
+        final summary = await puller(fake).pull(teacher);
+
+        expect(
+          fake.requests.map((r) => r.url.queryParameters['since']).toList(),
+          ['50', '0'],
+        );
+        expect(await local('student', 'S-other-campus'), isNull);
+        expect((await local('student', 'S-unsent'))!.isDirty, isTrue);
+        expect(await local('school_event', 'E-new'), isNotNull);
+        expect(summary.applied, 1);
+        final marker = (await local(campusScopeMarkerEntityType, teacher.id))!;
+        expect(marker.payload['campus'], 'campus-north');
+        expect(store.cursors['${teacher.schoolId}|${teacher.id}'], 20);
+
+        // The same campus next time: just what is new.
+        final again = server('campus-north', cursor: 21);
+        await puller(again).pull(teacher);
+        expect(again.requests.single.url.queryParameters['since'], '20');
+      },
+    );
+
+    test('given the whole school back, the device starts afresh too', () async {
+      await store.upsertLocalRecord(
+        tenantId: teacher.schoolId,
+        entityType: campusScopeMarkerEntityType,
+        entityId: teacher.id,
+        payload: {'campus': 'campus-north'},
+      );
+      await seed('student', 'S-1');
+      final fake = server(null);
+
+      await puller(fake).pull(teacher);
+
+      expect(fake.requests.length, 2);
+      expect(await local('student', 'S-1'), isNull);
+      final marker = (await local(campusScopeMarkerEntityType, teacher.id))!;
+      expect(marker.payload['campus'], '');
+    });
+
+    test(
+      'the whole school on a first pull, or an older server, drops nothing',
+      () async {
+        await seed('student', 'S-1');
+        final whole = server(null);
+        await puller(whole).pull(teacher);
+        expect(whole.requests.length, 1);
+        expect(await local('student', 'S-1'), isNotNull);
+
+        final older = FakeServer(
+          (r) async => jsonResponse({
+            'records': [],
+            'cursor': 30,
+            'hasMore': false,
+          }),
+        );
+        await puller(older).pull(teacher);
+        expect(older.requests.length, 1);
+        expect(await local('student', 'S-1'), isNotNull);
+      },
+    );
+  });
 }

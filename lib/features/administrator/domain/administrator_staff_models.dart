@@ -20,6 +20,7 @@ class AdministratorStaffRecord {
     required this.role,
     required this.section,
     required this.fileStatus,
+    this.campusId = '',
   });
 
   final String id;
@@ -27,6 +28,9 @@ class AdministratorStaffRecord {
   final String role;
   final String section;
   final AdministratorStaffFileStatus fileStatus;
+
+  /// The campus they work on, for a school with more than one ('' until the owner places them).
+  final String campusId;
 
   bool get needsAttention =>
       fileStatus == AdministratorStaffFileStatus.missingDocument;
@@ -37,6 +41,8 @@ class AdministratorStaffRecord {
         'role': role,
         'section': section,
         'fileStatus': fileStatus.label,
+        // Left out until set, so saving a record never takes its campus away.
+        if (campusId.isNotEmpty) 'campusId': campusId,
       };
 
   factory AdministratorStaffRecord.fromJson(Map<String, Object?> json) {
@@ -48,6 +54,7 @@ class AdministratorStaffRecord {
       fileStatus: AdministratorStaffFileStatus.fromLabel(
         json['fileStatus'] as String?,
       ),
+      campusId: json['campusId'] as String? ?? '',
     );
   }
 }

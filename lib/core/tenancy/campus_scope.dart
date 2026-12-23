@@ -43,6 +43,26 @@ Future<String?> campusScopeFor(LocalDatabase database, SchoolMembership membersh
   return null;
 }
 
+/// The school's campuses, id to name, in name order. A school with fewer than two has nothing to
+/// choose between, so screens show campus choices only when this has two or more.
+Future<Map<String, String>> campusNamesFor(LocalDatabase database, String schoolId) async {
+  final records = await database.getLocalRecords(
+    tenantId: schoolId,
+    entityType: campusScopeCampusEntityType,
+  );
+  final named = [
+    for (final record in records)
+      if ('${record.payload['id'] ?? ''}'.isNotEmpty && '${record.payload['name'] ?? ''}'.isNotEmpty)
+        MapEntry('${record.payload['id']}', '${record.payload['name']}'),
+  ]..sort((a, b) => a.value.compareTo(b.value));
+  return Map.fromEntries(named);
+}
+
+/// Whether something placed on [campusId] ('' or null for no campus) is for someone limited to
+/// [scope] (null for the whole school). Mirrors `apps.owner.jobs.campus.sees_campus`.
+bool campusVisibleTo(String? scope, Object? campusId) =>
+    scope == null || '${campusId ?? ''}' == scope;
+
 /// How a class name is compared: class names are unique in a school with case ignored.
 String campusClassKey(Object? className) => '${className ?? ''}'.trim().toLowerCase();
 

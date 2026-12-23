@@ -29,6 +29,13 @@ class _AdministratorStaffPageState extends State<AdministratorStaffPage> {
   String? _error;
   List<AdministratorStaffRecord> _staff = const [];
   AdministratorStaffPermissions? _permissions;
+  Map<String, String> _campuses = const {};
+  bool _canPlaceOnCampus = false;
+
+  /// Campus details show only in a school with two or more campuses.
+  String? _campusOf(AdministratorStaffRecord record) => _campuses.length < 2
+      ? null
+      : _campuses[record.campusId] ?? 'No campus yet';
 
   @override
   void initState() {
@@ -47,6 +54,8 @@ class _AdministratorStaffPageState extends State<AdministratorStaffPage> {
       setState(() {
         _staff = snapshot.staff;
         _permissions = snapshot.permissions;
+        _campuses = snapshot.campuses;
+        _canPlaceOnCampus = snapshot.canPlaceOnCampus;
         _loading = false;
       });
     } catch (error) {
@@ -73,6 +82,8 @@ class _AdministratorStaffPageState extends State<AdministratorStaffPage> {
               children: [
                 _ReviewRow(label: 'Role', value: record.role),
                 _ReviewRow(label: 'Section', value: record.section),
+                if (_campusOf(record) != null)
+                  _ReviewRow(label: 'Campus', value: _campusOf(record)!),
                 _ReviewRow(label: 'File status', value: record.fileStatus.label),
                 const SizedBox(height: 16),
                 Text(
@@ -114,6 +125,15 @@ class _AdministratorStaffPageState extends State<AdministratorStaffPage> {
           ),
         ),
         actions: [
+          if (_canPlaceOnCampus)
+            TextButton(
+              key: const ValueKey('staff-change-campus'),
+              onPressed: () {
+                Navigator.of(context).pop();
+                _changeCampus(record);
+              },
+              child: const Text('Change campus'),
+            ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Close'),
@@ -121,6 +141,69 @@ class _AdministratorStaffPageState extends State<AdministratorStaffPage> {
         ],
       ),
     );
+  }
+
+  /// The owner moves a staff member to another campus. Someone limited to a campus sees only that
+  /// campus's staff; a staff member on no campus is seen only by people with the whole school.
+  Future<void> _changeCampus(AdministratorStaffRecord record) async {
+    var chosen = record.campusId;
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Campus for ${record.name}'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('staff-campus'),
+                  initialValue: _campuses.containsKey(chosen) ? chosen : '',
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Campus'),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('No campus yet')),
+                    for (final campus in _campuses.entries)
+                      DropdownMenuItem(value: campus.key, child: Text(campus.value)),
+                  ],
+                  onChanged: (value) => setDialogState(() => chosen = value ?? ''),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Staff on a campus are seen by the people you put in charge of that campus. '
+                  'Staff on no campus are seen only by people who look after the whole school.',
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (save != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.repository.setCampus(staffId: record.id, campusId: chosen);
+      messenger.showSnackBar(
+        SnackBar(content: Text('${record.name}: ${_campuses[chosen] ?? 'no campus'}.')),
+      );
+      await _load();
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(error is ArgumentError ? '${error.message}' : error is StateError ? error.message : '$error')),
+      );
+    }
   }
 
   @override
@@ -162,12 +245,14 @@ class _AdministratorStaffPageState extends State<AdministratorStaffPage> {
                 staff: _staff,
                 canReview: _permissions?.canReviewOperationalFile ?? false,
                 onReview: _review,
+                campusOf: _campusOf,
               )
             else
               _CompactDirectory(
                 staff: _staff,
                 canReview: _permissions?.canReviewOperationalFile ?? false,
                 onReview: _review,
+                campusOf: _campusOf,
               ),
             const SizedBox(height: 16),
             if (wide)
@@ -227,11 +312,13 @@ class _WideDirectory extends StatelessWidget {
     required this.staff,
     required this.canReview,
     required this.onReview,
+    required this.campusOf,
   });
 
   final List<AdministratorStaffRecord> staff;
   final bool canReview;
   final ValueChanged<AdministratorStaffRecord> onReview;
+  final String? Function(AdministratorStaffRecord) campusOf;
 
   @override
   Widget build(BuildContext context) {
@@ -247,15 +334,23 @@ class _WideDirectory extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
             ),
             const SizedBox(height: 14),
-            const _StaffRow(
+            _StaffRow(
               header: true,
-              values: ['Staff ID', 'Name', 'Role', 'Section', 'File status'],
+              values: [
+                'Staff ID',
+                'Name',
+                'Role',
+                'Section',
+                if (staff.any((record) => campusOf(record) != null)) 'Campus',
+                'File status',
+              ],
             ),
             for (final record in staff)
               _StaffDataRow(
                 record: record,
                 canReview: canReview,
                 onReview: () => onReview(record),
+                campus: campusOf(record),
               ),
           ],
         ),
@@ -298,11 +393,13 @@ class _StaffDataRow extends StatelessWidget {
     required this.record,
     required this.canReview,
     required this.onReview,
+    this.campus,
   });
 
   final AdministratorStaffRecord record;
   final bool canReview;
   final VoidCallback onReview;
+  final String? campus;
 
   @override
   Widget build(BuildContext context) {
@@ -321,6 +418,7 @@ class _StaffDataRow extends StatelessWidget {
           Expanded(child: Text(record.name)),
           Expanded(child: Text(record.role)),
           Expanded(child: Text(record.section)),
+          if (campus != null) Expanded(child: Text(campus!)),
           Expanded(
             child: Text(
               record.fileStatus.label,
@@ -350,11 +448,13 @@ class _CompactDirectory extends StatelessWidget {
     required this.staff,
     required this.canReview,
     required this.onReview,
+    required this.campusOf,
   });
 
   final List<AdministratorStaffRecord> staff;
   final bool canReview;
   final ValueChanged<AdministratorStaffRecord> onReview;
+  final String? Function(AdministratorStaffRecord) campusOf;
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +481,11 @@ class _CompactDirectory extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text('${record.role} · ${record.section}'),
+                  Text([
+                    record.role,
+                    record.section,
+                    ?campusOf(record),
+                  ].join(' · ')),
                   const SizedBox(height: 5),
                   Text(
                     record.fileStatus.label,

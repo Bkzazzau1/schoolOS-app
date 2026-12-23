@@ -156,6 +156,16 @@ class LocalDatabase implements SyncStore {
   }
 
   @override
+  Future<void> forgetDownloadedRecords({required String tenantId}) async {
+    _requireTenant(tenantId);
+    _db.execute(
+      "DELETE FROM local_records WHERE tenant_id = ? AND is_dirty = 0 AND substr(entity_type, 1, 1) <> '_';",
+      [tenantId],
+    );
+    _db.execute('DELETE FROM sync_cursors WHERE tenant_id = ?;', [tenantId]);
+  }
+
+  @override
   Future<int> readSyncCursor({
     required String tenantId,
     required String membershipId,

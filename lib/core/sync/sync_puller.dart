@@ -19,6 +19,10 @@ class PullSummary {
   final int removed;
 }
 
+/// The device's note of the campus a membership was limited to when it last
+/// pulled (entityId = the membership id, payload `{'campus': id or ''}`).
+const campusScopeMarkerEntityType = '_campus_scope';
+
 /// Downloads what changed in the school since this device last looked
 /// (`GET sync/pull/`) and keeps it on the device.
 ///
@@ -26,6 +30,11 @@ class PullSummary {
 /// device only has to remember the last number it read (its cursor). It is saved
 /// after each page, so an interrupted download carries on where it stopped, and
 /// applying a page twice does no harm.
+///
+/// The server also says which campus the person is limited to (`campus`, null for
+/// the whole school). When that differs from what this device last saw, it drops
+/// what it downloaded for the school and pulls again from the start, so records
+/// from before the limit do not stay on the device.
 class SyncPuller {
   SyncPuller({
     required ApiClient api,
@@ -44,6 +53,7 @@ class SyncPuller {
       tenantId: membership.schoolId,
       membershipId: membership.id,
     );
+    var campusChecked = false;
 
     while (true) {
       final Object? data;
@@ -64,6 +74,16 @@ class SyncPuller {
       }
       if (data is! Map || data['records'] is! List || data['cursor'] is! int) {
         throw const ApiException(500, 'The server sent an unexpected answer.');
+      }
+      if (!campusChecked) {
+        campusChecked = true;
+        if (await _campusChanged(membership, data)) {
+          cursor = 0;
+          applied = 0;
+          skipped = 0;
+          removed = 0;
+          continue;
+        }
       }
 
       for (final raw in (data['records'] as List)) {
@@ -92,6 +112,36 @@ class SyncPuller {
       skippedUnsent: skipped,
       removed: removed,
     );
+  }
+
+  /// Whether the person's campus differs from the one this device last pulled
+  /// with. If it does, what the device downloaded for the school is dropped and
+  /// the new campus noted, and the caller starts again from cursor 0. A server
+  /// that does not say (`campus` missing) changes nothing.
+  Future<bool> _campusChanged(SchoolMembership membership, Map data) async {
+    if (!data.containsKey('campus')) return false;
+    final campus = data['campus'] is String ? data['campus'] as String : '';
+    final marker = await _store.getLocalRecord(
+      tenantId: membership.schoolId,
+      entityType: campusScopeMarkerEntityType,
+      entityId: membership.id,
+    );
+    final known = marker?.payload['campus'];
+    if (known == campus) return false;
+    // First pull with the whole school: nothing to drop. Otherwise drop first and
+    // note the campus after, so a pull cut short in between drops again next time.
+    final drop = marker != null || campus.isNotEmpty;
+    if (drop) {
+      await _store.forgetDownloadedRecords(tenantId: membership.schoolId);
+    }
+    await _store.upsertLocalRecord(
+      tenantId: membership.schoolId,
+      entityType: campusScopeMarkerEntityType,
+      entityId: membership.id,
+      payload: {'campus': campus},
+      isDirty: false,
+    );
+    return drop;
   }
 
   Future<_Applied> _apply(String tenantId, Map<String, dynamic> record) async {
