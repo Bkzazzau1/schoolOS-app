@@ -171,19 +171,23 @@ class AdministratorAcademicsRepository {
     // Someone the owner limited to one campus has only that campus's classes, as the server sends
     // them; classes this device held from before they were limited are left out here too.
     final campusScope = await campusScopeFor(_localDatabase, membership);
+    // A class with no campus of its own is on its section's campus.
+    final campusOf = await classCampusResolverFor(_localDatabase, membership.schoolId);
+    final classCampuses = {for (final item in classes) item.id: campusOf(item.campusId, item.section)};
 
     return AdministratorAcademicsSnapshot(
       sessions: sessions,
       terms: terms,
       classes: campusScope == null
           ? classes
-          : classes.where((item) => item.campusId == campusScope).toList(growable: false),
+          : classes.where((item) => classCampuses[item.id] == campusScope).toList(growable: false),
       subjects: subjects,
       classSubjects: classSubjects,
       topics: topics,
       batches: batches,
       campuses: campuses,
       campusScope: campusScope,
+      classCampuses: classCampuses,
     );
   }
 
@@ -212,7 +216,9 @@ class AdministratorAcademicsRepository {
         entityType: classEntityType,
         entityId: academicClass.id,
       );
-      if (existing != null && (existing.payload['campusId'] ?? '') != campusScope) {
+      final campusOf = await classCampusResolverFor(_localDatabase, membership.schoolId);
+      if (existing != null &&
+          campusOf(existing.payload['campusId'], existing.payload['section']) != campusScope) {
         throw StateError('You look after one campus only, and this class is not on it.');
       }
       if (academicClass.campusId.isNotEmpty && academicClass.campusId != campusScope) {

@@ -165,6 +165,57 @@ void main() {
     });
   });
 
+  group('a class with no campus of its own follows its section', () {
+    Future<void> seedSection(String id, String stage, String campusId) => db.upsertLocalRecord(
+          tenantId: school,
+          entityType: campusScopeSectionEntityType,
+          entityId: id,
+          payload: {'id': id, 'name': '$stage School $id', 'stage': stage, 'campusId': campusId},
+          serverVersion: 1,
+        );
+
+    test('on its stage\'s campus, unless that stage is split between campuses', () async {
+      await limitTo(db, admin, north);
+      await seedSection('SEC-1', 'Secondary', north);
+      final onCampus = (await campusClassFilterFor(db, admin))!;
+      expect(onCampus('JSS 1C'), isTrue);
+      expect(onCampus('JSS 1B'), isFalse); // its own campus wins
+      expect((await academics.load()).classes.map((c) => c.id).toSet(), {'C-N', 'C-X'});
+
+      await seedSection('SEC-2', 'Secondary', south);
+      expect((await campusClassFilterFor(db, admin))!('JSS 1C'), isFalse);
+    });
+
+    test('someone limited to that campus may change it, and it then has the campus of its own', () async {
+      await limitTo(db, admin, north);
+      await seedSection('SEC-1', 'Secondary', north);
+      final unplaced = AdministratorAcademicClass.fromJson(await stored('C-X'));
+      await academics.saveClass(unplaced);
+      expect((await stored('C-X'))['campusId'], north);
+    });
+
+    testWidgets('the class list says where the campus comes from', (tester) async {
+      await seedSection('SEC-1', 'Secondary', north);
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: AdministratorAcademicsPage(
+            schoolName: 'BrightGate',
+            repository: academics,
+            students: AdministratorStudentsRepository(localDatabase: db, schoolSession: session),
+            onChanged: () {},
+          ),
+        ),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('· North Campus (from its section) ·'), findsOneWidget);
+    });
+  });
+
   group('the class form', () {
     Future<void> openClass(WidgetTester tester, String name) async {
       tester.view.physicalSize = const Size(1200, 2400);

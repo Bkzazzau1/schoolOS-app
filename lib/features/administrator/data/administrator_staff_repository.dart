@@ -15,6 +15,7 @@ class AdministratorStaffSnapshot {
     required this.permissions,
     this.campuses = const {},
     this.canPlaceOnCampus = false,
+    this.staffCampuses = const {},
   });
 
   final List<AdministratorStaffRecord> staff;
@@ -25,6 +26,9 @@ class AdministratorStaffSnapshot {
 
   /// Whether this person may move staff between campuses: the owner, in a school with two or more.
   final bool canPlaceOnCampus;
+
+  /// Each staff member's campus (by staff id): their own, or else their section's ('' for neither).
+  final Map<String, String> staffCampuses;
 
   bool get showsCampus => campuses.length >= 2;
 }
@@ -59,9 +63,12 @@ class AdministratorStaffRepository {
 
     // Someone the owner limited to one campus sees that campus's staff only (as the server sends).
     final scope = await campusScopeFor(_localDatabase, membership);
-    final staff = records
-        .map((record) => AdministratorStaffRecord.fromJson(record.payload))
-        .where((person) => campusVisibleTo(scope, person.campusId))
+    // A staff member with no campus of their own is on the campus of the section they work in.
+    final campusOf = await staffCampusResolverFor(_localDatabase, membership.schoolId);
+    final everyone = records.map((record) => AdministratorStaffRecord.fromJson(record.payload));
+    final staffCampuses = {for (final person in everyone) person.id: campusOf(person.campusId, person.section)};
+    final staff = everyone
+        .where((person) => campusVisibleTo(scope, staffCampuses[person.id]))
         .toList()
       ..sort((a, b) => a.id.compareTo(b.id));
     final campuses = await campusNamesFor(_localDatabase, membership.schoolId);
@@ -71,6 +78,7 @@ class AdministratorStaffRepository {
       permissions: permissionsFor(membership),
       campuses: campuses,
       canPlaceOnCampus: membership.role == SchoolRole.proprietor && campuses.length >= 2,
+      staffCampuses: staffCampuses,
     );
   }
 

@@ -20,7 +20,8 @@ class PullSummary {
 }
 
 /// The device's note of the campus a membership was limited to when it last
-/// pulled (entityId = the membership id, payload `{'campus': id or ''}`).
+/// pulled, and where that campus's classes and staff sat (entityId = the
+/// membership id, payload `{'campus': id or '', 'layout': fingerprint or ''}`).
 const campusScopeMarkerEntityType = '_campus_scope';
 
 /// Downloads what changed in the school since this device last looked
@@ -32,9 +33,11 @@ const campusScopeMarkerEntityType = '_campus_scope';
 /// applying a page twice does no harm.
 ///
 /// The server also says which campus the person is limited to (`campus`, null for
-/// the whole school). When that differs from what this device last saw, it drops
+/// the whole school) and where that campus's classes and staff sit
+/// (`campusLayout`). When either differs from what this device last saw, it drops
 /// what it downloaded for the school and pulls again from the start, so records
-/// from before the limit do not stay on the device.
+/// from before the limit do not stay on the device, and records of a class or
+/// staff member that just joined the campus reach it.
 class SyncPuller {
   SyncPuller({
     required ApiClient api,
@@ -121,13 +124,15 @@ class SyncPuller {
   Future<bool> _campusChanged(SchoolMembership membership, Map data) async {
     if (!data.containsKey('campus')) return false;
     final campus = data['campus'] is String ? data['campus'] as String : '';
+    final layout = data['campusLayout'] is String ? data['campusLayout'] as String : '';
     final marker = await _store.getLocalRecord(
       tenantId: membership.schoolId,
       entityType: campusScopeMarkerEntityType,
       entityId: membership.id,
     );
-    final known = marker?.payload['campus'];
-    if (known == campus) return false;
+    if (marker?.payload['campus'] == campus && (marker?.payload['layout'] ?? '') == layout) {
+      return false;
+    }
     // First pull with the whole school: nothing to drop. Otherwise drop first and
     // note the campus after, so a pull cut short in between drops again next time.
     final drop = marker != null || campus.isNotEmpty;
@@ -138,7 +143,7 @@ class SyncPuller {
       tenantId: membership.schoolId,
       entityType: campusScopeMarkerEntityType,
       entityId: membership.id,
-      payload: {'campus': campus},
+      payload: {'campus': campus, 'layout': layout},
       isDirty: false,
     );
     return drop;

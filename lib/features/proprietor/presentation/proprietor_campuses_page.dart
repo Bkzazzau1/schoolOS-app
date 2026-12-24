@@ -140,8 +140,8 @@ class _ProprietorCampusesPageState extends State<ProprietorCampusesPage> with Sy
                         _Kpi('Campuses', '${data.campuses.length}', 'From your sections'),
                         _Kpi('Sections', '${data.sections}', '${data.classes} classes'),
                         _Kpi('Staff', '${data.staff}', data.unassignedStaff == 0
-                            ? 'All placed in a section'
-                            : '${data.unassignedStaff} not in any section'),
+                            ? 'All placed on a campus'
+                            : '${data.unassignedStaff} on no campus yet'),
                       ],
                     ),
                     const SizedBox(height: 18),

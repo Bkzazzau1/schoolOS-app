@@ -423,6 +423,7 @@ class AdministratorAcademicsSnapshot {
     required this.batches,
     this.campuses = const [],
     this.campusScope,
+    this.classCampuses = const {},
   });
 
   final List<AdministratorAcademicSession> sessions;
@@ -439,6 +440,9 @@ class AdministratorAcademicsSnapshot {
   /// The one campus the owner limited this person to, or null for the whole school. Classes are
   /// already only this campus's then, and a class they create or change stays on it.
   final String? campusScope;
+
+  /// Each class's campus (by class id): its own, or else its section's ('' for neither).
+  final Map<String, String> classCampuses;
 
   /// The campus's name, or '' for no campus (or one no longer on this device).
   String campusName(String campusId) =>

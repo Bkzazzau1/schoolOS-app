@@ -111,6 +111,38 @@ void main() {
     });
   });
 
+  test('a staff member with no campus of their own is on the campus of the section they work in', () async {
+    await db.upsertLocalRecord(
+      tenantId: school,
+      entityType: campusScopeSectionEntityType,
+      entityId: 'SEC-1',
+      payload: {'id': 'SEC-1', 'name': 'Secondary', 'stage': 'Secondary', 'campusId': north},
+      serverVersion: 1,
+    );
+    await limit(admin, north);
+    final limited = await (await staffFor(admin)).load();
+    expect(limited.staff.map((s) => s.id), ['STAFF-N', 'STAFF-X']);
+    final whole = await (await staffFor(owner)).load();
+    expect(whole.staffCampuses, {'STAFF-N': north, 'STAFF-S': south, 'STAFF-X': north});
+  });
+
+  test('a staff member may name their section by its stage, while that stage is on one campus', () async {
+    Future<void> section(String id, String name, String campusId) => db.upsertLocalRecord(
+          tenantId: school,
+          entityType: campusScopeSectionEntityType,
+          entityId: id,
+          payload: {'id': id, 'name': name, 'stage': 'Secondary', 'campusId': campusId},
+          serverVersion: 1,
+        );
+    // STAFF-X typed "Secondary"; the section is called "Secondary School".
+    await section('SEC-1', 'Secondary School', north);
+    await limit(admin, north);
+    expect((await (await staffFor(admin)).load()).staff.map((s) => s.id), ['STAFF-N', 'STAFF-X']);
+    // A second Secondary section on another campus: "Secondary" could mean either, so it is neither.
+    await section('SEC-2', 'Secondary Annex', south);
+    expect((await (await staffFor(admin)).load()).staff.map((s) => s.id), ['STAFF-N']);
+  });
+
   group('placing staff on a campus', () {
     test('the owner moves a staff member and the change is queued for the server', () async {
       await (await staffFor(owner)).setCampus(staffId: 'STAFF-X', campusId: south);

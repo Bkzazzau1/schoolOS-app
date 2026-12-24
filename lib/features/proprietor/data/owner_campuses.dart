@@ -1,3 +1,4 @@
+import '../../../core/tenancy/campus_scope.dart';
 import '../../administrator/domain/administrator_staff_models.dart';
 import '../domain/proprietor_structure_models.dart';
 import 'owner_staff_profile_repository.dart';
@@ -41,7 +42,8 @@ class OwnerCampuses {
   /// assigned or reassigned even before or after a campus has any others.
   final List<AcademicSection> allSections;
 
-  /// Staff whose section is not one of the school's sections, so they belong to no campus yet.
+  /// Staff on no campus yet: no campus of their own, and no section that places them on one (their
+  /// section is not one of the school's, is on no campus, or could mean sections on two campuses).
   final int unassignedStaff;
 
   int get sections => allSections.length;
@@ -60,14 +62,19 @@ OwnerCampuses buildCampuses({
     if (s.campusId.isEmpty) continue;
     byCampusId.putIfAbsent(s.campusId, () => []).add(s);
   }
-  final sectionNames = {for (final s in sections) s.name.trim().toLowerCase()};
+  // A staff member's campus is their own, or else their section's - the rule campus-limited people
+  // see by (campus_scope.dart's staffCampusResolverFrom, mirrored on the server).
+  final campusOf = staffCampusResolverFrom([
+    for (final s in sections) {'name': s.name, 'stage': s.stage, 'campusId': s.campusId},
+  ]);
+  final staffCampus = {for (final p in staff) p.id: campusOf(p.campusId, p.section)};
+  final campusIds = {for (final campus in campuses) campus.id};
 
   final views = [
     for (final campus in campuses)
       () {
         final value = byCampusId[campus.id] ?? const <AcademicSection>[];
-        final names = {for (final s in value) s.name.trim().toLowerCase()};
-        final people = [for (final p in staff) if (names.contains(p.section.trim().toLowerCase())) p];
+        final people = [for (final p in staff) if (staffCampus[p.id] == campus.id) p];
         return CampusView(
           id: campus.id,
           name: campus.name,
@@ -87,7 +94,7 @@ OwnerCampuses buildCampuses({
   return OwnerCampuses(
     campuses: views,
     allSections: sections,
-    unassignedStaff: staff.where((p) => !sectionNames.contains(p.section.trim().toLowerCase())).length,
+    unassignedStaff: staff.where((p) => !campusIds.contains(staffCampus[p.id])).length,
   );
 }
 
@@ -124,5 +131,6 @@ const campusExpansionChecklist = <(String, String)>[
 ];
 
 const campusIsolationPrinciple =
-    'Someone appointed to one campus should not automatically see or manage another. Campus scope must be enforced before '
-    'records reach the user or the AI.';
+    'Someone you limit to one campus in Jobs & Delegation sees and changes only that campus: its classes, pupils, staff and '
+    'family accounts, on every device they use. School-wide settings such as fee schedules and collection accounts stay with '
+    'the people who look after the whole school.';

@@ -66,6 +66,60 @@ bool campusVisibleTo(String? scope, Object? campusId) =>
 /// How a class name is compared: class names are unique in a school with case ignored.
 String campusClassKey(Object? className) => '${className ?? ''}'.trim().toLowerCase();
 
+/// Works out the campus of a class or staff record from its own campus and its section: its own
+/// campus when it has one, or else the campus of its section. '' for neither.
+typedef CampusResolver = String Function(Object? ownCampusId, Object? section);
+
+/// key -> campus for every key whose entries all name the same campus ('' counts as a campus of its
+/// own, so a key split between a campus and none has no campus).
+Map<String, String> _oneCampusEach(Iterable<(String, String)> pairs) {
+  final found = <String, Set<String>>{};
+  for (final (key, campusId) in pairs) {
+    if (key.isNotEmpty) found.putIfAbsent(key, () => {}).add(campusId);
+  }
+  return {
+    for (final entry in found.entries)
+      if (entry.value.length == 1) entry.key: entry.value.single,
+  };
+}
+
+/// A resolver from the school's sections (each a map with `name`, `stage` and `campusId`), matching a
+/// record's section against the given section [fields].
+CampusResolver _resolverFrom(Iterable<Map<String, Object?>> sections, List<String> fields) {
+  final bySection = _oneCampusEach([
+    for (final section in sections)
+      for (final field in fields) (campusClassKey(section[field]), '${section['campusId'] ?? ''}'),
+  ]);
+  return (ownCampusId, section) {
+    final own = '${ownCampusId ?? ''}';
+    return own.isNotEmpty ? own : bySection[campusClassKey(section)] ?? '';
+  };
+}
+
+Future<List<Map<String, Object?>>> _sectionsOf(LocalDatabase database, String schoolId) async => [
+      for (final record in await database.getLocalRecords(
+        tenantId: schoolId,
+        entityType: campusScopeSectionEntityType,
+      ))
+        record.payload,
+    ];
+
+/// A class's campus: its own, or else its stage's, when every section of that stage is on one
+/// campus (a class's `section` is its stage). Mirrors `apps.owner.jobs.campus.effective_class_campus`.
+Future<CampusResolver> classCampusResolverFor(LocalDatabase database, String schoolId) async =>
+    _resolverFrom(await _sectionsOf(database, schoolId), const ['stage']);
+
+/// A staff record's campus: its own `campusId`, or else the campus of the section it names. The
+/// staff form's "Section or work area" is typed freely, so it may name a section ("Primary School")
+/// or its stage ("Primary"): either counts, when every section it could mean is on one campus.
+/// Mirrors `apps.owner.jobs.campus.staff_campus`.
+CampusResolver staffCampusResolverFrom(Iterable<Map<String, Object?>> sections) =>
+    _resolverFrom(sections, const ['name', 'stage']);
+
+/// [staffCampusResolverFrom] over the sections stored on this device.
+Future<CampusResolver> staffCampusResolverFor(LocalDatabase database, String schoolId) async =>
+    staffCampusResolverFrom(await _sectionsOf(database, schoolId));
+
 /// Whether records naming a class are this membership's to see, or null when they have the whole
 /// school. A class not yet placed on any campus is nobody's campus: only the whole school sees it.
 /// Mirrors `apps.owner.jobs.campus.sees_class` - keep both in sync.
@@ -79,9 +133,11 @@ Future<bool Function(Object? className)?> campusClassFilterFor(
     tenantId: membership.schoolId,
     entityType: campusScopeClassEntityType,
   );
+  final campusOf = await classCampusResolverFor(database, membership.schoolId);
   final onCampus = <String>{
     for (final record in classes)
-      if (record.payload['campusId'] == campusId) campusClassKey(record.payload['name']),
+      if (campusOf(record.payload['campusId'], record.payload['section']) == campusId)
+        campusClassKey(record.payload['name']),
   }..remove('');
   return (className) => onCampus.contains(campusClassKey(className));
 }

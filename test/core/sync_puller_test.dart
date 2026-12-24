@@ -359,6 +359,31 @@ void main() {
       },
     );
 
+    test('a class or staff member moved onto the campus starts the device afresh', () async {
+      FakeServer withLayout(String layout) => FakeServer(
+        (r) async => jsonResponse({
+          'records': [],
+          'cursor': 30,
+          'hasMore': false,
+          'campus': 'campus-north',
+          'campusLayout': layout,
+        }),
+      );
+      await puller(withLayout('L1')).pull(teacher);
+      await seed('student', 'S-1');
+      final same = withLayout('L1');
+      await puller(same).pull(teacher);
+      expect(same.requests.length, 1);
+      expect(await local('student', 'S-1'), isNotNull);
+
+      final moved = withLayout('L2');
+      await puller(moved).pull(teacher);
+      expect(moved.requests.map((r) => r.url.queryParameters['since']).toList(), ['30', '0']);
+      expect(await local('student', 'S-1'), isNull);
+      final marker = (await local(campusScopeMarkerEntityType, teacher.id))!;
+      expect(marker.payload, {'campus': 'campus-north', 'layout': 'L2'});
+    });
+
     test('given the whole school back, the device starts afresh too', () async {
       await store.upsertLocalRecord(
         tenantId: teacher.schoolId,

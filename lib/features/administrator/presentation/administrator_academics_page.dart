@@ -674,13 +674,13 @@ class _AdministratorAcademicsPageState extends State<AdministratorAcademicsPage>
                       decoration: InputDecoration(
                         labelText: 'Campus',
                         helperText: ownCampus == null
-                            ? 'Staff limited to one campus see only that campus\'s classes and pupils.'
+                            ? 'Staff limited to one campus see only that campus\'s classes and pupils. "Same as its section" follows the campus its section is on.'
                             : 'You look after this campus only, so your classes stay on it.',
                         helperMaxLines: 2,
                       ),
                       items: [
                         if (ownCampus == null)
-                          const DropdownMenuItem(value: '', child: Text('Not on a campus yet')),
+                          const DropdownMenuItem(value: '', child: Text('Same as its section')),
                         if (keepsUnlistedCampus)
                           DropdownMenuItem(value: campusId, child: const Text('Campus not on this device')),
                         for (final campus in campusChoices)
@@ -990,9 +990,11 @@ class _AdministratorAcademicsPageState extends State<AdministratorAcademicsPage>
     AdministratorAcademicClass item,
   ) {
     if (snapshot.campuses.length < 2) return '';
-    if (item.campusId.isEmpty) return ' · No campus yet';
-    final name = snapshot.campusName(item.campusId);
-    return name.isEmpty ? '' : ' · $name';
+    final campusId = snapshot.classCampuses[item.id] ?? item.campusId;
+    if (campusId.isEmpty) return ' · No campus yet';
+    final name = snapshot.campusName(campusId);
+    if (name.isEmpty) return '';
+    return item.campusId.isEmpty ? ' · $name (from its section)' : ' · $name';
   }
 
   String _nextClassLabel(

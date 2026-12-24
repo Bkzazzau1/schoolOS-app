@@ -118,6 +118,9 @@ class ProprietorWorkspacePage extends StatefulWidget {
 class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with SyncRefresh<ProprietorWorkspacePage>, AccessAware<ProprietorWorkspacePage> {
   int _pendingSyncCount = 0;
   String _activeModule = 'overview';
+
+  /// Where Jobs & Delegation's back button returns to: Settings, or Staff & HR when opened from there.
+  String _jobsBackTo = 'settings';
   late final ConcessionRepository _concessionRepository;
   late final ProprietorStructureRepository _structureRepository;
 
@@ -692,6 +695,14 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
       setState(() => _activeModule = 'overview');
       return;
     }
+    if (key == 'jobs') {
+      // Jobs & Delegation has no menu item of its own (Settings opens it too).
+      setState(() {
+        _jobsBackTo = 'staff';
+        _activeModule = 'jobs';
+      });
+      return;
+    }
     _selectModule(key);
   }
 
@@ -721,11 +732,15 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
           repository: JobAssignmentRepository(
             database: widget.localDatabase, session: widget.schoolSession),
           onChanged: _refreshPendingCount,
-          onBack: () => setState(() => _activeModule = 'settings'),
+          onBack: () => setState(() => _activeModule = _jobsBackTo),
+          backLabel: _jobsBackTo == 'staff' ? 'Back to Staff & HR' : 'Back to Settings',
           onManageStructure: () => setState(() => _activeModule = 'structure'),
         ),
       'settings' => OwnerSettingsPage(
-          onOpenJobs: () => setState(() => _activeModule = 'jobs'),
+          onOpenJobs: () => setState(() {
+            _jobsBackTo = 'settings';
+            _activeModule = 'jobs';
+          }),
         ),
       'finance' => ProprietorFinancePage(
           repository: _financeOverviewRepository(),

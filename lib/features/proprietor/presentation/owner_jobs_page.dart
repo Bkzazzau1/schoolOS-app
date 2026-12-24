@@ -13,13 +13,17 @@ class OwnerJobsPage extends StatefulWidget {
     required this.repository,
     required this.onChanged,
     this.onBack,
+    this.backLabel = 'Back to Settings',
     this.onManageStructure,
   });
   final JobAssignmentRepository repository;
   final VoidCallback onChanged;
 
-  /// Reached from Settings rather than its own menu item, so this shows a way back there.
+  /// Reached from Settings or Staff & HR rather than its own menu item, so this shows a way back.
   final VoidCallback? onBack;
+
+  /// Names where [onBack] returns to.
+  final String backLabel;
 
   /// Opens Structure & Leadership, where sections are actually created - offered
   /// when there are none yet to choose from below.
@@ -217,7 +221,7 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
                   OutlinedButton.icon(
                     onPressed: widget.onBack,
                     icon: const Icon(Icons.arrow_back_rounded),
-                    label: const Text('Back to Settings'),
+                    label: Text(widget.backLabel),
                   ),
               ],
             ),
@@ -230,7 +234,7 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
               child: Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
-                  'Assignments are saved on this device and queued for sync. Invitation delivery and account activation are not connected yet. Saving here does not send an email or grant account access.',
+                  'Assignments are saved on this device and sent to the school server. A job for a staff member who already signs in takes effect at once; for anyone else it waits until they have a staff login. Saving here does not send an email.',
                 ),
               ),
             ),
@@ -371,7 +375,7 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
                 labelText: 'Assignment scope',
                 helperText: !_multiCampus
                     ? null
-                    : 'Someone given one campus, or a section on one, sees only that campus\'s classes, pupils and attendance.',
+                    : 'Someone given one campus, or a section on one, sees and changes only that campus: its classes, pupils, staff and family accounts.',
                 helperMaxLines: 3,
               ),
               items: [

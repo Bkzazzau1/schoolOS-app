@@ -30,12 +30,17 @@ class _AdministratorStaffPageState extends State<AdministratorStaffPage> {
   List<AdministratorStaffRecord> _staff = const [];
   AdministratorStaffPermissions? _permissions;
   Map<String, String> _campuses = const {};
+  Map<String, String> _staffCampuses = const {};
   bool _canPlaceOnCampus = false;
 
-  /// Campus details show only in a school with two or more campuses.
-  String? _campusOf(AdministratorStaffRecord record) => _campuses.length < 2
-      ? null
-      : _campuses[record.campusId] ?? 'No campus yet';
+  /// Campus details show only in a school with two or more campuses. A staff member with no campus
+  /// of their own is on their section's.
+  String? _campusOf(AdministratorStaffRecord record) {
+    if (_campuses.length < 2) return null;
+    final name = _campuses[_staffCampuses[record.id] ?? record.campusId];
+    if (name == null) return 'No campus yet';
+    return record.campusId.isEmpty ? '$name (from their section)' : name;
+  }
 
   @override
   void initState() {
@@ -55,6 +60,7 @@ class _AdministratorStaffPageState extends State<AdministratorStaffPage> {
         _staff = snapshot.staff;
         _permissions = snapshot.permissions;
         _campuses = snapshot.campuses;
+        _staffCampuses = snapshot.staffCampuses;
         _canPlaceOnCampus = snapshot.canPlaceOnCampus;
         _loading = false;
       });
@@ -164,7 +170,7 @@ class _AdministratorStaffPageState extends State<AdministratorStaffPage> {
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Campus'),
                   items: [
-                    const DropdownMenuItem(value: '', child: Text('No campus yet')),
+                    const DropdownMenuItem(value: '', child: Text('Same as their section')),
                     for (final campus in _campuses.entries)
                       DropdownMenuItem(value: campus.key, child: Text(campus.value)),
                   ],
@@ -173,7 +179,8 @@ class _AdministratorStaffPageState extends State<AdministratorStaffPage> {
                 const SizedBox(height: 12),
                 const Text(
                   'Staff on a campus are seen by the people you put in charge of that campus. '
-                  'Staff on no campus are seen only by people who look after the whole school.',
+                  '"Same as their section" follows the campus of the section they work in; staff '
+                  'on no campus are seen only by people who look after the whole school.',
                 ),
               ],
             ),
