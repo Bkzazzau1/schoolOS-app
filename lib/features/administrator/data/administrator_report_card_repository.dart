@@ -236,5 +236,7 @@ class AdministratorReportCardRepository {
         'reviewedAt': card.reviewedAt,
         'releasedAt': card.releasedAt,
         'version': card.version,
+        'session': card.session,
+        if (card.gradingKey case final key?) 'gradingKey': [for (final (grade, from) in key) {'grade': grade, 'from': from}],
       };
 }

@@ -60,6 +60,7 @@ const administratorNavigation = <AdministratorNavItem>[
   AdministratorNavItem(key: 'timetable', label: 'Timetable & Scheduling'),
   AdministratorNavItem(key: 'assessment-release', label: 'Assessment Release'),
   AdministratorNavItem(key: 'report-cards', label: 'Report Cards'),
+  AdministratorNavItem(key: 'printing', label: 'SkulGen Print'),
   AdministratorNavItem(key: 'staff', label: 'Staff Records'),
   AdministratorNavItem(key: 'staff-profiles', label: 'Staff Profiles'),
   AdministratorNavItem(key: 'staff-attendance', label: 'Staff Attendance'),

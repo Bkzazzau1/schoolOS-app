@@ -11,6 +11,8 @@ import '../features/alumni/data/alumni_server_api.dart';
 import '../features/bankconnect/data/bank_connect_api.dart';
 import '../features/familyfees/data/family_fees_api.dart';
 import '../features/fingerprint/data/fingerprint_api.dart';
+import '../features/print/data/designs_api.dart';
+import '../features/print/data/print_repository.dart';
 import '../core/media/media_api.dart';
 import '../features/mandates/data/mandates_api.dart';
 import '../features/smartcollect/data/smart_collect_api.dart';
@@ -282,6 +284,8 @@ class SchoolOsApp extends StatelessWidget {
               );
             }
             if (access != null) tree = AccessScope(access: access, child: tree);
+            final printing = services.printing;
+            if (printing != null) tree = PrintScope(repository: printing, child: tree);
             final serverConfirm = services.serverConfirm;
             if (serverConfirm != null) tree = ServerConfirmScope(confirm: serverConfirm, child: tree);
             final staffServer = services.staffServer;
@@ -300,6 +304,8 @@ class SchoolOsApp extends StatelessWidget {
             if (familyFees != null) tree = FamilyFeesScope(api: familyFees, child: tree);
             final fingerprints = services.fingerprints;
             if (fingerprints != null) tree = FingerprintScope(api: fingerprints, child: tree);
+            final designs = services.designs;
+            if (designs != null) tree = DesignsScope(api: designs, child: tree);
             final transferVerifyAssociations = services.transferVerifyAssociations;
             if (transferVerifyAssociations != null) {
               tree = TransferVerifyAssociationsScope(api: transferVerifyAssociations, child: tree);

@@ -1,0 +1,1513 @@
+{
+ "note": "Made by the server's apps/designs/format.py normalize(): regenerate when it changes.",
+ "cases": [
+  {
+   "name": "not a design",
+   "input": "not a design",
+   "refused": true
+  },
+  {
+   "name": "an unknown top-level key",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {},
+    "extra": 1
+   },
+   "refused": true
+  },
+  {
+   "name": "format true",
+   "input": {
+    "format": true,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {}
+   },
+   "refused": true
+  },
+  {
+   "name": "format as text",
+   "input": {
+    "format": "1",
+    "product": "report_card",
+    "template": "classic",
+    "settings": {}
+   },
+   "refused": true
+  },
+  {
+   "name": "format 1.0 is 1",
+   "input": {
+    "format": 1.0,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {}
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "another product",
+   "input": {
+    "format": 1,
+    "product": "exam_sheet",
+    "template": "classic",
+    "settings": {}
+   },
+   "refused": true
+  },
+  {
+   "name": "settings a list",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": []
+   },
+   "refused": true
+  },
+  {
+   "name": "no settings at all",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "clean"
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "clean",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "a colour name",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": "red"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a short colour",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": "#12345"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a colour with a new line",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": "#0B5D3B\n"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "colours in small letters",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": "#0b5d3b",
+     "accentColour": "#a8f0c8"
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": "#0B5D3B",
+     "accentColour": "#A8F0C8",
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "colours left to the school",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "a mark id with a new line",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "signatures": [
+      {
+       "markId": "head\n",
+       "caption": "Head"
+      }
+     ]
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a switch as text",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "header": {
+      "logo": "yes"
+     }
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "switches not a set",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "header": true
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "some switches",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "header": {
+      "motto": true
+     },
+     "show": {
+      "photo": false
+     }
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": true,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": false,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "an unknown watermark",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "watermark": "FAKE"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "every watermark",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "watermark": "schoolName"
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "schoolName",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "an empty title",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": ""
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a title too long",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a title just long enough",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "an empty label",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "labels": {
+      "ca": ""
+     }
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "an unknown label",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "labels": {
+      "score": "Score"
+     }
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "some labels",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "labels": {
+      "ca": "C.A.",
+      "teacherComment": "Form master's remark"
+     }
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "C.A.",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Form master's remark",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "an unknown order",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "subjectOrder": "byScore"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "alphabetical",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "subjectOrder": "alphabetical"
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "alphabetical",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "a subject twice ignoring case",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "subjectsFirst": [
+      "Mathematics",
+      "mathematics"
+     ]
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a Yoruba subject twice ignoring case",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "subjectsFirst": [
+      "Ọmọ",
+      "ọmọ"
+     ]
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "too many subjects first",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "subjectsFirst": [
+      "Subject 0",
+      "Subject 1",
+      "Subject 2",
+      "Subject 3",
+      "Subject 4",
+      "Subject 5",
+      "Subject 6",
+      "Subject 7",
+      "Subject 8",
+      "Subject 9",
+      "Subject 10",
+      "Subject 11",
+      "Subject 12",
+      "Subject 13",
+      "Subject 14",
+      "Subject 15",
+      "Subject 16",
+      "Subject 17",
+      "Subject 18",
+      "Subject 19",
+      "Subject 20",
+      "Subject 21",
+      "Subject 22",
+      "Subject 23",
+      "Subject 24",
+      "Subject 25",
+      "Subject 26",
+      "Subject 27",
+      "Subject 28",
+      "Subject 29",
+      "Subject 30"
+     ]
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "thirty subjects first",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "subjectsFirst": [
+      "Subject 0",
+      "Subject 1",
+      "Subject 2",
+      "Subject 3",
+      "Subject 4",
+      "Subject 5",
+      "Subject 6",
+      "Subject 7",
+      "Subject 8",
+      "Subject 9",
+      "Subject 10",
+      "Subject 11",
+      "Subject 12",
+      "Subject 13",
+      "Subject 14",
+      "Subject 15",
+      "Subject 16",
+      "Subject 17",
+      "Subject 18",
+      "Subject 19",
+      "Subject 20",
+      "Subject 21",
+      "Subject 22",
+      "Subject 23",
+      "Subject 24",
+      "Subject 25",
+      "Subject 26",
+      "Subject 27",
+      "Subject 28",
+      "Subject 29"
+     ]
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [
+      "Subject 0",
+      "Subject 1",
+      "Subject 2",
+      "Subject 3",
+      "Subject 4",
+      "Subject 5",
+      "Subject 6",
+      "Subject 7",
+      "Subject 8",
+      "Subject 9",
+      "Subject 10",
+      "Subject 11",
+      "Subject 12",
+      "Subject 13",
+      "Subject 14",
+      "Subject 15",
+      "Subject 16",
+      "Subject 17",
+      "Subject 18",
+      "Subject 19",
+      "Subject 20",
+      "Subject 21",
+      "Subject 22",
+      "Subject 23",
+      "Subject 24",
+      "Subject 25",
+      "Subject 26",
+      "Subject 27",
+      "Subject 28",
+      "Subject 29"
+     ],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "four signatures",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "signatures": [
+      {
+       "markId": "m0",
+       "caption": "Head"
+      },
+      {
+       "markId": "m1",
+       "caption": "Head"
+      },
+      {
+       "markId": "m2",
+       "caption": "Head"
+      },
+      {
+       "markId": "m3",
+       "caption": "Head"
+      }
+     ]
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "the same signature twice",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "signatures": [
+      {
+       "markId": "head",
+       "caption": "Head"
+      },
+      {
+       "markId": "head",
+       "caption": "Again"
+      }
+     ]
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a signature without a caption",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "signatures": [
+      {
+       "markId": "head"
+      }
+     ]
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a signature with extra keys",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "signatures": [
+      {
+       "markId": "head",
+       "caption": "Head",
+       "x": 1,
+       "y": 2
+      }
+     ]
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a mark id in capitals",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "signatures": [
+      {
+       "markId": "Head",
+       "caption": "Head"
+      }
+     ]
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "three signatures",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "signatures": [
+      {
+       "markId": "principal",
+       "caption": " Principal "
+      },
+      {
+       "markId": "school-stamp",
+       "caption": "Stamp"
+      },
+      {
+       "markId": "c9",
+       "caption": "Bursar"
+      }
+     ]
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [
+      {
+       "markId": "principal",
+       "caption": "Principal"
+      },
+      {
+       "markId": "school-stamp",
+       "caption": "Stamp"
+      },
+      {
+       "markId": "c9",
+       "caption": "Bursar"
+      }
+     ],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "a footer of three lines",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "footer": "one\ntwo\nthree"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a footer of two lines",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "footer": " Next term begins   Monday. \r\n Fees at the bursary only. "
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": "Next term begins Monday.\nFees at the bursary only."
+    }
+   }
+  },
+  {
+   "name": "a title over two lines",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "Report\nCard"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "text is tidied",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "  Ƙimar   ɗalibi  ",
+     "labels": {
+      "exam": "Ìdánwò ọdún"
+     },
+     "footer": " a  b \n c "
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Ƙimar ɗalibi",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Ìdánwò ọdún",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": "a b\nc"
+    }
+   }
+  },
+  {
+   "name": "no-break spaces are spaces",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "Report  Card"
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "a tab is a space",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "Report\tCard"
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "a bell cannot be printed",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "Report\u0007Card"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a vertical tab breaks a line",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "Report\u000bCard"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "tone marks count as letters",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́"
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "tone marks too long",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́ọ́"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "pictures of faces count once",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "pictures of faces too long",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a title that is not text",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "title": 7
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "a footer left empty",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "footer": null
+    }
+   },
+   "output": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "mainColour": null,
+     "accentColour": null,
+     "title": "Report Card",
+     "header": {
+      "logo": true,
+      "motto": false,
+      "address": false,
+      "contacts": false
+     },
+     "watermark": "none",
+     "show": {
+      "admissionNumber": true,
+      "position": true,
+      "attendance": true,
+      "photo": true,
+      "gradingKey": true
+     },
+     "labels": {
+      "subject": "Subject",
+      "ca": "CA",
+      "exam": "Exam",
+      "total": "Total",
+      "grade": "Grade",
+      "position": "Position",
+      "attendance": "Attendance",
+      "average": "Average",
+      "teacherComment": "Class teacher's comment",
+      "headComment": "Head's comment"
+     },
+     "subjectOrder": "asCompiled",
+     "subjectsFirst": [],
+     "signatures": [],
+     "footer": ""
+    }
+   }
+  },
+  {
+   "name": "an unknown setting",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "classic",
+    "settings": {
+     "fontSize": 6
+    }
+   },
+   "refused": true
+  },
+  {
+   "name": "an unknown template",
+   "input": {
+    "format": 1,
+    "product": "report_card",
+    "template": "freehand",
+    "settings": {}
+   },
+   "refused": true
+  }
+ ]
+}

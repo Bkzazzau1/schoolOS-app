@@ -65,6 +65,15 @@ class ApiClient {
     throw const ApiOfflineException('The file could not be downloaded.');
   }
 
+  /// A file the server makes from what is sent (a design's PDF preview): JSON in, the file's bytes out. Signed in
+  /// and refused exactly like every other call.
+  Future<List<int>> postBytes(String path, {Object? body, Map<String, String>? query}) async {
+    final response = await _exchange('POST', path, query: query, body: body ?? const {}, accept: '*/*');
+    if (response.statusCode >= 200 && response.statusCode < 300) return response.bodyBytes;
+    _decode(response); // throws the server's own words
+    throw const ApiOfflineException('The file could not be made.');
+  }
+
   /// PUTs raw bytes rather than JSON - local/dev media storage's own direct-upload address only. Object storage
   /// is written to straight from the device with its own address and no bearer token at all; this client is
   /// never involved in that call - see MediaUploadQueue.

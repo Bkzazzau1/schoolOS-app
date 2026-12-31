@@ -1,4 +1,6 @@
 import '../../fingerprint/presentation/fingerprint_page.dart';
+import '../../print/data/print_repository.dart';
+import '../../print/presentation/print_page.dart';
 import '../../staff_clock/presentation/staff_clock_button.dart';
 import '../../../core/appearance/school_colors.dart';
 import '../../account/presentation/account_menu_button.dart';
@@ -367,6 +369,13 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
           membership: widget.membership,
           onChanged: _refreshPendingCount,
         );
+      case 'printing':
+        return PrintPage.of(
+          context,
+          membership: widget.membership,
+          repository: PrintScope.maybeOf(context) ??
+              PrintRepository(database: widget.localDatabase, confirm: ServerConfirmScope.maybeOf(context)),
+        );
       case 'staff':
         return AdministratorStaffPage(
           schoolName: widget.membership.schoolName,
@@ -721,6 +730,7 @@ class _AdministratorWorkspacePageState extends State<AdministratorWorkspacePage>
         'timetable' => Icons.calendar_month_outlined,
         'assessment-release' => Icons.fact_check_rounded,
         'report-cards' => Icons.assignment_ind_outlined,
+        'printing' => Icons.print_outlined,
         'staff' => Icons.badge_outlined,
         'staff-attendance' => Icons.schedule_rounded,
         'staff-profiles' => Icons.folder_shared_outlined,

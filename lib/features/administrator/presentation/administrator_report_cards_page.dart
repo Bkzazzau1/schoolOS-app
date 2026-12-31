@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../core/media/media_api.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../billing/presentation/premium_capability_notice.dart';
+import '../../print/data/designs_api.dart';
+import '../../print/data/print_repository.dart';
 import '../data/administrator_academics_repository.dart';
 import '../data/administrator_report_card_repository.dart';
 import '../domain/administrator_academics_models.dart';
 import '../domain/report_card_models.dart';
+import 'pdf_printer.dart';
 import 'report_card_pdf_button.dart';
-import 'student_passport.dart';
 
 class AdministratorReportCardsPage extends StatefulWidget {
   const AdministratorReportCardsPage({
@@ -64,14 +66,17 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
 
   Future<void> _print(ReportCard card) async {
     setState(() => _printing = card.id);
-    final passport = await loadPassportForPrint(
+    final bytes = await reportCardPdfBytes(
+      card: card,
+      schoolName: widget.schoolName,
       membership: widget.membership,
-      api: MediaScope.maybeOf(context),
-      studentCode: card.studentId,
+      designs: DesignsScope.maybeOf(context),
+      repository: PrintScope.maybeOf(context),
+      media: MediaScope.maybeOf(context),
     );
     if (!mounted) return;
     setState(() => _printing = null);
-    await printReportCard(card, schoolName: widget.schoolName, passport: passport);
+    await printPdfBytes(bytes, reportCardFileName(card));
   }
 
   Future<void> _compile() async {

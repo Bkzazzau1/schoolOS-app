@@ -80,6 +80,7 @@ void main() {
       'Proprietor AI',
       'Structure & Leadership',
       'School Appearance',
+      'SkulGen Print',
       'Access & Activities',
       'Settings',
     ];

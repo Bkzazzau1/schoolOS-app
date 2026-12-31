@@ -66,7 +66,7 @@ void main() {
   });
 
   test('administrator workspace exposes every real website destination', () {
-    expect(administratorNavigation, hasLength(21));
+    expect(administratorNavigation, hasLength(22));
     expect(
       administratorNavigation.map((item) => item.label).toList(),
       [
@@ -80,6 +80,7 @@ void main() {
         'Timetable & Scheduling',
         'Assessment Release',
         'Report Cards',
+        'SkulGen Print',
         'Staff Records',
         'Staff Profiles',
         'Staff Attendance',

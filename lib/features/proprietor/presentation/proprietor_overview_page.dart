@@ -1198,6 +1198,7 @@ String _moduleTitle(String moduleKey) {
     'ai' => 'Proprietor AI',
     'structure' => 'Structure & Leadership',
     'appearance' => 'School Appearance',
+    'printing' => 'SkulGen Print',
     _ => 'Proprietor module',
   };
 }

@@ -26,6 +26,8 @@ import '../features/alumni/data/alumni_server_api.dart';
 import '../features/bankconnect/data/bank_connect_api.dart';
 import '../features/familyfees/data/family_fees_api.dart';
 import '../features/fingerprint/data/fingerprint_api.dart';
+import '../features/print/data/designs_api.dart';
+import '../features/print/data/print_repository.dart';
 import '../features/mandates/data/mandates_api.dart';
 import '../features/smartcollect/data/smart_collect_api.dart';
 import '../features/billing/data/billing_repository.dart';
@@ -48,6 +50,7 @@ class AppServices {
     required this.schoolAppearance,
     required this.mediaQueue,
     required this.apiConfig,
+    this.printing,
     this.auth,
     this.organizations,
     this.billing,
@@ -66,6 +69,7 @@ class AppServices {
     this.mediaApi,
     this.familyFees,
     this.fingerprints,
+    this.designs,
     this.transferVerifyAssociations,
     this.transferVerifyNetwork,
     this.serverConfirm,
@@ -74,6 +78,10 @@ class AppServices {
   });
 
   final LocalDatabase localDatabase;
+
+  /// SkulGen Print's records on this device: the brand kit and designs, for the Print screens and for printing.
+  /// Always set by the app itself; screens make their own when it is missing.
+  final PrintRepository? printing;
   final SchoolSessionController schoolSession;
   final SchoolAppearanceController schoolAppearance;
 
@@ -126,6 +134,9 @@ class AppServices {
 
   /// The school's registered fingerprints, for its fingerprint readers. Online only.
   final FingerprintApi? fingerprints;
+
+  /// SkulGen Print on the server: checking and publishing designs, previews and official PDFs. Online only.
+  final DesignsApi? designs;
   final TransferVerifyAssociationsApi? transferVerifyAssociations;
   final TransferVerifyNetworkApi? transferVerifyNetwork;
   final ServerConfirm? serverConfirm;
@@ -217,6 +228,7 @@ class AppServices {
     MediaApi? mediaApi;
     FamilyFeesApi? familyFees;
     FingerprintApi? fingerprints;
+    DesignsApi? designs;
     TransferVerifyAssociationsApi? transferVerifyAssociations;
     TransferVerifyNetworkApi? transferVerifyNetwork;
     ServerConfirm? serverConfirm;
@@ -282,6 +294,7 @@ class AppServices {
       mediaQueue.api = mediaApi;
       familyFees = FamilyFeesApi(api: api);
       fingerprints = FingerprintApi(api: api);
+      designs = DesignsApi(api: api);
       transferVerifyAssociations = TransferVerifyAssociationsApi(api: api);
       transferVerifyNetwork = TransferVerifyNetworkApi(api: api);
       access = AccessController(api: api, store: localDatabase);
@@ -312,6 +325,7 @@ class AppServices {
 
     final services = AppServices._(
       localDatabase: localDatabase,
+      printing: PrintRepository(database: localDatabase, confirm: serverConfirm),
       schoolSession: schoolSession,
       schoolAppearance: schoolAppearance,
       mediaQueue: mediaQueue,
@@ -334,6 +348,7 @@ class AppServices {
       mediaApi: mediaApi,
       familyFees: familyFees,
       fingerprints: fingerprints,
+      designs: designs,
       transferVerifyAssociations: transferVerifyAssociations,
       transferVerifyNetwork: transferVerifyNetwork,
       serverConfirm: serverConfirm,

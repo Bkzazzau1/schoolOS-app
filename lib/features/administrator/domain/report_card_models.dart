@@ -136,6 +136,8 @@ class ReportCard {
     this.version = 1,
     this.pendingSync = false,
     this.serverVersion,
+    this.session = '',
+    this.gradingKey,
   });
 
   final String id;
@@ -170,6 +172,13 @@ class ReportCard {
   final int version;
   final bool pendingSync;
   final int? serverVersion;
+
+  /// The session's name ("2026/2027"). Empty on a card synced before the server sent it.
+  final String session;
+
+  /// The grades and the lowest mark of each the card was graded with, highest first; null on a card synced before
+  /// the server sent it.
+  final List<(String, int)>? gradingKey;
 
   bool get hasEvidence => overallAverage != null;
   bool get isSecondary => section.trim().toLowerCase() == 'secondary';
@@ -213,6 +222,8 @@ class ReportCard {
         version: version ?? this.version,
         pendingSync: pendingSync ?? this.pendingSync,
         serverVersion: serverVersion ?? this.serverVersion,
+        session: session,
+        gradingKey: gradingKey,
       );
 
   factory ReportCard.fromJson(Map<String, dynamic> json) {
@@ -248,7 +259,18 @@ class ReportCard {
       reviewedAt: json['reviewedAt'] as String?,
       releasedAt: json['releasedAt'] as String?,
       version: (json['version'] as num?)?.toInt() ?? 1,
+      session: json['session'] as String? ?? '',
+      gradingKey: _gradingKey(json['gradingKey']),
     );
+  }
+
+  static List<(String, int)>? _gradingKey(Object? value) {
+    if (value is! List) return null;
+    final key = [
+      for (final item in value.whereType<Map>())
+        if (item['grade'] is String && item['from'] is num) (item['grade'] as String, (item['from'] as num).toInt()),
+    ];
+    return key.isEmpty ? null : key;
   }
 }
 

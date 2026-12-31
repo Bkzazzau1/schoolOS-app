@@ -14,6 +14,8 @@ import '../../billing/presentation/school_plan_notice.dart';
 import '../../transferverify/data/bad_debt_classification_repository.dart';
 import '../../transferverify/presentation/bad_debt_classification_page.dart';
 import 'owner_access_page.dart';
+import '../../print/data/print_repository.dart';
+import '../../print/presentation/print_page.dart';
 import 'proprietor_subscription_page.dart';
 import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
@@ -139,6 +141,7 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
     _OwnerNavItem('ai', 'Proprietor AI', Icons.auto_awesome_rounded),
     _OwnerNavItem('structure', 'Structure & Leadership', Icons.account_tree_rounded),
     _OwnerNavItem('appearance', 'School Appearance', Icons.palette_outlined),
+    _OwnerNavItem('printing', 'SkulGen Print', Icons.print_outlined),
     _OwnerNavItem('school-life', 'School Life', Icons.celebration_outlined),
     _OwnerNavItem('fingerprint', 'Fingerprint Reader', Icons.fingerprint_rounded),
     _OwnerNavItem('access', 'Access & Activities', Icons.admin_panel_settings_outlined),
@@ -794,6 +797,12 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
           controller: widget.schoolAppearance,
           onDashboard: () => setState(() => _activeModule = 'overview'),
           onAppearanceChanged: _refreshPendingCount,
+        ),
+      'printing' => PrintPage.of(
+          context,
+          membership: widget.membership,
+          repository: PrintScope.maybeOf(context) ??
+              PrintRepository(database: widget.localDatabase, confirm: ServerConfirmScope.maybeOf(context)),
         ),
       'access' => _ownerAccess() == null
           ? const SizedBox.shrink()
