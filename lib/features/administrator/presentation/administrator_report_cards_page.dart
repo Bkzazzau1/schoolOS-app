@@ -46,6 +46,9 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
   bool _compiling = false;
   bool _compileLocked = false;
 
+  /// Finds released cards by pupil or class; empty shows the ten most recent.
+  String _releasedQuery = '';
+
   @override
   void initState() {
     super.initState();
@@ -58,7 +61,9 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
     return (cards, academics);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+        _future = _load();
+      });
 
   /// The report card being prepared for printing (its passport photograph is
   /// fetched first), so it is not opened twice.
@@ -106,6 +111,16 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
       widget.onChanged?.call();
       _reload();
     }
+  }
+
+  /// Asks why the released [card] needs correcting, says what reopening does, and takes it back.
+  Future<void> _correct(ReportCard card) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => _CorrectionDialog(card: card),
+    );
+    if (reason == null || !mounted) return;
+    await _run(() => widget.repository.reopen(card, reason));
   }
 
   void _showHistory(ReportCard card) {
@@ -251,6 +266,15 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
               ),
               const SizedBox(height: 18),
               _section(
+                title: 'Drafts · ready to submit',
+                items: cards.drafts,
+                emptyText: 'No draft report cards. Compile a class to make them.',
+                actionLabel: 'Submit',
+                onAction: (c) => _run(() => widget.repository.submit(c)),
+                enabled: (c) => c.canSubmit,
+              ),
+              const SizedBox(height: 18),
+              _section(
                 title: 'Submitted · awaiting Principal review',
                 items: cards.awaitingReview,
                 emptyText: 'No Secondary report cards are awaiting Principal review.',
@@ -265,9 +289,23 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
               ),
               const SizedBox(height: 18),
               _section(
-                title: 'Recently released',
-                items: cards.released.take(10).toList(),
-                emptyText: 'Nothing has been released yet.',
+                title: _releasedQuery.isEmpty ? 'Recently released' : 'Released',
+                items: _releasedMatching(cards.released),
+                emptyText: _releasedQuery.isEmpty ? 'Nothing has been released yet.' : 'No released card matches.',
+                actionLabel: 'Correct',
+                onAction: _correct,
+                enabled: (c) => c.canReopen,
+                header: cards.released.isEmpty
+                    ? null
+                    : TextField(
+                        key: const Key('released-search'),
+                        decoration: const InputDecoration(
+                          labelText: 'Find a released card',
+                          hintText: 'Pupil or class',
+                          prefixIcon: Icon(Icons.search),
+                        ),
+                        onChanged: (value) => setState(() => _releasedQuery = value.trim().toLowerCase()),
+                      ),
               ),
               const SizedBox(height: 18),
               const Card(
@@ -291,12 +329,22 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
     );
   }
 
+  List<ReportCard> _releasedMatching(List<ReportCard> released) {
+    if (_releasedQuery.isEmpty) return released.take(10).toList();
+    return released
+        .where((c) => '${c.studentName} ${c.className} ${c.admissionNumber}'.toLowerCase().contains(_releasedQuery))
+        .take(50)
+        .toList();
+  }
+
   Widget _section({
     required String title,
     required List<ReportCard> items,
     required String emptyText,
     String? actionLabel,
     ValueChanged<ReportCard>? onAction,
+    bool Function(ReportCard card)? enabled,
+    Widget? header,
   }) {
     return Card(
       elevation: 0,
@@ -307,6 +355,7 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
           children: [
             Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
             const SizedBox(height: 10),
+            if (header != null) ...[header, const SizedBox(height: 10)],
             if (items.isEmpty)
               Text(emptyText)
             else
@@ -338,14 +387,94 @@ class _AdministratorReportCardsPageState extends State<AdministratorReportCardsP
                       ),
                       if (actionLabel == null)
                         Chip(label: Text(reportCardStateLabel(item.state)))
+                      else if (item.pendingSync)
+                        const Chip(label: Text('Waiting to sync'))
                       else
-                        FilledButton(onPressed: () => onAction?.call(item), child: Text(actionLabel)),
+                        FilledButton(
+                          key: Key('report-card-$actionLabel-${item.id}'),
+                          onPressed: (enabled?.call(item) ?? true) ? () => onAction?.call(item) : null,
+                          child: Text(actionLabel),
+                        ),
                     ],
                   ),
                 ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Why a released card needs correcting, with what reopening it does. Returns the reason, or null when cancelled.
+class _CorrectionDialog extends StatefulWidget {
+  const _CorrectionDialog({required this.card});
+
+  final ReportCard card;
+
+  @override
+  State<_CorrectionDialog> createState() => _CorrectionDialogState();
+}
+
+class _CorrectionDialogState extends State<_CorrectionDialog> {
+  final _reason = TextEditingController();
+  String? _problem;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final why = _reason.text.trim();
+    if (why.isEmpty) {
+      setState(() => _problem = 'Say why the report card needs correcting.');
+      return;
+    }
+    Navigator.of(context).pop(why);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final card = widget.card;
+    return AlertDialog(
+      title: Text('Correct ${card.studentName}\'s report card'),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${card.className} · ${card.term}'),
+            const SizedBox(height: 12),
+            const Text('Reopening the card for correction:'),
+            const SizedBox(height: 4),
+            const Text('• makes it a draft again, to compile, submit and release when it is right;'),
+            const Text('• hides it from the pupil and their parents until it is released again;'),
+            const Text('• makes every printed copy stop being genuine: its QR check says it was replaced.'),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('correction-reason'),
+              controller: _reason,
+              autofocus: true,
+              minLines: 2,
+              maxLines: 4,
+              maxLength: AdministratorReportCardRepository.maxReopenReason,
+              decoration: InputDecoration(
+                labelText: 'Why it needs correcting',
+                hintText: 'e.g. The Mathematics exam score was entered wrongly.',
+                errorText: _problem,
+              ),
+            ),
+            Text(
+              "The reason is kept in the card's history, which the family sees once the card is released again.",
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ]),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(key: const Key('correction-confirm'), onPressed: _done, child: const Text('Reopen for correction')),
+      ],
     );
   }
 }

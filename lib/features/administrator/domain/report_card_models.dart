@@ -106,6 +106,7 @@ String reportCardEventLabel(String action) => switch (action) {
       'returned' => 'Returned by Principal',
       'released' => 'Released',
       'class_teacher_commented' => 'Class-teacher comment added',
+      'reopened' => 'Reopened for correction',
       _ => action,
     };
 
@@ -185,6 +186,9 @@ class ReportCard {
   bool get canSubmit => state == ReportCardState.draft && !pendingSync;
   bool get canPrincipalReview =>
       state == ReportCardState.submitted && isSecondary && !pendingSync;
+  /// A released card the Proprietor or Administrator may take back for correction (the server says when it may not).
+  bool get canReopen => state == ReportCardState.released && !pendingSync;
+
   bool get canRelease =>
       !pendingSync &&
       (state == ReportCardState.reviewed ||

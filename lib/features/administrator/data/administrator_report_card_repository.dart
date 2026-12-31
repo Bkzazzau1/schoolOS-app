@@ -11,11 +11,15 @@ class AdministratorReportCardPermissions {
 
 class AdministratorReportCardSnapshot {
   const AdministratorReportCardSnapshot({
+    this.drafts = const [],
     required this.awaitingReview,
     required this.awaitingRelease,
     required this.released,
     required this.permissions,
   });
+
+  /// Compiled (or reopened for correction) and not submitted yet.
+  final List<ReportCard> drafts;
 
   /// Submitted, not yet Principal-reviewed (Secondary) or ready to release
   /// directly (non-Secondary).
@@ -70,6 +74,8 @@ class AdministratorReportCardRepository {
     }
     final records = await _localDatabase.getLocalRecords(tenantId: membership.schoolId, entityType: _entityType);
     final all = records.map((r) => ReportCard.fromJson(r.payload)).toList();
+    final drafts = all.where((c) => c.state == ReportCardState.draft).toList()
+      ..sort((a, b) => '${a.className} ${a.studentName}'.compareTo('${b.className} ${b.studentName}'));
     final awaitingReview = all.where((c) => c.state == ReportCardState.submitted && c.isSecondary).toList()
       ..sort((a, b) => a.className.compareTo(b.className));
     final awaitingRelease = all.where((c) => c.canRelease).toList()
@@ -77,6 +83,7 @@ class AdministratorReportCardRepository {
     final released = all.where((c) => c.state == ReportCardState.released).toList()
       ..sort((a, b) => (b.releasedAt ?? '').compareTo(a.releasedAt ?? ''));
     return AdministratorReportCardSnapshot(
+      drafts: drafts,
       awaitingReview: awaitingReview,
       awaitingRelease: awaitingRelease,
       released: released,
@@ -138,12 +145,46 @@ class AdministratorReportCardRepository {
 
   Future<AdministratorReportCardActionResult> release(ReportCard card) => _action(card, action: 'release');
 
-  Future<AdministratorReportCardActionResult> _action(ReportCard card, {required String action}) async {
+  /// The longest reason a correction may give (the server's MAX_REOPEN_REASON).
+  static const maxReopenReason = 1000;
+
+  /// Takes a released card back for correction: it becomes a draft again, to be compiled, submitted and released
+  /// like any other. Once the school server accepts it, the pupil and their parents no longer see the card and its
+  /// printed copies stop being genuine. [reason] is kept in the card's history, which the family sees once the card
+  /// is released again.
+  Future<AdministratorReportCardActionResult> reopen(ReportCard card, String reason) {
+    final why = reason.trim();
+    if (card.state != ReportCardState.released) {
+      return Future.value(const AdministratorReportCardActionResult(
+        success: false,
+        message: 'Only a released report card is reopened for correction.',
+      ));
+    }
+    if (why.isEmpty) {
+      return Future.value(const AdministratorReportCardActionResult(
+        success: false,
+        message: 'Say why the report card needs correcting.',
+      ));
+    }
+    if (why.length > maxReopenReason) {
+      return Future.value(const AdministratorReportCardActionResult(
+        success: false,
+        message: 'The reason may be at most $maxReopenReason characters.',
+      ));
+    }
+    return _action(card, action: 'reopen', extra: {'reason': why});
+  }
+
+  Future<AdministratorReportCardActionResult> _action(
+    ReportCard card, {
+    required String action,
+    Map<String, Object?> extra = const {},
+  }) async {
     final membership = _schoolSession.requireActiveMembership();
     if (!permissionsFor(membership).canManage) {
       return const AdministratorReportCardActionResult(
         success: false,
-        message: 'Only the Proprietor or Administrator can submit or release a report card.',
+        message: 'Only the Proprietor or Administrator can submit, release or correct a report card.',
       );
     }
     final existing = await _localDatabase.getLocalRecord(
@@ -157,7 +198,11 @@ class AdministratorReportCardRepository {
         message: 'Synchronize this report card before changing its state.',
       );
     }
-    final nextState = action == 'submit' ? ReportCardState.submitted : ReportCardState.released;
+    final nextState = switch (action) {
+      'submit' => ReportCardState.submitted,
+      'reopen' => ReportCardState.draft,
+      _ => ReportCardState.released,
+    };
     final optimistic = card.copyWith(
       state: nextState,
       version: card.version + 1,
@@ -178,14 +223,18 @@ class AdministratorReportCardRepository {
       entityType: _entityType,
       entityId: card.id,
       operation: SyncOperation.update,
-      payload: {'id': card.id, 'action': action},
+      payload: {'id': card.id, 'action': action, ...extra},
       baseVersion: existing.serverVersion,
     );
     return AdministratorReportCardActionResult(
       success: true,
-      message: action == 'submit'
-          ? 'Submission queued for review.'
-          : 'Release queued. The Student and their linked Parents see it only after server acknowledgement.',
+      message: switch (action) {
+        'submit' => 'Submission queued for review.',
+        'reopen' => 'Correction queued. Once the school server accepts it, the card is a draft again: the pupil and '
+            'their parents stop seeing it and its printed copies stop being genuine. Compile, submit and release it '
+            'again when it is right.',
+        _ => 'Release queued. The Student and their linked Parents see it only after server acknowledgement.',
+      },
     );
   }
 
