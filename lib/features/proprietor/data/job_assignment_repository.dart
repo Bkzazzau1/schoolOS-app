@@ -38,10 +38,11 @@ const explicitOnlyDuties = <String>{
   'finance.mandate_prepare',
   'finance.mandate_approve',
   'finance.billing_authority',
-  // SkulGen Print orders spend the school's money with SkulGen: preparing one and approving one are each the owner's
-  // own choice to give (apps/printing/access.py).
+  // SkulGen Print orders spend the school's money with SkulGen: preparing one, approving one and paying for one are
+  // each the owner's own choice to give (apps/printing/access.py).
   'printing.order',
   'printing.approve',
+  'printing.pay',
 };
 
 Set<String> dutiesInGroup(String prefix) => assignableDuties.keys
@@ -94,6 +95,7 @@ const assignableDuties = <String, String>{
   'operations.school_life': 'School life and operations',
   'printing.order': 'Prepare SkulGen Print orders',
   'printing.approve': 'Approve SkulGen Print orders',
+  'printing.pay': 'Pay for SkulGen Print orders',
 };
 
 class JobAssignmentRepository {

@@ -6,6 +6,7 @@ void main() {
   const printDuties = {
     'printing.order': 'Prepare SkulGen Print orders',
     'printing.approve': 'Approve SkulGen Print orders',
+    'printing.pay': 'Pay for SkulGen Print orders',
   };
 
   test('the owner can give each SkulGen Print duty, and no job preset includes one', () {
@@ -18,7 +19,7 @@ void main() {
     }
   });
 
-  test('preparing an order and approving one are different duties', () {
-    expect(printDuties.keys.toSet().length, 2);
+  test('preparing, approving and paying for an order are different duties', () {
+    expect(printDuties.keys.toSet().length, 3);
   });
 }
