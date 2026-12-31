@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:schoolos_app/features/administrator/domain/report_card_models.dart';
 import 'package:schoolos_app/features/administrator/domain/report_card_pdf.dart';
 
+/// How many pages a finished PDF has, read from its own page objects.
+int _pages(Uint8List bytes) => RegExp(r'/Type\s*/Page\b(?!s)').allMatches(String.fromCharCodes(bytes)).length;
+
 ReportCard _card({
   ReportCardState state = ReportCardState.released,
   List<ReportCardSubjectLine> subjects = const [],
@@ -87,5 +90,56 @@ void main() {
       logo: Uint8List.fromList(onePixelPng),
     );
     expect(bytes.length, greaterThan(500));
+  });
+
+  test('a subject line reads its CA and exam parts from the server', () {
+    final line = ReportCardSubjectLine.fromJson(const {
+      'classSubjectId': 'cs-1', 'subject': 'Mathematics', 'percent': 77.5, 'grade': 'A', 'assessmentsIncluded': 3,
+      'caScore': 32.5, 'caMaximum': 40, 'examScore': 45, 'examMaximum': 60,
+    });
+    expect(line.hasParts, isTrue);
+    expect(line.caLabel, '32.5/40');
+    expect(line.examLabel, '45/60');
+    expect(line.totalLabel, '77.5');
+  });
+
+  test('a missing part is a dash, a real zero is a zero, and an older card has no parts', () {
+    final noExam = ReportCardSubjectLine.fromJson(const {'percent': 80, 'caScore': 80, 'caMaximum': 100});
+    expect(noExam.hasParts, isTrue);
+    expect(noExam.examLabel, '-');
+    final zero = ReportCardSubjectLine.fromJson(const {'percent': 40, 'examScore': 0, 'examMaximum': 60});
+    expect(zero.examLabel, '0/60');
+    expect(ReportCardSubjectLine.fromJson(const {'percent': 82, 'grade': 'A'}).hasParts, isFalse);
+  });
+
+  test('a card with CA and exam columns renders on one page', () async {
+    final bytes = await buildReportCardPdf(
+      card: _card(subjects: const [
+        ReportCardSubjectLine(
+          classSubjectId: 'cs-1', subject: 'Mathematics', percent: 77.5, grade: 'A', assessmentsIncluded: 3,
+          caScore: 32.5, caMaximum: 40, examScore: 45, examMaximum: 60,
+        ),
+        ReportCardSubjectLine(classSubjectId: 'cs-2', subject: 'English', percent: null, grade: '', assessmentsIncluded: 0),
+      ]),
+      schoolName: 'BrightGate Academy',
+    );
+    expect(_pages(bytes), 1);
+  });
+
+  test('many subjects and long comments carry on to another page instead of being cut off', () async {
+    final bytes = await buildReportCardPdf(
+      card: _card(
+        subjects: [
+          for (var i = 0; i < 40; i++)
+            ReportCardSubjectLine(
+              classSubjectId: 'cs-$i', subject: 'Subject $i', percent: 77, grade: 'A', assessmentsIncluded: 2,
+              caScore: 32, caMaximum: 40, examScore: 45, examMaximum: 60,
+            ),
+        ],
+        classTeacherComment: 'A steady, careful worker. ' * 60,
+      ),
+      schoolName: 'BrightGate Academy',
+    );
+    expect(_pages(bytes), greaterThan(1));
   });
 }

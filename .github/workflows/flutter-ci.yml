@@ -34,6 +34,8 @@ jobs:
         run: flutter analyze
 
       - name: Test
+        # Still runs when Analyze fails, so one never hides the other. The job fails if either does.
+        if: ${{ !cancelled() }}
         run: flutter test
 
   release-build:

@@ -745,9 +745,23 @@ class _ReportCardCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: [
-                  Expanded(child: Text(line.subject)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(line.subject),
+                        if (line.hasParts)
+                          Text(
+                            'CA ${line.caLabel} · Exam ${line.examLabel}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                      ],
+                    ),
+                  ),
                   Text(
-                    line.percent == null ? 'Not recorded' : '${line.percent!.round()}% · ${line.grade}',
+                    line.percent == null
+                        ? 'Not recorded'
+                        : '${line.hasParts ? line.totalLabel : line.percent!.round()}% · ${line.grade}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ],

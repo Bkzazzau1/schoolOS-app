@@ -19,6 +19,10 @@ class ReportCardSubjectLine {
     required this.percent,
     required this.grade,
     required this.assessmentsIncluded,
+    this.caScore,
+    this.caMaximum,
+    this.examScore,
+    this.examMaximum,
   });
 
   final String classSubjectId;
@@ -27,13 +31,41 @@ class ReportCardSubjectLine {
   final String grade;
   final int assessmentsIncluded;
 
+  /// The two parts of [percent], worked out by the server from released scores: what continuous assessment and the exam
+  /// each added, and the most each could. Null when there is no released score of that kind, and on cards compiled before
+  /// the server kept the parts.
+  final double? caScore;
+  final double? caMaximum;
+  final double? examScore;
+  final double? examMaximum;
+
+  bool get hasParts => caScore != null || examScore != null;
+  String get caLabel => _partLabel(caScore, caMaximum);
+  String get examLabel => _partLabel(examScore, examMaximum);
+
+  /// The total beside its parts, with the same decimal place, so that they visibly add up.
+  String get totalLabel => percent == null ? '-' : formatMark(percent!);
+
+  static String _partLabel(double? score, double? maximum) =>
+      score == null || maximum == null ? '-' : '${formatMark(score)}/${formatMark(maximum)}';
+
   factory ReportCardSubjectLine.fromJson(Map<String, dynamic> json) => ReportCardSubjectLine(
         classSubjectId: json['classSubjectId'] as String? ?? '',
         subject: json['subject'] as String? ?? '',
         percent: (json['percent'] as num?)?.toDouble(),
         grade: json['grade'] as String? ?? '',
         assessmentsIncluded: (json['assessmentsIncluded'] as num?)?.toInt() ?? 0,
+        caScore: (json['caScore'] as num?)?.toDouble(),
+        caMaximum: (json['caMaximum'] as num?)?.toDouble(),
+        examScore: (json['examScore'] as num?)?.toDouble(),
+        examMaximum: (json['examMaximum'] as num?)?.toDouble(),
       );
+}
+
+/// 32 for 32.0 and 32.5 for 32.5: a mark never shows a decimal place it does not need.
+String formatMark(double value) {
+  final text = value.toStringAsFixed(1);
+  return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
 }
 
 /// One append-only entry from the report card's own review history
