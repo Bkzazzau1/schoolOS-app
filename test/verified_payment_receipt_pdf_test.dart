@@ -5,6 +5,9 @@ import 'package:schoolos_app/features/parent/domain/verified_payment_receipt_pdf
 import 'family_fees_fixtures.dart';
 
 void main() {
+  // The PDFs load their font (assets/fonts) through the app's asset bundle.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('a fully matched payment renders as a real, non-empty PDF', () async {
     final payment = FamilyVerifiedPayment.fromJson(verifiedPaymentJson());
     final bytes = await buildVerifiedPaymentReceiptPdf(payment: payment, schoolName: 'BrightGate Academy', familyName: 'Bello family');

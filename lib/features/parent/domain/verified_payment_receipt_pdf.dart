@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/pdf/pdf_fonts.dart';
 import '../../familyfees/domain/family_fees_models.dart';
 
 /// Renders one verified Smart Money Collection payment as a real, printable receipt - on the device,
@@ -18,7 +19,7 @@ Future<Uint8List> buildVerifiedPaymentReceiptPdf({
   required String schoolName,
   required String familyName,
 }) async {
-  final doc = pw.Document();
+  final doc = pw.Document(theme: await skulgenPdfTheme());
   final fullyMatched = payment.unappliedMinor == 0 && payment.creditMinor == 0 && payment.amountMinor == payment.allocatedMinor;
 
   doc.addPage(
@@ -106,8 +107,8 @@ pw.Widget _cell(String text, {bool bold = false}) => pw.Padding(
     );
 
 // [amount] is whole kobo, same as every *Minor field the server sends: divide by 100 for naira.
-// The PDF's built-in font has no naira glyph either (unlike the screen, which always has one), so
-// "NGN" avoids a missing-character box on the printed receipt, where the amount matters most.
+// The naira sign prints because receipts use Noto Sans (core/pdf/pdf_fonts.dart), not the PDF
+// library's built-in font, which has no naira sign.
 String _money(int amountMinor) {
   final negative = amountMinor < 0;
   final absolute = amountMinor.abs();
@@ -120,5 +121,5 @@ String _money(int amountMinor) {
     if (remaining > 1 && remaining % 3 == 1) out.write(',');
   }
   final fraction = kobo == 0 ? '' : '.${kobo.toString().padLeft(2, '0')}';
-  return '${negative ? '-' : ''}NGN $out$fraction';
+  return '${negative ? '-' : ''}₦$out$fraction';
 }

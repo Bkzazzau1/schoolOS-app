@@ -37,6 +37,9 @@ ReportCard _card({
     );
 
 void main() {
+  // The PDFs load their font (assets/fonts) through the app's asset bundle.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('a released report card renders as a real, non-empty PDF', () async {
     final bytes = await buildReportCardPdf(
       card: _card(subjects: const [

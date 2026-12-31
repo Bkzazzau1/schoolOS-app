@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/pdf/pdf_fonts.dart';
 import 'report_card_models.dart';
 
 /// Renders an already-compiled [ReportCard] as a real, printable PDF document - on the device, from
@@ -22,7 +23,7 @@ Future<Uint8List> buildReportCardPdf({
   Uint8List? logo,
   Uint8List? passport,
 }) async {
-  final doc = pw.Document();
+  final doc = pw.Document(theme: await skulgenPdfTheme());
   final logoImage = pdfImageOrNull(logo);
   final passportImage = pdfImageOrNull(passport);
   // Cards compiled before the server kept CA and exam apart have only a total: print those as they always were.

@@ -33,6 +33,9 @@ int pageCount(Uint8List pdf) {
 }
 
 void main() {
+  // The PDFs load their font (assets/fonts) through the app's asset bundle.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('student ID cards', () {
     test('are bank-card sized, ten to an A4 page', () async {
       expect(idCardWidth / 72 * 25.4, closeTo(85.6, 0.01));

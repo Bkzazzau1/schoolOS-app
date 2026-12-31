@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/pdf/pdf_fonts.dart';
 import 'report_card_pdf.dart' show pdfImageOrNull;
 
 /// What goes on one student's identity card - only what identifies them to
@@ -51,7 +52,7 @@ Future<Uint8List> buildStudentIdCardsPdf({
   required List<StudentIdCard> cards,
   Uint8List? logo,
 }) async {
-  final doc = pw.Document(title: 'Student ID cards - $schoolName');
+  final doc = pw.Document(title: 'Student ID cards - $schoolName', theme: await skulgenPdfTheme());
   final logoImage = pdfImageOrNull(logo);
   final pageWidth = PdfPageFormat.a4.width;
   final pageHeight = PdfPageFormat.a4.height;
