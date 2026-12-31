@@ -17,14 +17,17 @@ void main() {
   });
 
   test('generated website admission identity and status are preserved', () {
+    // The sample record keeps the number it was given; a new number carries the year it is given in (two
+    // digits), so the test must not pin one year.
+    final yy = (DateTime.now().year % 100).toString().padLeft(2, '0');
     final record = administratorRegistrationWebsiteSeed;
     expect(record.admissionNumber, 'BGA/KD/PRI/26/014');
     expect(record.studentId, 'STU-NEW-014');
     expect(record.status, StudentRegistrationStatus.inProgress);
     expect(record.isActive, isFalse);
-    expect(admissionNumberForSection('Primary'), 'BGA/KD/PRI/26/014');
-    expect(admissionNumberForSection('Secondary'), 'BGA/KD/SEC/26/009');
-    expect(admissionNumberForSection('Early Years'), 'BGA/KD/EYR/26/009');
+    expect(admissionNumberForSection('Primary'), 'BGA/KD/PRI/$yy/014');
+    expect(admissionNumberForSection('Secondary'), 'BGA/KD/SEC/$yy/009');
+    expect(admissionNumberForSection('Early Years'), 'BGA/KD/EYR/$yy/009');
   });
 
   test('guardian family and document handoff defaults match website', () {
