@@ -34,7 +34,11 @@ class _DirectDebitCardState extends State<DirectDebitCard> {
   Future<void> _open() async {
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => PayerMandatesPage(membership: widget.membership)));
     final api = _api;
-    if (mounted && api != null) setState(() => _future = api.myMandates(widget.membership));
+    if (mounted && api != null) {
+      setState(() {
+        _future = api.myMandates(widget.membership);
+      });
+    }
   }
 
   @override

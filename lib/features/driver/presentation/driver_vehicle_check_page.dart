@@ -30,7 +30,9 @@ class _DriverVehicleCheckPageState extends State<DriverVehicleCheckPage> {
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.loadToday(_period));
+    setState(() {
+      _future = widget.repository.loadToday(_period);
+    });
   }
 
   void _selectPeriod(DriverVehicleCheckPeriod period) {

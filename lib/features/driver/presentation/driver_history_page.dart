@@ -25,7 +25,9 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.load());
+    setState(() {
+      _future = widget.repository.load();
+    });
   }
 
   @override

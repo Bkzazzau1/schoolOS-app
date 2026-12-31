@@ -30,7 +30,9 @@ class _TransportDriverAssignmentsPanelState
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.loadDriverAssignments());
+    setState(() {
+      _future = widget.repository.loadDriverAssignments();
+    });
   }
 
   @override

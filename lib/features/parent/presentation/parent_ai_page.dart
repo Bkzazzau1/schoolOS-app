@@ -98,7 +98,9 @@ class _ParentAIPageState extends State<ParentAIPage> {
         }
         if (snapshot.hasError || !snapshot.hasData) {
           return _Failure(
-            onRetry: () => setState(() => _snapshotFuture = _load()),
+            onRetry: () => setState(() {
+              _snapshotFuture = _load();
+            }),
           );
         }
 

@@ -32,7 +32,9 @@ class _TransferVerifyMyCasePageState extends State<TransferVerifyMyCasePage> {
   void _reload() {
     final api = widget.api;
     if (api == null) return;
-    setState(() => _future = api.myCaseStatus(widget.membership));
+    setState(() {
+      _future = api.myCaseStatus(widget.membership);
+    });
   }
 
   Future<void> _dispute(TransferVerifyCaseStatus item) async {

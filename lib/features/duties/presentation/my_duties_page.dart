@@ -22,7 +22,9 @@ class MyDutiesPage extends StatefulWidget {
 class _MyDutiesPageState extends State<MyDutiesPage> {
   late Future<Set<String>> _duties = widget.repository.activeDuties();
 
-  void _refresh() => setState(() => _duties = widget.repository.activeDuties());
+  void _refresh() => setState(() {
+    _duties = widget.repository.activeDuties();
+  });
 
   @override
   Widget build(BuildContext context) {

@@ -35,7 +35,9 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> with SyncRefr
   }
 
   void _reload() {
-    setState(() => _snapshot = widget.repository.load());
+    setState(() {
+      _snapshot = widget.repository.load();
+    });
   }
 
   @override

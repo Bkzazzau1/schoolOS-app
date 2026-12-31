@@ -315,7 +315,9 @@ class _ProfileTabState extends State<_ProfileTab> {
     _future = widget.repository.loadOwn();
   }
 
-  void _reload() => setState(() => _future = widget.repository.loadOwn());
+  void _reload() => setState(() {
+    _future = widget.repository.loadOwn();
+  });
 
   @override
   Widget build(BuildContext context) {

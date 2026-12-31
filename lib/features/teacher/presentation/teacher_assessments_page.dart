@@ -33,7 +33,9 @@ class _TeacherAssessmentsPageState extends State<TeacherAssessmentsPage> {
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.load());
+    setState(() {
+      _future = widget.repository.load();
+    });
   }
 
   void _select(String id) => setState(() {

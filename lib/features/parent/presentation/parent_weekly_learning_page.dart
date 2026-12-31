@@ -28,7 +28,9 @@ class _ParentWeeklyLearningPageState extends State<ParentWeeklyLearningPage> {
   }
 
   void _reload() {
-    setState(() => _snapshot = widget.repository.load());
+    setState(() {
+      _snapshot = widget.repository.load();
+    });
   }
 
   void _selectChild(String? childId) {

@@ -44,7 +44,9 @@ class _TeacherFamilyMessagesPageState extends State<TeacherFamilyMessagesPage> {
   }
 
   void _reload() {
-    setState(() => _snapshot = widget.repository.load());
+    setState(() {
+      _snapshot = widget.repository.load();
+    });
   }
 
   void _selectThread(String threadId) {

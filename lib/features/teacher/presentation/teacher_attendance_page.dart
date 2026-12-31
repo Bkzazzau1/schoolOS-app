@@ -39,7 +39,9 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
     super.dispose();
   }
 
-  void _reload() => setState(() => _future = widget.repository.load());
+  void _reload() => setState(() {
+    _future = widget.repository.load();
+  });
 
   Future<void> _apply(
     Future<TeacherAttendanceActionResult> Function() action,

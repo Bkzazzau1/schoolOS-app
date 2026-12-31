@@ -41,7 +41,9 @@ class _TeacherTimetablePageState extends State<TeacherTimetablePage> {
   }
 
   Future<void> _reload() async {
-    setState(() => _future = widget.repository.load());
+    setState(() {
+      _future = widget.repository.load();
+    });
   }
 
   Future<void> _run(Future<TeacherTimetableActionResult> future) async {

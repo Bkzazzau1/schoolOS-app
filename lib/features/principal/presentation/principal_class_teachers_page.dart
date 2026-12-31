@@ -27,7 +27,9 @@ class _PrincipalClassTeachersPageState extends State<PrincipalClassTeachersPage>
     _future = widget.repository.load();
   }
 
-  void _reload() => setState(() => _future = widget.repository.load());
+  void _reload() => setState(() {
+    _future = widget.repository.load();
+  });
 
   Future<void> _assign(PrincipalClassTeachersSnapshot snapshot, String classId, String className) async {
     final teacher = await showDialog<({String id, String name})>(

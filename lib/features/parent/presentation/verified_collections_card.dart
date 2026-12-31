@@ -55,7 +55,9 @@ class _VerifiedCollectionsCardState extends State<VerifiedCollectionsCard> {
 
   void _retry() {
     final api = _api;
-    setState(() => _future = api == null ? null : _load(api));
+    setState(() {
+      _future = api == null ? null : _load(api);
+    });
   }
 
   @override

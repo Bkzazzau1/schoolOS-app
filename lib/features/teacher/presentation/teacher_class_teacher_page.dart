@@ -27,7 +27,9 @@ class _TeacherClassTeacherPageState extends State<TeacherClassTeacherPage> {
     _future = widget.repository.load();
   }
 
-  void _reload() => setState(() => _future = widget.repository.load());
+  void _reload() => setState(() {
+    _future = widget.repository.load();
+  });
 
   Future<void> _comment(ReportCard card) async {
     final controller = TextEditingController(text: card.classTeacherComment);

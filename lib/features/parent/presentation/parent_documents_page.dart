@@ -31,7 +31,9 @@ class _ParentDocumentsPageState extends State<ParentDocumentsPage> {
   }
 
   void _reload() {
-    setState(() => _snapshot = widget.repository.load());
+    setState(() {
+      _snapshot = widget.repository.load();
+    });
   }
 
   Future<void> _submitConsent(ParentConsentRequest request) async {

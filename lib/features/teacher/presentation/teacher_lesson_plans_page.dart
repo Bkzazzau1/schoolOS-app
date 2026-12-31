@@ -58,7 +58,9 @@ class _TeacherLessonPlansPageState extends State<TeacherLessonPlansPage> {
     super.dispose();
   }
 
-  void _reload() => setState(() => _future = widget.repository.load());
+  void _reload() => setState(() {
+    _future = widget.repository.load();
+  });
 
   void _selectPlan(
     TeacherLessonPlan plan,

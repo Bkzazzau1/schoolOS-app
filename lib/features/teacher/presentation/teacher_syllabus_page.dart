@@ -39,7 +39,9 @@ class _TeacherSyllabusPageState extends State<TeacherSyllabusPage> {
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.load());
+    setState(() {
+      _future = widget.repository.load();
+    });
   }
 
   Future<void> _markDemo(

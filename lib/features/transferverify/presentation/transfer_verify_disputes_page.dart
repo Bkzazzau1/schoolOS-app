@@ -38,7 +38,9 @@ class _TransferVerifyDisputesPageState extends State<TransferVerifyDisputesPage>
   void _reload() {
     final api = widget.api;
     if (api == null) return;
-    setState(() => _future = _load(api));
+    setState(() {
+      _future = _load(api);
+    });
   }
 
   Future<void> _review(TransferVerifyDispute dispute, bool accept) async {

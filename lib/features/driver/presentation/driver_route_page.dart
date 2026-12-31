@@ -34,7 +34,9 @@ class _DriverRoutePageState extends State<DriverRoutePage> {
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.loadToday());
+    setState(() {
+      _future = widget.repository.loadToday();
+    });
   }
 
   @override

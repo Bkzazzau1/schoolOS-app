@@ -59,7 +59,9 @@ class _TransportRouteManagementPanelState
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.load());
+    setState(() {
+      _future = widget.repository.load();
+    });
   }
 
   void _changed() {

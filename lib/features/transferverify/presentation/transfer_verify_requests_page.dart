@@ -42,7 +42,9 @@ class _TransferVerifyRequestsPageState extends State<TransferVerifyRequestsPage>
   void _reload() {
     final api = widget.api;
     if (api == null) return;
-    setState(() => _future = _load(api));
+    setState(() {
+      _future = _load(api);
+    });
   }
 
   Future<void> _cancel(TransferVerificationRequestRecord item) async {

@@ -30,7 +30,9 @@ class _ParentAttendancePageState extends State<ParentAttendancePage>
   }
 
   void _reload() {
-    setState(() => _snapshot = widget.repository.load());
+    setState(() {
+      _snapshot = widget.repository.load();
+    });
   }
 
   /// Today's check-ins arrive with the first sync after sign-in, often just

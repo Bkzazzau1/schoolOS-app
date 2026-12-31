@@ -32,7 +32,9 @@ class _StudentAssignmentsPageState extends State<StudentAssignmentsPage> {
   Future<void> _reload() async {
     final items = await widget.repository.load();
     if (!mounted) return;
-    setState(() => _future = Future.value(items));
+    setState(() {
+      _future = Future.value(items);
+    });
   }
 
   Future<void> _open(StudentAssignmentItem item) async {

@@ -29,7 +29,9 @@ class _ProprietorStaffingPageState extends State<ProprietorStaffingPage> {
     _future = widget.repository.load();
   }
 
-  void _reload() => setState(() => _future = widget.repository.load());
+  void _reload() => setState(() {
+    _future = widget.repository.load();
+  });
 
   void _report(ProprietorStaffingActionResult result) {
     if (!mounted) return;

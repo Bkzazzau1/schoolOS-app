@@ -59,7 +59,9 @@ class _FinanceConcessionsPageState extends State<FinanceConcessionsPage> {
     super.dispose();
   }
 
-  void _reload() => setState(() => _future = widget.repository.load());
+  void _reload() => setState(() {
+    _future = widget.repository.load();
+  });
 
   List<FinanceConcessionRequest> _visible(List<FinanceConcessionRequest> items) {
     if (_filter == 'All') return items;

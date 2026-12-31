@@ -28,7 +28,9 @@ class _AdministratorAssessmentReleasePageState extends State<AdministratorAssess
     _future = widget.repository.load();
   }
 
-  void _reload() => setState(() => _future = widget.repository.load());
+  void _reload() => setState(() {
+    _future = widget.repository.load();
+  });
 
   Future<void> _run(Future<AdministratorAssessmentReleaseActionResult> Function() action) async {
     final result = await action();

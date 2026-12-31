@@ -29,7 +29,9 @@ class _DriverMorningRunPageState extends State<DriverMorningRunPage> {
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.loadToday());
+    setState(() {
+      _future = widget.repository.loadToday();
+    });
   }
 
   Future<void> _run(

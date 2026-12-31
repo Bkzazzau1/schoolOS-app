@@ -28,7 +28,9 @@ class _ParentSchoolLifePageState extends State<ParentSchoolLifePage> {
   }
 
   void _reload() {
-    setState(() => _snapshot = widget.repository.load());
+    setState(() {
+      _snapshot = widget.repository.load();
+    });
   }
 
   @override

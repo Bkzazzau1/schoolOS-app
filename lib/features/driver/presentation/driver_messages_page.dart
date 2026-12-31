@@ -28,7 +28,9 @@ class _DriverMessagesPageState extends State<DriverMessagesPage> {
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.load());
+    setState(() {
+      _future = widget.repository.load();
+    });
   }
 
   @override

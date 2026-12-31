@@ -39,7 +39,9 @@ class _ParentLearningProgressPageState
   }
 
   void _reload() {
-    setState(() => _snapshot = widget.repository.load());
+    setState(() {
+      _snapshot = widget.repository.load();
+    });
   }
 
   void _selectChild(String childId) {

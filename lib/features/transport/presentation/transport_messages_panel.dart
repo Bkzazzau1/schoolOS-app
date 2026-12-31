@@ -28,7 +28,9 @@ class _TransportMessagesPanelState extends State<TransportMessagesPanel> {
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.load());
+    setState(() {
+      _future = widget.repository.load();
+    });
   }
 
   Future<void> _sendAlert() async {

@@ -40,7 +40,9 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> with SyncRefres
   }
 
   void _reload() {
-    setState(() => _snapshot = widget.repository.load());
+    setState(() {
+      _snapshot = widget.repository.load();
+    });
   }
 
   @override

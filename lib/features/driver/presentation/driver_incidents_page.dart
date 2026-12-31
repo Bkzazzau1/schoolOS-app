@@ -28,7 +28,9 @@ class _DriverIncidentsPageState extends State<DriverIncidentsPage> {
   }
 
   void _reload() {
-    setState(() => _future = widget.repository.loadToday());
+    setState(() {
+      _future = widget.repository.loadToday();
+    });
   }
 
   @override

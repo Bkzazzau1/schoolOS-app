@@ -40,7 +40,9 @@ class _ParentMessagesPageState extends State<ParentMessagesPage> {
   }
 
   void _reload() {
-    setState(() => _snapshot = widget.repository.load());
+    setState(() {
+      _snapshot = widget.repository.load();
+    });
   }
 
   void _selectThread(String threadId) {

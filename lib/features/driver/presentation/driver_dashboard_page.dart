@@ -28,7 +28,9 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
   }
 
   void _reload() {
-    setState(() => _snapshot = widget.repository.load());
+    setState(() {
+      _snapshot = widget.repository.load();
+    });
   }
 
   @override

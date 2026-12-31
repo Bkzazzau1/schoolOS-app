@@ -40,7 +40,9 @@ class _SmartCollectionSummaryCardState extends State<SmartCollectionSummaryCard>
 
   void _retry() {
     final api = _api;
-    setState(() => _future = api?.summary(widget.membership, period: 'term'));
+    setState(() {
+      _future = api?.summary(widget.membership, period: 'term');
+    });
   }
 
   @override
