@@ -195,7 +195,20 @@ class PrintPriceSection extends StatelessWidget {
             style: TextStyle(color: theme.colorScheme.onTertiaryContainer),
           ),
         ),
-      if (price.includedQuantity > 0)
+      if (price.free)
+        Container(
+          key: const Key('print-price-free'),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(color: theme.colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(8)),
+          child: Text(
+            'A free reprint: SkulGen pays for it, delivery too. There is nothing to pay.',
+            style: TextStyle(color: theme.colorScheme.onSecondaryContainer),
+          ),
+        ),
+      if (price.free)
+        PrintLine('${price.quantity} reprinted', 'Free')
+      else if (price.includedQuantity > 0)
         PrintLine(
           'In your ${price.packageName} package${price.packageTerm.isEmpty ? '' : ' (${price.packageTerm})'}',
           '${price.includedQuantity} free',
@@ -211,7 +224,7 @@ class PrintPriceSection extends StatelessWidget {
             style: theme.textTheme.bodySmall,
           ),
         ),
-      if (price.chargedQuantity > 0 || price.includedQuantity == 0)
+      if (!price.free && (price.chargedQuantity > 0 || price.includedQuantity == 0))
         PrintLine('${price.chargedQuantity} × ${printMoney(price.unitPriceMinor)}',
             printMoney(price.chargedQuantity * price.unitPriceMinor)),
       if (price.setupMinor > 0) PrintLine('Setup', printMoney(price.setupMinor)),
@@ -220,7 +233,7 @@ class PrintPriceSection extends StatelessWidget {
       if (price.discountMinor > 0) PrintLine('Discount', '-${printMoney(price.discountMinor)}'),
       const Divider(),
       PrintLine('Total', printMoney(price.totalMinor), bold: true),
-      PrintLine('Deposit (${price.depositPercent}%)', printMoney(price.depositMinor)),
+      if (!price.free) PrintLine('Deposit (${price.depositPercent}%)', printMoney(price.depositMinor)),
     ]);
   }
 }

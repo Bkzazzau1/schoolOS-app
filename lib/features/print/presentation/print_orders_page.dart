@@ -220,6 +220,7 @@ class _PrintOrdersPageState extends State<PrintOrdersPage> {
                 order.classNames,
                 '${order.termName} ${order.sessionName}'.trim(),
                 order.units,
+                if (order.isReprint) 'reprint',
                 if (order.totalMinor != null) printMoney(order.totalMinor),
                 if (order.balanceMinor > 0 && order.approvedAt != null) '${printMoney(order.balanceMinor)} to pay',
               ].where((part) => part.isNotEmpty).join(' · ')),

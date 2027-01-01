@@ -125,6 +125,7 @@ class PrintPrice {
     int? chargedQuantity,
     this.packageName = '',
     this.packageTerm = '',
+    this.free = false,
   }) : chargedQuantity = chargedQuantity ?? quantity - includedQuantity;
 
   static PrintPrice? fromJson(Object? value) {
@@ -149,6 +150,7 @@ class PrintPrice {
       chargedQuantity: json['chargedQuantity'] is num ? _int(json['chargedQuantity']) : quantity - included,
       packageName: _text(package['name']),
       packageTerm: '${_text(package['term'])} ${_text(package['session'])}'.trim(),
+      free: json['free'] == true,
     );
   }
 
@@ -177,6 +179,9 @@ class PrintPrice {
   /// The package that covers part of it ("" when the school has none for the term, or it does not include this).
   final String packageName;
   final String packageTerm;
+
+  /// A reprint at SkulGen's cost (the printer's mistake, or damage on the way): nothing to pay, delivery included.
+  final bool free;
 }
 
 class PrintProblemNote {
@@ -663,6 +668,7 @@ class PrintEvent {
     'money_to_return': 'Money to be returned',
     'paid_after_cancel': 'Paid after it was cancelled',
     'overpaid': 'Paid more than the total',
+    'reprint_made': 'Reprint made',
   };
 
   String get label => _labels[action] ?? (action.isEmpty ? 'Changed' : '${action[0].toUpperCase()}${action.substring(1).replaceAll('_', ' ')}');
@@ -680,7 +686,9 @@ class PrintOrderMay {
     this.confirmDelivery = false,
     this.reportProblem = false,
     this.cancel = false,
-  });
+    this.reprint = false,
+    bool? pupils,
+  }) : pupils = pupils ?? change;
 
   factory PrintOrderMay.fromJson(Map<String, Object?> json) => PrintOrderMay(
         change: json['change'] == true,
@@ -692,6 +700,9 @@ class PrintOrderMay {
         confirmDelivery: json['confirmDelivery'] == true,
         reportProblem: json['reportProblem'] == true,
         cancel: json['cancel'] == true,
+        reprint: json['reprint'] == true,
+        // An older server has no "pupils": there, changing a draft is what allows it.
+        pupils: json.containsKey('pupils') ? json['pupils'] == true : json['change'] == true,
       );
 
   final bool change;
@@ -703,6 +714,69 @@ class PrintOrderMay {
   final bool confirmDelivery;
   final bool reportProblem;
   final bool cancel;
+
+  /// Order a reprint of the school's own mistake (the order has arrived).
+  final bool reprint;
+
+  /// Check the pupils again, leave one out or put one back: a reprint too, which cannot otherwise be changed.
+  final bool pupils;
+}
+
+/// What a reprint reprints, and why. A reprint of the printer's mistake or of damage on the way is free.
+class PrintReprintInfo {
+  const PrintReprintInfo({
+    required this.ofId,
+    required this.ofReference,
+    required this.reason,
+    required this.reasonLabel,
+    required this.free,
+  });
+
+  static PrintReprintInfo? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final json = _map(value);
+    final of = _map(json['of']);
+    return PrintReprintInfo(
+      ofId: _text(of['id']),
+      ofReference: _text(of['reference']),
+      reason: _text(json['reason']),
+      reasonLabel: _text(json['reasonLabel']),
+      free: json['free'] == true,
+    );
+  }
+
+  final String ofId;
+  final String ofReference;
+
+  /// `printer_error`, `school_error` or `delivery_damage`.
+  final String reason;
+  final String reasonLabel;
+  final bool free;
+}
+
+/// A reprint made of an order.
+class PrintReprintRef {
+  const PrintReprintRef({
+    required this.id,
+    required this.reference,
+    required this.state,
+    required this.stateLabel,
+    required this.free,
+  });
+
+  factory PrintReprintRef.fromJson(Map<String, Object?> json) => PrintReprintRef(
+    id: _text(json['id']),
+    reference: _text(json['reference']),
+    state: _text(json['state']),
+    stateLabel: _text(json['stateLabel']),
+    free: json['free'] == true,
+  );
+
+  final String id;
+  final String reference;
+  final String state;
+  final String stateLabel;
+  final bool free;
 }
 
 class PrintClassRef {
@@ -754,6 +828,9 @@ class PrintOrder {
     this.may = const PrintOrderMay(),
     this.seesContents = false,
     this.startedPayment,
+    this.isReprint = false,
+    this.reprint,
+    this.reprints = const [],
   });
 
   factory PrintOrder.fromJson(Map<String, Object?> json) {
@@ -800,6 +877,9 @@ class PrintOrder {
       may: PrintOrderMay.fromJson(_map(json['may'])),
       seesContents: check != null,
       startedPayment: json['startedPayment'] is Map ? PrintPaymentItem.fromJson(_map(json['startedPayment'])) : null,
+      isReprint: json['isReprint'] == true || json['reprint'] is Map,
+      reprint: PrintReprintInfo.fromJson(json['reprint']),
+      reprints: [for (final item in _maps(json['reprints'])) PrintReprintRef.fromJson(item)],
     );
   }
 
@@ -857,12 +937,22 @@ class PrintOrder {
   /// The payment a `pay` call just started.
   final PrintPaymentItem? startedPayment;
 
+  /// A reprint of another order (the list says so; the order's own page says of which, in [reprint]).
+  final bool isReprint;
+  final PrintReprintInfo? reprint;
+
+  /// The reprints made of this order.
+  final List<PrintReprintRef> reprints;
+
   String get classNames => classes.map((c) => c.name).join(', ');
 
   /// "40 cards", "120 booklets".
   String get units => printUnits(quantity, unit);
 
   bool get isSheets => sheet != null;
+
+  /// Blank and extra exam sheets are reprinted by number; report cards, ID cards and named sheets by pupil.
+  bool get reprintsByNumber => sheet != null && !sheet!.isNamed;
 
   /// Plastic ID cards: each pupil's card has its own QR code, valid once the school says the cards arrived.
   bool get isIdCards => kind == printIdCardKind;

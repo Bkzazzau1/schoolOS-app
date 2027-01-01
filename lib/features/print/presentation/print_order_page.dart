@@ -10,6 +10,7 @@ import 'new_print_order_page.dart';
 import 'new_sheet_order_page.dart';
 import 'print_order_sections.dart';
 import 'print_pay_sheet.dart';
+import 'print_reprint.dart';
 
 export 'print_pay_sheet.dart' show LinkOpener, PickedProof, ProofPicker, openExternalLink, pickProblemPhoto, pickProofFile;
 
@@ -173,6 +174,40 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
     }
   }
 
+  /// Another of the school's orders (a reprint, or the order it reprints), on its own page.
+  Future<void> _openOrder(String id, String reference) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PrintOrderPage(
+        membership: _m,
+        api: widget.api,
+        orderId: id,
+        title: reference,
+        loadChoices: widget.loadChoices,
+        printer: widget.printer,
+        pickProof: widget.pickProof,
+        pickPhoto: widget.pickPhoto,
+        openLink: widget.openLink,
+        photoRetryDelay: widget.photoRetryDelay,
+      ),
+    ));
+    if (mounted) await _load();
+  }
+
+  /// A reprint of the school's own mistake: a new draft, at the normal price, opened at once to check and send.
+  Future<void> _reprint(PrintOrder order) async {
+    final choice = await askPrintReprint(context, order);
+    if (choice == null || !mounted) return;
+    final requestId = newPrintRequestId();
+    PrintOrder? made;
+    await _run(() async {
+      made = await widget.api.reprint(_m, order.id,
+          requestId: requestId, studentIds: choice.studentIds, quantity: choice.quantity, note: choice.note);
+      return widget.api.order(_m, order.id);
+    }, done: 'Reprint made. Check it, then send it for approval.');
+    final reprint = made;
+    if (reprint != null && mounted) await _openOrder(reprint.id, reprint.reference);
+  }
+
   Future<void> _change(PrintOrder order) async {
     final loader = widget.loadChoices;
     if (loader == null) return;
@@ -243,6 +278,8 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
       if (_busy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
       const SizedBox(height: 12),
       _actions(order),
+      if (order.reprint != null || order.reprints.isNotEmpty)
+        PrintReprintSection(reprint: order.reprint, reprints: order.reprints, onOpen: _openOrder),
       if (order.price != null) PrintPriceSection(price: order.price!),
       if (order.timing != null && !order.timing!.isEmpty)
         PrintTimingNote(timing: order.timing!, approved: order.approvedAt != null),
@@ -369,6 +406,13 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
                   done: 'Approval taken back.'),
           child: const Text('Take back the approval'),
         ),
+      if (may.reprint)
+        OutlinedButton.icon(
+          key: const Key('print-reprint'),
+          onPressed: _busy ? null : () => _reprint(order),
+          icon: const Icon(Icons.replay),
+          label: const Text('Order a reprint'),
+        ),
       if (may.cancel)
         TextButton(
           key: const Key('print-cancel'),
@@ -390,7 +434,7 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
         : order.pupils.where((p) => p.problems.isNotEmpty || p.leftOut || p.copyReplaced).toList();
     return PrintSectionCard(
       title: 'Pupils',
-      trailing: order.may.change
+      trailing: order.may.pupils
           ? TextButton(
               key: const Key('print-check-again'),
               onPressed: _busy ? null : () => _run(() => widget.api.check(_m, order.id), done: 'Checked again.'),
@@ -423,7 +467,7 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
                             ? "This pupil's card was replaced or cancelled since the files were made."
                             : 'The card was reopened for correction after approval. The printed copy is out of date.'
                         : pupil.problems.map((p) => p.message).join(' ')),
-            trailing: !order.may.change
+            trailing: !order.may.pupils
                 ? null
                 : pupil.leftOut
                     ? TextButton(

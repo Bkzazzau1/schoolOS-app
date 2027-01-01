@@ -189,6 +189,18 @@ class PrintOrdersApi {
         if (photoAssetId != null) 'photoAssetId': photoAssetId,
       });
 
+  /// Reprints what the school got wrong itself, at the normal price: a new draft linked to this order, which this
+  /// answers with. [studentIds] for cards and named sheets, or [quantity] for blank and extra sheets. The same
+  /// [requestId] again makes no second reprint. The printer's mistakes are reported as a problem: SkulGen reprints
+  /// those free.
+  Future<PrintOrder> reprint(SchoolMembership m, String orderId,
+          {required String requestId, List<String> studentIds = const [], int? quantity, String note = ''}) =>
+      _act(m, orderId, 'reprint', {
+        'requestId': requestId,
+        if (quantity != null) 'quantity': quantity else 'studentIds': studentIds,
+        if (note.isNotEmpty) 'note': note,
+      });
+
   /// One of the order's files, as a PDF.
   Future<Uint8List> file(SchoolMembership m, String orderId, String fileId) async =>
       Uint8List.fromList(await _api.getBytes('${_base(m)}orders/${_id(orderId)}/files/${_id(fileId)}/', query: _who(m)));
