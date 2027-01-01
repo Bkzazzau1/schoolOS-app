@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'print_order_choices.dart';
 
 import '../../../core/database/local_database.dart';
 import '../../../core/sync/server_confirm.dart';
@@ -20,6 +21,9 @@ class PrintRepository {
   static const product = 'report_card';
 
   final LocalDatabase _database;
+
+  /// The terms and classes on this device, to choose for a print order.
+  Future<PrintOrderChoices> orderChoices(SchoolMembership membership) => loadPrintOrderChoices(_database, membership);
 
   /// Sends a change at once when online, so the server's refusal shows on the screen that made it.
   final ServerConfirm? confirm;

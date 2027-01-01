@@ -58,6 +58,9 @@ class MyDutiesRepository {
   /// Whether this screen has anything at all to show this person.
   Future<bool> hasAnyHubAccess() async {
     final duties = await activeDuties();
-    return duties.any(myDutiesMandateDuties.contains) || duties.any(myDutiesCollectionDuties.contains);
+    return duties.any(myDutiesMandateDuties.contains) ||
+        duties.any(myDutiesCollectionDuties.contains) ||
+        duties.contains('printing.order') ||
+        duties.contains('printing.pay');
   }
 }

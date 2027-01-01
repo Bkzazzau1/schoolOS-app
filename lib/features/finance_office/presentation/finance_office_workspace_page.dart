@@ -1,4 +1,5 @@
 import '../../staff_clock/presentation/staff_clock_button.dart';
+import '../../print/presentation/print_duty_tile.dart';
 import '../../../core/appearance/school_colors.dart';
 import '../../account/presentation/account_menu_button.dart';
 import '../../administrator/data/administrator_students_repository.dart';
@@ -186,6 +187,7 @@ class _FinanceOfficeWorkspacePageState extends State<FinanceOfficeWorkspacePage>
             onNavigate: _select,
             ledger: _ledger,
             membership: widget.membership,
+            extra: PrintDutyTile(membership: widget.membership, database: widget.localDatabase),
           ),
         'fee-structure' => FinanceFeeStructurePage(ledger: _ledger, onChanged: _refreshPendingCount),
         'scholarships' => FinanceConcessionsPage(

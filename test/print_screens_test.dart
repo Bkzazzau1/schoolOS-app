@@ -610,8 +610,9 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Report card design'), findsOneWidget);
+      expect(find.text('Design'), findsOneWidget);
       expect(find.text('Brand kit'), findsOneWidget);
+      expect(find.text('Orders'), findsOneWidget);
       expect(find.text('Published version 2'), findsOneWidget);
       expect(find.text('Primary School'), findsOneWidget);
       expect(find.text("Uses the school's design"), findsOneWidget);

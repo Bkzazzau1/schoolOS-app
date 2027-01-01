@@ -6,21 +6,25 @@ import '../../../core/media/media_upload_queue.dart';
 import '../../administrator/presentation/pdf_printer.dart';
 import '../../proprietor/data/owner_access_scope.dart';
 import '../data/designs_api.dart';
+import '../data/print_orders_api.dart';
 import '../data/print_repository.dart';
 import '../domain/report_card_design_pdf.dart';
 import 'brand_kit_page.dart';
 import 'design_preview.dart';
+import 'print_orders_page.dart';
 import 'report_card_design_page.dart';
 
 /// SkulGen Print: how the school's documents look. The report card design - for the whole school and, where a
 /// section wants its own, for that section - and the brand kit it prints from. The owner and the administrator
-/// change designs; only the owner publishes and changes the brand kit.
+/// change designs; only the owner publishes and changes the brand kit. The Orders tab orders printed report cards
+/// from SkulGen and follows them to the school.
 class PrintPage extends StatefulWidget {
   const PrintPage({
     super.key,
     required this.membership,
     required this.repository,
     this.api,
+    this.ordersApi,
     this.mediaApi,
     this.uploads,
     this.loadPeople,
@@ -37,6 +41,7 @@ class PrintPage extends StatefulWidget {
       membership: membership,
       repository: repository,
       api: DesignsScope.maybeOf(context),
+      ordersApi: PrintOrdersScope.maybeOf(context),
       mediaApi: MediaScope.maybeOf(context),
       uploads: MediaScope.queueOf(context),
       loadPeople: access == null ? null : () => access.loadPeople(membership),
@@ -46,6 +51,7 @@ class PrintPage extends StatefulWidget {
   final SchoolMembership membership;
   final PrintRepository repository;
   final DesignsApi? api;
+  final PrintOrdersApi? ordersApi;
   final MediaApi? mediaApi;
   final MediaUploadQueue? uploads;
   final BrandPeopleLoader? loadPeople;
@@ -104,11 +110,12 @@ class _PrintPageState extends State<PrintPage> {
       );
     }
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Column(children: [
         const TabBar(
           key: Key('print-tabs'),
-          tabs: [Tab(text: 'Report card design'), Tab(text: 'Brand kit')],
+          // Short labels, so all three fit on a small phone without scrolling.
+          tabs: [Tab(text: 'Design'), Tab(text: 'Brand kit'), Tab(text: 'Orders')],
         ),
         Expanded(
           child: TabBarView(children: [
@@ -122,6 +129,12 @@ class _PrintPageState extends State<PrintPage> {
               pickPicture: widget.pickPicture,
               loadPeople: widget.loadPeople,
               onSaved: _load,
+            ),
+            PrintOrdersPage(
+              membership: widget.membership,
+              api: widget.ordersApi,
+              printer: widget.printer,
+              loadChoices: () => widget.repository.orderChoices(widget.membership),
             ),
           ]),
         ),

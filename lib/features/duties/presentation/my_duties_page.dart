@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../bankconnect/presentation/collections_hub_page.dart';
 import '../../mandates/presentation/mandates_hub_page.dart';
+import '../../print/presentation/print_duty_tile.dart';
 import '../data/my_duties_repository.dart';
 
 /// Where a holder of a Mandates or Smart Money Collection duty reaches the hub that duty unlocks,
@@ -37,7 +38,8 @@ class _MyDutiesPageState extends State<MyDutiesPage> {
         final duties = snapshot.data!;
         final hasMandates = duties.any(myDutiesMandateDuties.contains);
         final hasCollections = duties.any(myDutiesCollectionDuties.contains);
-        if (!hasMandates && !hasCollections) {
+        final hasPrint = holdsPrintDuty(duties);
+        if (!hasMandates && !hasCollections && !hasPrint) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -85,6 +87,20 @@ class _MyDutiesPageState extends State<MyDutiesPage> {
                     body: CollectionsHubPage(membership: widget.membership, onChanged: _refresh),
                   ),
                 )),
+              ),
+            if (hasPrint)
+              _DutyHubTile(
+                icon: Icons.print_outlined,
+                title: 'SkulGen Print orders',
+                subtitle: duties.contains(printOrderDuty)
+                    ? 'The duty you were given to prepare printed report card orders.'
+                    : 'The duty you were given to pay for approved print orders.',
+                onTap: () => openPrintOrders(
+                  context,
+                  membership: widget.membership,
+                  database: widget.repository.database,
+                  canPrepare: duties.contains(printOrderDuty),
+                ),
               ),
           ],
         );

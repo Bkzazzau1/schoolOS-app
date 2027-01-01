@@ -1,0 +1,629 @@
+/// SkulGen Print orders as the school server sends them (schoolOS_backend docs/contracts/print-orders.md). Orders are
+/// not synced records: they are read and changed online only, and the server decides every price, state and "may".
+library;
+
+Map<String, Object?> _map(Object? value) => value is Map ? Map<String, Object?>.from(value) : const {};
+
+List<Map<String, Object?>> _maps(Object? value) =>
+    [if (value is List) for (final item in value.whereType<Map>()) Map<String, Object?>.from(item)];
+
+int _int(Object? value) => value is num ? value.toInt() : 0;
+
+int? _intOrNull(Object? value) => value is num ? value.toInt() : null;
+
+String _text(Object? value) => value == null ? '' : '$value';
+
+DateTime? _when(Object? value) => value is String ? DateTime.tryParse(value)?.toLocal() : null;
+
+/// Kobo as naira with kobo only when there are some, for example 310000 → ₦3,100 and 310050 → ₦3,100.50.
+String printMoney(int? minor) {
+  if (minor == null) return '-';
+  final negative = minor < 0;
+  final whole = (minor.abs() ~/ 100).toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(whole[i]);
+  }
+  final kobo = minor.abs() % 100;
+  return '${negative ? '-' : ''}₦$buffer${kobo == 0 ? '' : '.${kobo.toString().padLeft(2, '0')}'}';
+}
+
+/// One choice a product offers, such as the paper, with its labelled choices and the default.
+class PrintProductOption {
+  const PrintProductOption({required this.key, required this.label, required this.defaultChoice, required this.choices});
+
+  final String key;
+  final String label;
+  final String defaultChoice;
+
+  /// Choice code to its label, in the server's order.
+  final Map<String, String> choices;
+}
+
+class PrintProduct {
+  const PrintProduct({
+    required this.code,
+    required this.name,
+    required this.unit,
+    required this.minimumQuantity,
+    required this.options,
+  });
+
+  factory PrintProduct.fromJson(Map<String, Object?> json) {
+    final options = <PrintProductOption>[];
+    _map(json['options']).forEach((key, value) {
+      final spec = _map(value);
+      options.add(PrintProductOption(
+        key: key,
+        label: _text(spec['label']).isEmpty ? key : _text(spec['label']),
+        defaultChoice: _text(spec['default']),
+        choices: {for (final entry in _map(spec['choices']).entries) entry.key: _text(entry.value)},
+      ));
+    });
+    return PrintProduct(
+      code: _text(json['code']),
+      name: _text(json['name']),
+      unit: _text(json['unit']),
+      minimumQuantity: _int(json['minimumQuantity']),
+      options: options,
+    );
+  }
+
+  final String code;
+  final String name;
+  final String unit;
+  final int minimumQuantity;
+  final List<PrintProductOption> options;
+}
+
+class PrintPrice {
+  const PrintPrice({
+    required this.quantity,
+    required this.unitPriceMinor,
+    required this.setupMinor,
+    required this.deliveryMinor,
+    required this.rushMinor,
+    required this.discountMinor,
+    required this.totalMinor,
+    required this.depositPercent,
+    required this.depositMinor,
+    required this.placeholder,
+    required this.isFinal,
+  });
+
+  static PrintPrice? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final json = _map(value);
+    return PrintPrice(
+      quantity: _int(json['quantity']),
+      unitPriceMinor: _int(json['unitPriceMinor']),
+      setupMinor: _int(json['setupMinor']),
+      deliveryMinor: _int(json['deliveryMinor']),
+      rushMinor: _int(json['rushMinor']),
+      discountMinor: _int(json['discountMinor']),
+      totalMinor: _int(json['totalMinor']),
+      depositPercent: _int(json['depositPercent']),
+      depositMinor: _int(json['depositMinor']),
+      placeholder: json['placeholder'] == true,
+      isFinal: json['final'] == true,
+    );
+  }
+
+  final int quantity;
+  final int unitPriceMinor;
+  final int setupMinor;
+  final int deliveryMinor;
+  final int rushMinor;
+  final int discountMinor;
+  final int totalMinor;
+  final int depositPercent;
+  final int depositMinor;
+
+  /// SkulGen has not set real prices yet: nobody can pay this price.
+  final bool placeholder;
+
+  /// The price copied onto the order at approval; before that it is worked out afresh.
+  final bool isFinal;
+}
+
+class PrintProblemNote {
+  const PrintProblemNote(this.code, this.message);
+
+  final String code;
+  final String message;
+}
+
+class PrintPupil {
+  const PrintPupil({
+    required this.studentId,
+    required this.name,
+    required this.admissionNumber,
+    required this.className,
+    required this.problems,
+    required this.leftOut,
+    required this.leftOutReason,
+    required this.copyReplaced,
+  });
+
+  factory PrintPupil.fromJson(Map<String, Object?> json) => PrintPupil(
+        studentId: _text(json['studentId']),
+        name: _text(json['name']),
+        admissionNumber: _text(json['admissionNumber']),
+        className: _text(json['className']),
+        problems: [
+          for (final item in _maps(json['problems'])) PrintProblemNote(_text(item['code']), _text(item['message'])),
+        ],
+        leftOut: json['leftOut'] == true,
+        leftOutReason: _text(json['leftOutReason']),
+        copyReplaced: json['copyReplaced'] == true,
+      );
+
+  final String studentId;
+  final String name;
+  final String admissionNumber;
+  final String className;
+  final List<PrintProblemNote> problems;
+  final bool leftOut;
+  final String leftOutReason;
+
+  /// The pupil's card was reopened for correction after approval: the printed copy is no longer the current card.
+  final bool copyReplaced;
+}
+
+class PrintFileItem {
+  const PrintFileItem({
+    required this.id,
+    required this.className,
+    required this.part,
+    required this.parts,
+    required this.copies,
+    required this.pages,
+  });
+
+  factory PrintFileItem.fromJson(Map<String, Object?> json) => PrintFileItem(
+        id: _text(json['id']),
+        className: _text(json['className']),
+        part: _int(json['part']),
+        parts: _int(json['parts']),
+        copies: _int(json['copies']),
+        pages: _int(json['pages']),
+      );
+
+  final String id;
+  final String className;
+  final int part;
+  final int parts;
+  final int copies;
+  final int pages;
+
+  String get label => parts > 1 ? '$className, part $part of $parts' : className;
+}
+
+class PrintPaymentItem {
+  const PrintPaymentItem({
+    required this.id,
+    required this.reference,
+    required this.method,
+    required this.part,
+    required this.status,
+    required this.statusLabel,
+    required this.amountMinor,
+    required this.checkoutUrl,
+    required this.problem,
+    required this.by,
+    required this.createdAt,
+    required this.paidAt,
+  });
+
+  factory PrintPaymentItem.fromJson(Map<String, Object?> json) => PrintPaymentItem(
+        id: _text(json['id']),
+        reference: _text(json['reference']),
+        method: _text(json['method']),
+        part: _text(json['part']),
+        status: _text(json['status']),
+        statusLabel: _text(json['statusLabel']),
+        amountMinor: _int(json['amountMinor']),
+        checkoutUrl: _text(json['checkoutUrl']),
+        problem: _text(json['problem']),
+        by: _text(json['by']),
+        createdAt: _when(json['createdAt']),
+        paidAt: _when(json['paidAt']),
+      );
+
+  final String id;
+  final String reference;
+  final String method;
+  final String part;
+  final String status;
+  final String statusLabel;
+  final int amountMinor;
+
+  /// SkulGen's Paystack checkout, while it is still open.
+  final String checkoutUrl;
+  final String problem;
+  final String by;
+  final DateTime? createdAt;
+  final DateTime? paidAt;
+
+  bool get isOpenCheckout => method == 'paystack' && status == 'pending' && checkoutUrl.isNotEmpty;
+}
+
+class PrintTransferAccount {
+  const PrintTransferAccount({required this.bank, required this.accountName, required this.accountNumber, required this.narration});
+
+  final String bank;
+  final String accountName;
+  final String accountNumber;
+
+  /// What to write on the transfer: the order's reference.
+  final String narration;
+}
+
+class PrintPaymentInfo {
+  const PrintPaymentInfo({
+    required this.paidMinor,
+    required this.depositDueMinor,
+    required this.balanceMinor,
+    required this.depositWaived,
+    required this.balanceWaived,
+    required this.online,
+    required this.transfer,
+    required this.blocked,
+    required this.blockedMessage,
+    required this.items,
+  });
+
+  factory PrintPaymentInfo.fromJson(Map<String, Object?> json) {
+    final transfer = json['transfer'] is Map ? _map(json['transfer']) : null;
+    return PrintPaymentInfo(
+      paidMinor: _int(json['paidMinor']),
+      depositDueMinor: _int(json['depositDueMinor']),
+      balanceMinor: _int(json['balanceMinor']),
+      depositWaived: json['depositWaived'] == true,
+      balanceWaived: json['balanceWaived'] == true,
+      online: json['online'] == true,
+      transfer: transfer == null
+          ? null
+          : PrintTransferAccount(
+              bank: _text(transfer['bank']),
+              accountName: _text(transfer['accountName']),
+              accountNumber: _text(transfer['accountNumber']),
+              narration: _text(transfer['narration']),
+            ),
+      blocked: _text(json['blocked']),
+      blockedMessage: _text(json['blockedMessage']),
+      items: [for (final item in _maps(json['items'])) PrintPaymentItem.fromJson(item)],
+    );
+  }
+
+  final int paidMinor;
+  final int depositDueMinor;
+  final int balanceMinor;
+  final bool depositWaived;
+  final bool balanceWaived;
+  final bool online;
+  final PrintTransferAccount? transfer;
+
+  /// Why the order cannot be paid now (`not_payable`, `placeholder_price`, `paid`, `awaiting_check`...), or ''.
+  final String blocked;
+  final String blockedMessage;
+  final List<PrintPaymentItem> items;
+
+  PrintPaymentItem? get openCheckout => items.where((item) => item.isOpenCheckout).firstOrNull;
+}
+
+class PrintDelivery {
+  const PrintDelivery({
+    required this.dueOn,
+    required this.dispatchedAt,
+    required this.carrier,
+    required this.tracking,
+    required this.note,
+    required this.deliveredAt,
+  });
+
+  static PrintDelivery? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final json = _map(value);
+    return PrintDelivery(
+      dueOn: DateTime.tryParse(_text(json['dueOn'])),
+      dispatchedAt: _when(json['dispatchedAt']),
+      carrier: _text(json['carrier']),
+      tracking: _text(json['tracking']),
+      note: _text(json['note']),
+      deliveredAt: _when(json['deliveredAt']),
+    );
+  }
+
+  /// The day it must go out by.
+  final DateTime? dueOn;
+  final DateTime? dispatchedAt;
+  final String carrier;
+  final String tracking;
+  final String note;
+  final DateTime? deliveredAt;
+}
+
+/// What can go wrong with what came, as the server names it.
+const printProblemKinds = <String, String>{
+  'missing': 'Some are missing',
+  'damaged': 'Damaged',
+  'wrong': 'Wrong cards or wrong printing',
+  'late': 'Not delivered',
+  'other': 'Something else',
+};
+
+class PrintProblem {
+  const PrintProblem({
+    required this.kind,
+    required this.kindLabel,
+    required this.description,
+    required this.isOpen,
+    required this.outcomeLabel,
+    required this.resolution,
+    required this.raisedBy,
+    required this.raisedAt,
+    required this.resolvedAt,
+  });
+
+  static PrintProblem? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final json = _map(value);
+    return PrintProblem(
+      kind: _text(json['kind']),
+      kindLabel: _text(json['kindLabel']),
+      description: _text(json['description']),
+      isOpen: json['status'] == 'open',
+      outcomeLabel: _text(json['outcomeLabel']),
+      resolution: _text(json['resolution']),
+      raisedBy: _text(json['raisedBy']),
+      raisedAt: _when(json['raisedAt']),
+      resolvedAt: _when(json['resolvedAt']),
+    );
+  }
+
+  final String kind;
+  final String kindLabel;
+  final String description;
+  final bool isOpen;
+  final String outcomeLabel;
+
+  /// What SkulGen did about it.
+  final String resolution;
+  final String raisedBy;
+  final DateTime? raisedAt;
+  final DateTime? resolvedAt;
+}
+
+class PrintEvent {
+  const PrintEvent({required this.action, required this.by, required this.at, required this.reason});
+
+  factory PrintEvent.fromJson(Map<String, Object?> json) =>
+      PrintEvent(action: _text(json['action']), by: _text(json['by']), at: _when(json['at']), reason: _text(json['reason']));
+
+  final String action;
+  final String by;
+  final DateTime? at;
+  final String reason;
+
+  static const _labels = {
+    'created': 'Order started',
+    'changed': 'Changed',
+    'checked': 'Checked again',
+    'left_out': 'Pupil left out',
+    'included': 'Pupil put back',
+    'submitted': 'Sent for approval',
+    'returned': 'Back to draft',
+    'files_made': 'Files made',
+    'files_failed': 'Files could not be made',
+    'approved': 'Approved',
+    'approval_withdrawn': 'Approval taken back',
+    'payment_started': 'Payment started',
+    'transfer_sent': 'Transfer sent',
+    'paid': 'Paid',
+    'transfer_accepted': 'Transfer accepted',
+    'transfer_refused': 'Transfer refused',
+    'payment_mismatch': 'Payment did not match',
+    'confirmed': 'Confirmed',
+    'deposit_waived': 'Deposit let go',
+    'balance_waived': 'Balance let go',
+    'assigned': 'Sent to be printed',
+    'printer_accepted': 'Printing accepted',
+    'printer_declined': 'Printing rearranged',
+    'printer_withdrawn': 'Printing rearranged',
+    'printing_started': 'Printing started',
+    'quality_checked': 'Checked after printing',
+    'dispatched': 'Sent out',
+    'delivered': 'Delivered',
+    'problem_reported': 'Problem reported',
+    'problem_resolved': 'Problem answered',
+    'held': 'Put on hold',
+    'released': 'Hold lifted',
+    'cancelled': 'Cancelled',
+    'closed': 'Closed',
+    'money_to_return': 'Money to be returned',
+    'paid_after_cancel': 'Paid after it was cancelled',
+    'overpaid': 'Paid more than the total',
+  };
+
+  String get label => _labels[action] ?? (action.isEmpty ? 'Changed' : '${action[0].toUpperCase()}${action.substring(1).replaceAll('_', ' ')}');
+}
+
+/// What the person may do now, as the server says: the app shows only these buttons, and the server checks again.
+class PrintOrderMay {
+  const PrintOrderMay({
+    this.change = false,
+    this.submit = false,
+    this.returnToDraft = false,
+    this.approve = false,
+    this.withdrawApproval = false,
+    this.pay = false,
+    this.confirmDelivery = false,
+    this.reportProblem = false,
+    this.cancel = false,
+  });
+
+  factory PrintOrderMay.fromJson(Map<String, Object?> json) => PrintOrderMay(
+        change: json['change'] == true,
+        submit: json['submit'] == true,
+        returnToDraft: json['returnToDraft'] == true,
+        approve: json['approve'] == true,
+        withdrawApproval: json['withdrawApproval'] == true,
+        pay: json['pay'] == true,
+        confirmDelivery: json['confirmDelivery'] == true,
+        reportProblem: json['reportProblem'] == true,
+        cancel: json['cancel'] == true,
+      );
+
+  final bool change;
+  final bool submit;
+  final bool returnToDraft;
+  final bool approve;
+  final bool withdrawApproval;
+  final bool pay;
+  final bool confirmDelivery;
+  final bool reportProblem;
+  final bool cancel;
+}
+
+class PrintClassRef {
+  const PrintClassRef(this.id, this.name);
+
+  final String id;
+  final String name;
+}
+
+/// An order in the list (a summary) or in full (from the order's own page). Fields a summary lacks are empty.
+class PrintOrder {
+  const PrintOrder({
+    required this.id,
+    required this.reference,
+    required this.state,
+    required this.stateLabel,
+    required this.product,
+    required this.productName,
+    required this.termId,
+    required this.termName,
+    required this.sessionName,
+    required this.classes,
+    required this.quantity,
+    required this.rush,
+    required this.totalMinor,
+    required this.paidMinor,
+    required this.balanceMinor,
+    required this.createdAt,
+    required this.approvedAt,
+    this.options = const {},
+    this.note = '',
+    this.price,
+    this.payment,
+    this.delivery,
+    this.problem,
+    this.pupils = const [],
+    this.problemCount = 0,
+    this.leftOutCount = 0,
+    this.filesStatus = '',
+    this.filesError = '',
+    this.files = const [],
+    this.events = const [],
+    this.createdBy = '',
+    this.approvedBy = '',
+    this.may = const PrintOrderMay(),
+    this.seesContents = false,
+    this.startedPayment,
+  });
+
+  factory PrintOrder.fromJson(Map<String, Object?> json) {
+    final term = _map(json['term']);
+    final check = json['check'] is Map ? _map(json['check']) : null;
+    final files = json['files'] is Map ? _map(json['files']) : null;
+    return PrintOrder(
+      id: _text(json['id']),
+      reference: _text(json['reference']),
+      state: _text(json['state']),
+      stateLabel: _text(json['stateLabel']),
+      product: _text(json['product']),
+      productName: _text(json['productName']),
+      termId: _text(term['id']),
+      termName: _text(term['name']),
+      sessionName: _text(term['session']),
+      classes: [for (final item in _maps(json['classes'])) PrintClassRef(_text(item['id']), _text(item['name']))],
+      quantity: _int(json['quantity']),
+      rush: json['rush'] == true,
+      totalMinor: _intOrNull(json['totalMinor']) ?? PrintPrice.fromJson(json['price'])?.totalMinor,
+      paidMinor: _int(json['paidMinor']),
+      balanceMinor: _int(json['balanceMinor']),
+      createdAt: _when(json['createdAt']),
+      approvedAt: _when(json['approvedAt']),
+      options: {for (final entry in _map(json['options']).entries) entry.key: _text(entry.value)},
+      note: _text(json['note']),
+      price: PrintPrice.fromJson(json['price']),
+      payment: json['payment'] is Map ? PrintPaymentInfo.fromJson(_map(json['payment'])) : null,
+      delivery: PrintDelivery.fromJson(json['delivery']),
+      problem: PrintProblem.fromJson(json['problem']),
+      pupils: [if (check != null) for (final item in _maps(check['pupils'])) PrintPupil.fromJson(item)],
+      problemCount: check == null ? 0 : _int(check['problems']),
+      leftOutCount: check == null ? 0 : _int(check['leftOut']),
+      filesStatus: files == null ? '' : _text(files['status']),
+      filesError: files == null ? '' : _text(files['error']),
+      files: [if (files != null) for (final item in _maps(files['items'])) PrintFileItem.fromJson(item)],
+      events: [for (final item in _maps(json['events'])) PrintEvent.fromJson(item)],
+      createdBy: _text(json['createdBy']),
+      approvedBy: _text(json['approvedBy']),
+      may: PrintOrderMay.fromJson(_map(json['may'])),
+      seesContents: check != null,
+      startedPayment: json['startedPayment'] is Map ? PrintPaymentItem.fromJson(_map(json['startedPayment'])) : null,
+    );
+  }
+
+  final String id;
+  final String reference;
+  final String state;
+  final String stateLabel;
+  final String product;
+  final String productName;
+  final String termId;
+  final String termName;
+  final String sessionName;
+  final List<PrintClassRef> classes;
+  final int quantity;
+  final bool rush;
+  final int? totalMinor;
+  final int paidMinor;
+  final int balanceMinor;
+  final DateTime? createdAt;
+  final DateTime? approvedAt;
+  final Map<String, String> options;
+  final String note;
+  final PrintPrice? price;
+  final PrintPaymentInfo? payment;
+  final PrintDelivery? delivery;
+  final PrintProblem? problem;
+  final List<PrintPupil> pupils;
+  final int problemCount;
+  final int leftOutCount;
+
+  /// `none`, `making`, `ready` or `failed`.
+  final String filesStatus;
+  final String filesError;
+  final List<PrintFileItem> files;
+  final List<PrintEvent> events;
+  final String createdBy;
+  final String approvedBy;
+  final PrintOrderMay may;
+
+  /// Whether this person sees the pupils, the files and the history (not someone who only pays).
+  final bool seesContents;
+
+  /// The payment a `pay` call just started.
+  final PrintPaymentItem? startedPayment;
+
+  String get classNames => classes.map((c) => c.name).join(', ');
+
+  bool get isDraft => state == 'draft';
+
+  bool get isFinished => state == 'closed' || state == 'cancelled';
+
+  bool get filesMaking => filesStatus == 'making';
+}

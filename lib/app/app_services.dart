@@ -27,6 +27,7 @@ import '../features/bankconnect/data/bank_connect_api.dart';
 import '../features/familyfees/data/family_fees_api.dart';
 import '../features/fingerprint/data/fingerprint_api.dart';
 import '../features/print/data/designs_api.dart';
+import '../features/print/data/print_orders_api.dart';
 import '../features/print/data/print_repository.dart';
 import '../features/mandates/data/mandates_api.dart';
 import '../features/smartcollect/data/smart_collect_api.dart';
@@ -70,6 +71,7 @@ class AppServices {
     this.familyFees,
     this.fingerprints,
     this.designs,
+    this.printOrders,
     this.transferVerifyAssociations,
     this.transferVerifyNetwork,
     this.serverConfirm,
@@ -137,6 +139,9 @@ class AppServices {
 
   /// SkulGen Print on the server: checking and publishing designs, previews and official PDFs. Online only.
   final DesignsApi? designs;
+
+  /// SkulGen Print orders on the server: ordering, approving, paying for and following printed report cards.
+  final PrintOrdersApi? printOrders;
   final TransferVerifyAssociationsApi? transferVerifyAssociations;
   final TransferVerifyNetworkApi? transferVerifyNetwork;
   final ServerConfirm? serverConfirm;
@@ -229,6 +234,7 @@ class AppServices {
     FamilyFeesApi? familyFees;
     FingerprintApi? fingerprints;
     DesignsApi? designs;
+    PrintOrdersApi? printOrders;
     TransferVerifyAssociationsApi? transferVerifyAssociations;
     TransferVerifyNetworkApi? transferVerifyNetwork;
     ServerConfirm? serverConfirm;
@@ -295,6 +301,7 @@ class AppServices {
       familyFees = FamilyFeesApi(api: api);
       fingerprints = FingerprintApi(api: api);
       designs = DesignsApi(api: api);
+      printOrders = PrintOrdersApi(api: api, media: mediaApi);
       transferVerifyAssociations = TransferVerifyAssociationsApi(api: api);
       transferVerifyNetwork = TransferVerifyNetworkApi(api: api);
       access = AccessController(api: api, store: localDatabase);
@@ -349,6 +356,7 @@ class AppServices {
       familyFees: familyFees,
       fingerprints: fingerprints,
       designs: designs,
+      printOrders: printOrders,
       transferVerifyAssociations: transferVerifyAssociations,
       transferVerifyNetwork: transferVerifyNetwork,
       serverConfirm: serverConfirm,

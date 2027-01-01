@@ -16,7 +16,11 @@ class FinanceOfficeDashboardPage extends StatefulWidget {
     required this.onNavigate,
     required this.ledger,
     required this.membership,
+    this.extra,
   });
+
+  /// Shown under the heading when there is something, such as SkulGen Print orders the owner asked this person to pay.
+  final Widget? extra;
 
   final String schoolName;
   final ValueChanged<String> onNavigate;
@@ -77,6 +81,7 @@ class _FinanceOfficeDashboardPageState extends State<FinanceOfficeDashboardPage>
         Text('Finance Dashboard', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
         Text('${widget.schoolName} · $financeCurrentTerm. Worked out from the fee structure, student accounts and receipts.'),
+        if (widget.extra != null) ...[const SizedBox(height: 12), widget.extra!],
         const SizedBox(height: 16),
         Wrap(
           spacing: 12,
