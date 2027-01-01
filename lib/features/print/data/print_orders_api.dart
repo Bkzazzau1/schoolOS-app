@@ -11,6 +11,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exceptions.dart';
 import '../../../shared/models/school_membership.dart';
 import '../domain/print_order.dart';
+import '../domain/print_package.dart';
 
 /// SkulGen Print orders on the school server (schoolOS_backend apps/printing, docs/contracts/print-orders.md). Online
 /// only: the server counts, checks and prices every order, and says what the person may do with it.
@@ -43,6 +44,12 @@ class PrintOrdersApi {
   Future<List<PrintProduct>> products(SchoolMembership m) async {
     final list = _map(await _api.get('${_base(m)}products/', query: _who(m)))['products'];
     return [if (list is List) for (final item in list.whereType<Map>()) PrintProduct.fromJson(Map<String, Object?>.from(item))];
+  }
+
+  /// The school's SkulGen Print packages, the latest term first (SkulGen staff give them; the app only shows them).
+  Future<List<PrintPackage>> packages(SchoolMembership m) async {
+    final list = _map(await _api.get('${_base(m)}packages/', query: _who(m)))['packages'];
+    return [if (list is List) for (final item in list.whereType<Map>()) PrintPackage.fromJson(Map<String, Object?>.from(item))];
   }
 
   /// The school's orders this person may see, newest first.

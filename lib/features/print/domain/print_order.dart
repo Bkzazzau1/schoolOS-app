@@ -121,13 +121,20 @@ class PrintPrice {
     required this.depositMinor,
     required this.placeholder,
     required this.isFinal,
-  });
+    this.includedQuantity = 0,
+    int? chargedQuantity,
+    this.packageName = '',
+    this.packageTerm = '',
+  }) : chargedQuantity = chargedQuantity ?? quantity - includedQuantity;
 
   static PrintPrice? fromJson(Object? value) {
     if (value is! Map) return null;
     final json = _map(value);
+    final package = _map(json['package']);
+    final quantity = _int(json['quantity']);
+    final included = _int(json['includedQuantity']).clamp(0, quantity);
     return PrintPrice(
-      quantity: _int(json['quantity']),
+      quantity: quantity,
       unitPriceMinor: _int(json['unitPriceMinor']),
       setupMinor: _int(json['setupMinor']),
       deliveryMinor: _int(json['deliveryMinor']),
@@ -138,6 +145,10 @@ class PrintPrice {
       depositMinor: _int(json['depositMinor']),
       placeholder: json['placeholder'] == true,
       isFinal: json['final'] == true,
+      includedQuantity: included,
+      chargedQuantity: json['chargedQuantity'] is num ? _int(json['chargedQuantity']) : quantity - included,
+      packageName: _text(package['name']),
+      packageTerm: '${_text(package['term'])} ${_text(package['session'])}'.trim(),
     );
   }
 
@@ -156,6 +167,16 @@ class PrintPrice {
 
   /// The price copied onto the order at approval; before that it is worked out afresh.
   final bool isFinal;
+
+  /// How many of the order the school's SkulGen Print package for the term covers: they are not charged.
+  final int includedQuantity;
+
+  /// How many are charged at [unitPriceMinor] each.
+  final int chargedQuantity;
+
+  /// The package that covers part of it ("" when the school has none for the term, or it does not include this).
+  final String packageName;
+  final String packageTerm;
 }
 
 class PrintProblemNote {

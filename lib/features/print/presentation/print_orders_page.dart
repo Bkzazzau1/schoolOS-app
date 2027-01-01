@@ -6,6 +6,7 @@ import '../../administrator/presentation/pdf_printer.dart';
 import '../data/print_order_choices.dart';
 import '../data/print_orders_api.dart';
 import '../domain/print_order.dart';
+import '../domain/print_package.dart';
 import 'new_print_order_page.dart';
 import 'new_sheet_order_page.dart';
 import 'print_order_page.dart';
@@ -41,6 +42,7 @@ class PrintOrdersPage extends StatefulWidget {
 
 class _PrintOrdersPageState extends State<PrintOrdersPage> {
   List<PrintOrder>? _orders;
+  PrintPackage? _package;
   String? _problem;
   bool _notOpen = false;
 
@@ -55,9 +57,11 @@ class _PrintOrdersPageState extends State<PrintOrdersPage> {
     if (api == null) return;
     try {
       final orders = await api.orders(widget.membership);
+      final package = await _latestPackage(api);
       if (!mounted) return;
       setState(() {
         _orders = orders;
+        _package = package;
         _problem = null;
         _notOpen = false;
       });
@@ -71,6 +75,17 @@ class _PrintOrdersPageState extends State<PrintOrdersPage> {
       });
     } catch (_) {
       if (mounted) setState(() => _problem = 'The orders could not be loaded.');
+    }
+  }
+
+  /// The school's package for its latest term, if SkulGen gave it one. A server without packages yet, or any
+  /// trouble reading them, shows none: the orders matter more.
+  Future<PrintPackage?> _latestPackage(PrintOrdersApi api) async {
+    try {
+      final packages = await api.packages(widget.membership);
+      return packages.isEmpty ? null : packages.first;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -188,6 +203,7 @@ class _PrintOrdersPageState extends State<PrintOrdersPage> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
           ),
+        if (_package != null) ...[const SizedBox(height: 12), PrintPackageCard(package: _package!)],
         const SizedBox(height: 12),
         if (orders.isEmpty)
           Padding(

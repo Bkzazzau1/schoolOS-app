@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/print_order.dart';
+import '../domain/print_package.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -86,6 +87,43 @@ class PrintLine extends StatelessWidget {
   }
 }
 
+/// The school's SkulGen Print package for a term: what it includes, and what is left. An order for the term uses it
+/// first, and only the extra is charged; delivery always is, and what is left at the end of the term is lost.
+class PrintPackageCard extends StatelessWidget {
+  const PrintPackageCard({super.key, required this.package});
+
+  final PrintPackage package;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PrintSectionCard(
+      key: const Key('print-package'),
+      title: 'Your ${package.name} package · ${package.term}',
+      children: [
+        Text(
+          'For ${package.pupils} pupils. An order for this term uses what is left first, and only the extra is '
+          'charged. Delivery is always charged, and what is left at the end of the term is not carried over.',
+          style: theme.textTheme.bodySmall,
+        ),
+        if (package.placeholder)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'SkulGen has not set these quantities yet, so prices that use them are not final.',
+              key: const Key('print-package-placeholder'),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.tertiary),
+            ),
+          ),
+        const SizedBox(height: 8),
+        if (package.items.isEmpty) Text('This package includes no printing.', style: theme.textTheme.bodyMedium),
+        for (final item in package.items)
+          PrintLine(item.name, '${item.left} of ${item.included} left', key: Key('print-package-${item.product}')),
+      ],
+    );
+  }
+}
+
 class PrintPriceSection extends StatelessWidget {
   const PrintPriceSection({super.key, required this.price});
 
@@ -106,7 +144,25 @@ class PrintPriceSection extends StatelessWidget {
             style: TextStyle(color: theme.colorScheme.onTertiaryContainer),
           ),
         ),
-      PrintLine('${price.quantity} × ${printMoney(price.unitPriceMinor)}', printMoney(price.quantity * price.unitPriceMinor)),
+      if (price.includedQuantity > 0)
+        PrintLine(
+          'In your ${price.packageName} package${price.packageTerm.isEmpty ? '' : ' (${price.packageTerm})'}',
+          '${price.includedQuantity} free',
+          key: const Key('print-price-included'),
+        )
+      else if (price.packageName.isNotEmpty)
+        Padding(
+          key: const Key('print-price-package-used'),
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            'Nothing of this is left in your ${price.packageName} package for ${price.packageTerm}, so all of it is '
+            'charged.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+      if (price.chargedQuantity > 0 || price.includedQuantity == 0)
+        PrintLine('${price.chargedQuantity} × ${printMoney(price.unitPriceMinor)}',
+            printMoney(price.chargedQuantity * price.unitPriceMinor)),
       if (price.setupMinor > 0) PrintLine('Setup', printMoney(price.setupMinor)),
       if (price.rushMinor > 0) PrintLine('Rush', printMoney(price.rushMinor)),
       if (price.deliveryMinor > 0) PrintLine('Delivery', printMoney(price.deliveryMinor)),
