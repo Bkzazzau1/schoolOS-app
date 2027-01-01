@@ -28,8 +28,9 @@ class PrintRepository {
   /// Sends a change at once when online, so the server's refusal shows on the screen that made it.
   final ServerConfirm? confirm;
 
-  /// The whole school's design id, or a section's (`report_card:<section id>`).
-  static String designId(String? sectionId) => sectionId == null ? product : '$product:$sectionId';
+  /// The whole school's design id, or a section's (`report_card:<section id>`), of the report card or an exam
+  /// sheet ([sheetProducts]).
+  static String designId(String? sectionId, [String of = product]) => sectionId == null ? of : '$of:$sectionId';
 
   Future<PrintSnapshot> load(SchoolMembership membership) async {
     final school = membership.schoolId;
@@ -83,6 +84,7 @@ class PrintRepository {
     required String? sectionId,
     required Map<String, Object?> design,
     String name = '',
+    String of = product,
   }) async {
     if (!snapshot.mayEdit(sectionId)) {
       return PrintResult(
@@ -95,18 +97,18 @@ class PrintRepository {
     final Map<String, Object?> complete;
     final String tidyName;
     try {
-      complete = normalizeDesign(design, product: product);
+      complete = normalizeDesign(design, product: of);
       tidyName = cleanDesignText(name, 'name', maxLength: 60, required: false);
     } on DesignRejected catch (problem) {
       return PrintResult(false, problem.message);
     }
-    return _save(membership, draftType, designId(sectionId), {'name': tidyName, 'design': complete}, 'Draft saved.');
+    return _save(membership, draftType, designId(sectionId, of), {'name': tidyName, 'design': complete}, 'Draft saved.');
   }
 
   /// Whether a draft saved here is still waiting to reach the school server (offline, or someone changed it first):
   /// checking or publishing would then act on the server's older copy.
-  bool draftWaiting(SchoolMembership membership, String? sectionId) {
-    final id = designId(sectionId);
+  bool draftWaiting(SchoolMembership membership, String? sectionId, [String of = product]) {
+    final id = designId(sectionId, of);
     return _database
         .syncQueueItems(tenantId: membership.schoolId, limit: 1000)
         .any((item) => item.entityType == draftType && item.entityId == id);
@@ -230,8 +232,10 @@ class PrintSnapshot {
   /// Whether this person may change the design for [sectionId] (null: the whole school's).
   bool mayEdit(String? sectionId) => canEditDesigns && (campusScope == null || sectionId != null);
 
-  DesignDraft? draft(String? sectionId) => drafts[PrintRepository.designId(sectionId)];
-  PublishedDesign? publishedFor(String? sectionId) => published[PrintRepository.designId(sectionId)];
+  DesignDraft? draft(String? sectionId, [String of = PrintRepository.product]) =>
+      drafts[PrintRepository.designId(sectionId, of)];
+  PublishedDesign? publishedFor(String? sectionId, [String of = PrintRepository.product]) =>
+      published[PrintRepository.designId(sectionId, of)];
 
   /// The design a card of this section prints with, as the server picks it (apps/designs/issuing.py design_for):
   /// the section's own published design, else the school's, else the classic template as it comes. A card names its

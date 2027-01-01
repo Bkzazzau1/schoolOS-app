@@ -124,6 +124,16 @@ class PapersApi {
   Future<void> discard(SchoolMembership m, String paperId) async => _act(m, paperId, 'discard');
 
   /// `paper` or `scheme`.
+  /// An approved paper's objective answer sheet (the school's objective sheet design with the section's questions
+  /// and options): `blank` to photocopy, or `named` for every pupil of the class (the owner, the administrator and
+  /// the principal). [section] is the section's place in the paper.
+  Future<Uint8List> answerSheet(SchoolMembership m, String paperId, {String kind = 'blank', int? section}) async =>
+      Uint8List.fromList(await _api.getBytes(
+        '${_base(m)}${_id(paperId)}/answer-sheet/',
+        query: {..._who(m), 'kind': kind, if (section != null) 'section': '$section'},
+        explainUnavailable: true,
+      ));
+
   Future<Uint8List> pdf(SchoolMembership m, String paperId, String part) async => Uint8List.fromList(
         await _api.getBytes('${_base(m)}${_id(paperId)}/pdf/', query: {..._who(m), 'part': part}, explainUnavailable: true),
       );

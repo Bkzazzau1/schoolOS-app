@@ -167,7 +167,11 @@ class PaperEvent {
 
   String get label {
     if (action == 'pdf') {
-      final part = detail['part'] == 'scheme' ? 'marking scheme' : 'paper';
+      final part = switch (detail['part']) {
+        'scheme' => 'marking scheme',
+        'answer_sheet' => 'objective answer sheet',
+        _ => 'paper',
+      };
       return 'Downloaded the $part${detail['draft'] == true ? ' (draft)' : ''}';
     }
     return const {

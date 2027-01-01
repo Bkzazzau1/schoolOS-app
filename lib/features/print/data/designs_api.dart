@@ -46,6 +46,33 @@ class DesignsApi {
   Future<Uint8List> preview(SchoolMembership m, Map<String, Object?> design) async =>
       Uint8List.fromList(await _api.postBytes('${_base(m)}preview/', query: _who(m), body: {'design': design}));
 
+  /// Exam sheets as one PDF, drawn by the server with the school's published design for [product] (an exam sheet
+  /// product). [kind] is `blank` (one copy to photocopy; [sectionId] picks that section's design), `named` (a copy
+  /// for every pupil on [classId]'s roster in [termId], [copies] each) or `extra` (the answer sheet's extra sheet).
+  Future<Uint8List> sheetPdf(
+    SchoolMembership m,
+    String product, {
+    String kind = 'blank',
+    String? termId,
+    String? classId,
+    String? sectionId,
+    String subject = '',
+    int copies = 1,
+  }) async =>
+      Uint8List.fromList(await _api.getBytes(
+        '${_base(m)}sheets/${Uri.encodeComponent(product)}/pdf/',
+        query: {
+          ..._who(m),
+          'kind': kind,
+          if (termId != null) 'termId': termId,
+          if (classId != null) 'classId': classId,
+          if (sectionId != null) 'section': sectionId,
+          if (subject.trim().isNotEmpty) 'subject': subject.trim(),
+          if (kind == 'named') 'copies': '$copies',
+        },
+        explainUnavailable: true,
+      ));
+
   /// A report card's official PDF: the school's issued copy, with its QR check, once the card is released.
   Future<Uint8List> reportCardPdf(SchoolMembership m, String cardId) async =>
       Uint8List.fromList(await _api.getBytes('${_base(m)}report-cards/${Uri.encodeComponent(cardId)}/pdf/', query: _who(m)));

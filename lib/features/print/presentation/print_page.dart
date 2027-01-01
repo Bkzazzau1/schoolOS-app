@@ -8,14 +8,16 @@ import '../../proprietor/data/owner_access_scope.dart';
 import '../data/designs_api.dart';
 import '../data/print_orders_api.dart';
 import '../data/print_repository.dart';
+import '../domain/design_format.dart';
 import '../domain/report_card_design_pdf.dart';
 import 'brand_kit_page.dart';
 import 'design_preview.dart';
 import 'print_orders_page.dart';
 import 'report_card_design_page.dart';
+import 'sheet_design_page.dart';
 
-/// SkulGen Print: how the school's documents look. The report card design - for the whole school and, where a
-/// section wants its own, for that section - and the brand kit it prints from. The owner and the administrator
+/// SkulGen Print: how the school's documents look. The report card and exam sheet designs - for the whole school
+/// and, where a section wants its own, for that section - and the brand kit they print from. The owner and the administrator
 /// change designs; only the owner publishes and changes the brand kit. The Orders tab orders printed report cards
 /// from SkulGen and follows them to the school.
 class PrintPage extends StatefulWidget {
@@ -68,6 +70,9 @@ class _PrintPageState extends State<PrintPage> {
   PrintSnapshot? _snapshot;
   String? _problem;
 
+  /// The document whose designs the Design tab lists: the report card or an exam sheet.
+  String _product = PrintRepository.product;
+
   @override
   void initState() {
     super.initState();
@@ -87,16 +92,27 @@ class _PrintPageState extends State<PrintPage> {
     final snapshot = _snapshot;
     if (snapshot == null) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ReportCardDesignPage(
-        snapshot: snapshot,
-        repository: widget.repository,
-        sectionId: sectionId,
-        api: widget.api,
-        printer: widget.printer,
-        rasterize: widget.rasterize,
-        draw: widget.draw,
-        mediaApi: widget.mediaApi,
-      ),
+      builder: (_) => _product == PrintRepository.product
+          ? ReportCardDesignPage(
+              snapshot: snapshot,
+              repository: widget.repository,
+              sectionId: sectionId,
+              api: widget.api,
+              printer: widget.printer,
+              rasterize: widget.rasterize,
+              draw: widget.draw,
+              mediaApi: widget.mediaApi,
+            )
+          : SheetDesignPage(
+              snapshot: snapshot,
+              repository: widget.repository,
+              product: _product,
+              sectionId: sectionId,
+              api: widget.api,
+              printer: widget.printer,
+              rasterize: widget.rasterize,
+              loadChoices: () => widget.repository.orderChoices(widget.membership),
+            ),
     ));
     await _load();
   }
@@ -144,12 +160,14 @@ class _PrintPageState extends State<PrintPage> {
 
   Widget _designs(BuildContext context, PrintSnapshot snapshot) {
     final theme = Theme.of(context);
+    final cards = _product == PrintRepository.product;
+    final things = cards ? 'report cards' : '${(sheetNames[_product] ?? 'sheet').toLowerCase()}s';
     String state(String? sectionId) {
-      final published = snapshot.publishedFor(sectionId);
-      final draft = snapshot.draft(sectionId);
+      final published = snapshot.publishedFor(sectionId, _product);
+      final draft = snapshot.draft(sectionId, _product);
       final parts = [
         if (published != null) 'Published version ${published.version}',
-        if (published == null && sectionId == null) 'Not published: cards print with the classic template',
+        if (published == null && sectionId == null) 'Not published: ${cards ? 'cards' : 'sheets'} print with the classic template',
         if (published == null && sectionId != null) "Uses the school's design",
         if (draft != null) 'draft saved',
       ];
@@ -157,12 +175,32 @@ class _PrintPageState extends State<PrintPage> {
     }
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+      DropdownButtonFormField<String>(
+        key: const Key('print-product'),
+        isExpanded: true,
+        initialValue: _product,
+        decoration: const InputDecoration(labelText: 'Document'),
+        items: [
+          const DropdownMenuItem(value: PrintRepository.product, child: Text('Report card')),
+          for (final product in sheetProducts)
+            DropdownMenuItem(value: product, child: Text('${sheetNames[product]} (exam sheet)')),
+        ],
+        onChanged: (value) {
+          if (value != null) setState(() => _product = value);
+        },
+      ),
+      if (!cards)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(sheetDescriptions[_product] ?? '', style: theme.textTheme.bodySmall),
+        ),
+      const SizedBox(height: 12),
       Text(
         snapshot.canPublish
-            ? 'Choose how report cards look. Save a draft, check it, then publish: cards printed after that use it.'
+            ? 'Choose how $things look. Save a draft, check it, then publish: $things printed after that use it.'
             : snapshot.canEditDesigns
-                ? 'Choose how report cards look and save a draft. The owner checks and publishes it.'
-                : 'How the school prints its report cards.',
+                ? 'Choose how $things look and save a draft. The owner checks and publishes it.'
+                : 'How the school prints its $things.',
         style: theme.textTheme.bodyMedium,
       ),
       if (widget.api == null)
@@ -186,7 +224,7 @@ class _PrintPageState extends State<PrintPage> {
         Text('A section with its own design', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text(
-          "Only if a section's cards should look different. Otherwise it prints with the school's design.",
+          "Only if a section's $things should look different. Otherwise it prints with the school's design.",
           style: theme.textTheme.bodySmall,
         ),
         for (final section in snapshot.sections)

@@ -11,6 +11,8 @@
 /// size are not settings at all, so no design can type over them.
 library;
 
+part 'sheet_design_format.dart';
+
 class DesignRejected implements Exception {
   const DesignRejected(this.message);
 
@@ -21,7 +23,7 @@ class DesignRejected implements Exception {
 }
 
 const designFormatVersion = 1;
-const designProducts = ['report_card'];
+const designProducts = ['report_card', ...sheetProducts];
 
 /// A ready-made layout a school starts from. Both renderers draw each one; a school never draws its own.
 class DesignTemplate {
@@ -137,7 +139,9 @@ Map<String, Object?> normalizeDesign(Object? document, {String? product}) {
     throw const DesignRejected('design.product does not match this design.');
   }
   final templateKey = document['template'];
-  final template = templateKey is String ? designTemplates[templateKey] : null;
+  final template = givenProduct == 'report_card'
+      ? (templateKey is String ? designTemplates[templateKey] : null)
+      : sheetTemplate(givenProduct, templateKey);
   if (template == null || template.product != givenProduct) {
     throw const DesignRejected("design.template is not one of SkulGen's templates for this product.");
   }
@@ -147,7 +151,9 @@ Map<String, Object?> normalizeDesign(Object? document, {String? product}) {
     'format': designFormatVersion,
     'product': template.product,
     'template': template.key,
-    'settings': _reportCard(settings, reportCardDefaults()),
+    'settings': givenProduct == 'report_card'
+        ? _reportCard(settings, reportCardDefaults())
+        : _sheet(givenProduct, settings, sheetDefaults(givenProduct)),
   };
 }
 
