@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exceptions.dart';
 import '../../../shared/models/school_membership.dart';
+import '../domain/staff_join_models.dart';
 
 class InvitationStatus {
   const InvitationStatus({
@@ -297,6 +298,39 @@ class StaffServerApi {
     String staffId,
   ) async {
     await _api.delete(_invitationPath(owner, staffId), query: _who(owner));
+  }
+
+  // -- staff who register themselves from a link ---------------------------------------------------------------------
+
+  String _joinPath(SchoolMembership member, [String rest = '']) => 'owner/schools/${member.schoolId}/staff-join/$rest';
+
+  Future<StaffJoinOverview> joinOverview(SchoolMembership member) async {
+    final data = await _api.get(_joinPath(member), query: _who(member));
+    return StaffJoinOverview.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// The shared link, made when there is none; [fresh] makes a new one and stops the old one working.
+  Future<SharedJoinLink> sharedJoinLink(SchoolMembership member, {bool fresh = false}) async {
+    final data = await _api.post(_joinPath(member, 'shared-link/'), query: _who(member), body: {'fresh': fresh});
+    return SharedJoinLink.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  Future<void> turnOffSharedJoinLink(SchoolMembership member) async {
+    await _api.delete(_joinPath(member, 'shared-link/'), query: _who(member));
+  }
+
+  Future<JoinInvitation> inviteToJoin(SchoolMembership member, String email) async {
+    final data = await _api.post(_joinPath(member, 'invitations/'), query: _who(member), body: {'email': email.trim()});
+    return JoinInvitation.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  Future<JoinInvitation> resendJoinInvitation(SchoolMembership member, String id) async {
+    final data = await _api.post(_joinPath(member, 'invitations/$id/resend/'), query: _who(member), body: const {});
+    return JoinInvitation.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  Future<void> cancelJoinInvitation(SchoolMembership member, String id) async {
+    await _api.delete(_joinPath(member, 'invitations/$id/'), query: _who(member));
   }
 
   Future<void> unlink(SchoolMembership owner, String staffId) async {

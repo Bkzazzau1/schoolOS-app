@@ -12,6 +12,7 @@ import '../../administrator/data/administrator_staff_repository.dart';
 import '../../administrator/domain/administrator_staff_models.dart';
 import '../../../core/identity/identity_normalizer.dart';
 import '../domain/owner_staff_profile_models.dart';
+import '../domain/staff_join_models.dart';
 import 'job_assignment_repository.dart';
 import 'owner_payroll_repository.dart';
 import 'owner_staff_profile_repository.dart';
@@ -39,6 +40,8 @@ class StaffProposal {
     this.createdStaffId = '',
     this.appointmentOfStaffId = '',
     this.campusId = '',
+    this.selfRegistered = false,
+    this.details = const {},
   });
 
   final String id;
@@ -69,6 +72,14 @@ class StaffProposal {
   /// The campus the new staff member will work on ('' for none yet).
   final String campusId;
 
+  /// They registered themselves from a link the school shared: no role was proposed, so whoever approves them
+  /// chooses it.
+  final bool selfRegistered;
+
+  /// What someone who registered themselves said about themselves: gender, dateOfBirth, stateOfOrigin, address,
+  /// nextOfKinName, nextOfKinPhone and academics (never bank details).
+  final Map<String, Object?> details;
+
   int get net => gross - deductions;
 
   factory StaffProposal.fromPayload(String id, Map<String, Object?> json) =>
@@ -93,6 +104,8 @@ class StaffProposal {
         createdStaffId: json['createdStaffId'] as String? ?? '',
         appointmentOfStaffId: json['appointmentOfStaffId'] as String? ?? '',
         campusId: json['campusId'] as String? ?? '',
+        selfRegistered: json['selfRegistered'] as bool? ?? false,
+        details: json['details'] is Map ? Map<String, Object?>.from(json['details'] as Map) : const {},
       );
 }
 
@@ -157,6 +170,25 @@ class StaffProposalRepository {
   }
 
   String get memberId => _member.id;
+  String get schoolName => _member.schoolName;
+
+  /// The owner, principal and administrator can invite people to register themselves, with a school server.
+  bool get canInvite =>
+      remote != null &&
+      const {SchoolRole.proprietor, SchoolRole.principal, SchoolRole.administrator}.contains(_member.role);
+
+  StaffServerApi get _joinServer {
+    final server = remote;
+    if (server == null) throw StateError('Inviting staff needs the school server.');
+    return server;
+  }
+
+  Future<StaffJoinOverview> joinOverview() => _joinServer.joinOverview(_member);
+  Future<SharedJoinLink> sharedJoinLink({bool fresh = false}) => _joinServer.sharedJoinLink(_member, fresh: fresh);
+  Future<void> turnOffSharedJoinLink() => _joinServer.turnOffSharedJoinLink(_member);
+  Future<JoinInvitation> inviteToJoin(String email) => _joinServer.inviteToJoin(_member, email);
+  Future<JoinInvitation> resendJoinInvitation(String id) => _joinServer.resendJoinInvitation(_member, id);
+  Future<void> cancelJoinInvitation(String id) => _joinServer.cancelJoinInvitation(_member, id);
 
   Future<Set<String>> _authorities() async {
     final member = _member;

@@ -121,6 +121,21 @@ void main() {
         expect(invitationTokenFrom(bad), isNull, reason: bad);
       }
     });
+
+    test('a staff registration link is recognised as one, and nothing else is', () {
+      expect(staffJoinLinkFrom('https://api.skulgen.com/join/$_secret/'), Uri.parse('https://api.skulgen.com/join/$_secret/'));
+      expect(staffJoinLinkFrom('  https://api.skulgen.com/join/$_secret?utm=wa#x '), Uri.parse('https://api.skulgen.com/join/$_secret/'));
+      expect(staffJoinLinkFrom('http://localhost:8000/join/$_secret/'), Uri.parse('http://localhost:8000/join/$_secret/'));
+      for (final bad in [
+        '', 'hello', _secret, '/join/$_secret/', 'https://api.skulgen.com/invite/$_secret/',
+        'https://api.skulgen.com/join/short/', 'https://api.skulgen.com/join/$_secret/code/',
+        'javascript:alert(1)//join/$_secret/', 'ftp://api.skulgen.com/join/$_secret/',
+      ]) {
+        expect(staffJoinLinkFrom(bad), isNull, reason: bad);
+      }
+      // An invitation link stays an invitation link.
+      expect(invitationTokenFrom('https://api.skulgen.com/join/$_secret/'), isNull);
+    });
   });
 
   group('AuthRepository and invitations', () {
@@ -186,6 +201,9 @@ void main() {
     late SchoolSessionController session;
     late _Services services;
 
+    final opened = <Uri>[];
+    var canOpen = true;
+
     Future<FakeServer> open(WidgetTester tester, Future<dynamic> Function(dynamic request) handler, {String? link}) async {
       tester.view.physicalSize = const Size(500, 1400);
       tester.view.devicePixelRatio = 1;
@@ -194,7 +212,18 @@ void main() {
       tokens = MemoryTokenStore();
       session = SchoolSessionController(store: FakeSessionStore());
       services = _Services(AuthRepository(api: apiFor(server, tokens: tokens), tokens: tokens, schoolSession: session), session);
-      await tester.pumpWidget(MaterialApp(home: InvitationAcceptPage(services: services, initialLink: link)));
+      opened.clear();
+      canOpen = true;
+      await tester.pumpWidget(MaterialApp(
+        home: InvitationAcceptPage(
+          services: services,
+          initialLink: link,
+          openLink: (page) async {
+            opened.add(page);
+            return canOpen;
+          },
+        ),
+      ));
       await tester.pumpAndSettle();
       return server;
     }
@@ -226,6 +255,29 @@ void main() {
       await pasteAndContinue(tester, 'hello there');
       expect(find.textContaining('does not look like an invitation link'), findsOneWidget);
       expect(server.requests, isEmpty);
+    });
+
+    testWidgets('a staff registration link is opened in the browser, not refused', (tester) async {
+      final server = await open(tester, normal);
+      await pasteAndContinue(tester, 'https://api.skulgen.com/join/$_secret/');
+      expect(find.byKey(const ValueKey('invitation-join-link')), findsOneWidget);
+      expect(find.textContaining('does not look like an invitation link'), findsNothing);
+      expect(server.requests, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('invitation-open-join')));
+      await tester.pumpAndSettle();
+      expect(opened, [Uri.parse('https://api.skulgen.com/join/$_secret/')]);
+
+      // A phone that cannot open it says what to do instead.
+      canOpen = false;
+      await tester.tap(find.byKey(const ValueKey('invitation-open-join')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Open the link from your email or message in a web browser'), findsOneWidget);
+
+      // Pasting an ordinary invitation afterwards goes back to the normal way.
+      await pasteAndContinue(tester, 'https://x.ng/invite/$_secret/');
+      expect(find.byKey(const ValueKey('invitation-join-link')), findsNothing);
+      expect(find.text('BrightGate invited you'), findsOneWidget);
     });
 
     testWidgets('a link the server does not accept says it may have expired', (tester) async {

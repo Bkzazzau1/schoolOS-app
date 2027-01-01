@@ -8,6 +8,7 @@ import '../data/staff_identity.dart' show StaffIdentityMatch;
 import '../data/staff_proposal_repository.dart';
 import '../domain/owner_staff_profile_models.dart';
 import 'owner_dialogs.dart';
+import 'staff_invite_sheet.dart';
 
 String _message(Object error) => error is StateError
     ? error.message
@@ -393,6 +394,11 @@ class _StaffProposalsPanelState extends State<StaffProposalsPanel> with SyncRefr
     }
   }
 
+  Future<void> _invite() async {
+    await showStaffInviteSheet(context, widget.repository);
+    if (mounted) await _load();
+  }
+
   Future<void> _approve(StaffProposal p) async {
     final choice = await askApproval(context, p, owner: widget.repository.isOwner);
     if (choice == null) return;
@@ -414,6 +420,7 @@ class _StaffProposalsPanelState extends State<StaffProposalsPanel> with SyncRefr
   }
 
   String _status(StaffProposal p) => switch (p.status) {
+    StaffProposalStatus.pending when p.selfRegistered => 'Registered themselves: waiting for approval',
     StaffProposalStatus.pending => 'Awaiting owner approval',
     StaffProposalStatus.approved => 'Approved: now a staff member',
     StaffProposalStatus.rejected =>
@@ -438,19 +445,35 @@ class _StaffProposalsPanelState extends State<StaffProposalsPanel> with SyncRefr
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Text(
+              owner
+                  ? 'Staff awaiting your approval'
+                  : _approver
+                  ? 'Staff awaiting approval'
+                  : 'Your staff proposals',
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    owner
-                        ? 'Staff awaiting your approval'
-                        : _approver
-                        ? 'Staff awaiting approval'
-                        : 'Your staff proposals',
-                    style: theme.textTheme.titleLarge,
+                // The simple way: they register themselves from a link, and the owner approves them.
+                if (widget.repository.canInvite)
+                  FilledButton.icon(
+                    key: const Key('staff-invite-open'),
+                    onPressed: _busy ? null : _invite,
+                    icon: const Icon(Icons.forward_to_inbox_rounded, size: 18),
+                    label: const Text('Invite staff'),
                   ),
-                ),
-                if (_canPropose)
+                if (_canPropose && widget.repository.canInvite)
+                  TextButton(
+                    key: const Key('staff-add-details'),
+                    onPressed: _busy ? null : _add,
+                    child: Text(owner ? 'No email? Add their details' : 'No email? Propose with their details'),
+                  )
+                else if (_canPropose)
                   FilledButton.icon(
                     onPressed: _busy ? null : _add,
                     icon: const Icon(Icons.person_add_alt_1, size: 18),
@@ -473,11 +496,13 @@ class _StaffProposalsPanelState extends State<StaffProposalsPanel> with SyncRefr
                 contentPadding: EdgeInsets.zero,
                 isThreeLine: true,
                 title: Text(
-                  '${p.name} · ${p.roleTitle} (${staffSystemRoleLabel(p.systemRole)})',
+                  p.systemRole.isEmpty
+                      ? '${p.name} · ${p.roleTitle}'
+                      : '${p.name} · ${p.roleTitle} (${staffSystemRoleLabel(p.systemRole)})',
                 ),
                 subtitle: Text(
                   '${p.workArea}${_campuses.length >= 2 ? ' · ${_campuses[p.campusId] ?? 'No campus yet'}' : ''}${p.gross > 0 ? ' · Proposed gross ${financePayrollMoney(p.gross)}, net ${financePayrollMoney(p.net)}' : ''}\n'
-                  '${_status(p)}${_approver ? ' · proposed by ${p.proposedByRole}' : ''}',
+                  '${_status(p)}${_approver && !p.selfRegistered ? ' · proposed by ${p.proposedByRole}' : ''}',
                 ),
                 trailing: _approver &&
                         p.status == StaffProposalStatus.pending &&

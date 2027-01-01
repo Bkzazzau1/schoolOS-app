@@ -1,5 +1,6 @@
 import '../../../core/legal/privacy_policy_link.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app_services.dart';
 import '../../../app/open_home.dart';
@@ -11,12 +12,15 @@ import '../domain/invitation_link.dart';
 /// then choose a password (new account) or sign in (an account that already exists).
 /// The same link opens a web page for people without the app; this is the in-app way.
 class InvitationAcceptPage extends StatefulWidget {
-  const InvitationAcceptPage({super.key, required this.services, this.initialLink});
+  const InvitationAcceptPage({super.key, required this.services, this.initialLink, this.openLink});
 
   final AppServices services;
 
   /// A link the app was opened with (or the person already pasted).
   final String? initialLink;
+
+  /// Opens a web page in the browser; answers whether it could. Tests pass their own.
+  final Future<bool> Function(Uri page)? openLink;
 
   @override
   State<InvitationAcceptPage> createState() => _InvitationAcceptPageState();
@@ -32,6 +36,9 @@ class _InvitationAcceptPageState extends State<InvitationAcceptPage> {
 
   String? _token;
   InvitationPreview? _preview;
+
+  /// A staff registration link was pasted: that form is on the web page.
+  Uri? _joinPage;
   String? _error;
   bool _busy = false;
   bool _showPassword = false;
@@ -56,6 +63,15 @@ class _InvitationAcceptPageState extends State<InvitationAcceptPage> {
   }
 
   Future<void> _check() async {
+    final joinPage = staffJoinLinkFrom(_link.text);
+    if (joinPage != null) {
+      setState(() {
+        _joinPage = joinPage;
+        _error = null;
+      });
+      return;
+    }
+    setState(() => _joinPage = null);
     final token = invitationTokenFrom(_link.text);
     if (token == null) {
       setState(() => _error = 'That does not look like an invitation link. Paste the whole link from your email.');
@@ -143,9 +159,23 @@ class _InvitationAcceptPageState extends State<InvitationAcceptPage> {
     return error.message;
   }
 
+  Future<void> _openJoinPage() async {
+    final page = _joinPage!;
+    var opened = false;
+    try {
+      opened = await (widget.openLink ?? (p) => launchUrl(p, mode: LaunchMode.externalApplication))(page);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && mounted) {
+      setState(() => _error = 'Could not open the page on this device. Open the link from your email or message in a web browser.');
+    }
+  }
+
   void _startOver() => setState(() {
         _preview = null;
         _token = null;
+        _joinPage = null;
         _error = null;
         for (final c in [_first, _last, _email, _password, _again]) {
           c.clear();
@@ -200,7 +230,42 @@ class _InvitationAcceptPageState extends State<InvitationAcceptPage> {
             child: _busy ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Continue'),
           ),
         ),
+        if (_joinPage != null) ..._joinStep(context),
       ];
+
+  /// A school's "register as staff" link: the details are filled in on the web page.
+  List<Widget> _joinStep(BuildContext context) {
+    final theme = Theme.of(context);
+    return [
+      const SizedBox(height: 20),
+      Container(
+        key: const ValueKey('invitation-join-link'),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('This link is for registering as staff', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            const Text(
+              'You fill in your details and choose your password on the school\'s registration page. '
+              'When the school approves you, come back here and sign in with your email and that password.',
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              key: const ValueKey('invitation-open-join'),
+              onPressed: _openJoinPage,
+              icon: const Icon(Icons.open_in_new_rounded),
+              label: const Text('Open the registration page'),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
 
   List<Widget> _detailsStep(BuildContext context, InvitationPreview preview) {
     final theme = Theme.of(context);

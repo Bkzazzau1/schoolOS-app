@@ -37,6 +37,14 @@ class _ApprovalDialog extends StatefulWidget {
 class _ApprovalDialogState extends State<_ApprovalDialog> {
   late String? _role = staffSystemRoles.containsKey(widget.proposal.systemRole) ? widget.proposal.systemRole : null;
 
+  /// Someone who registered themselves has no proposed role: whoever approves them chooses it. The owner chooses
+  /// from every role; someone the owner authorised only from the roles they may approve.
+  bool get _chooses => widget.owner || widget.proposal.selfRegistered;
+
+  Map<String, String> get _roles => widget.owner
+      ? staffSystemRoles
+      : {for (final e in staffSystemRoles.entries) if (delegateApprovableRoles.contains(e.key)) e.key: e.value};
+
   @override
   Widget build(BuildContext context) {
     final p = widget.proposal;
@@ -47,45 +55,99 @@ class _ApprovalDialogState extends State<_ApprovalDialog> {
         : owner
         ? 'Set their pay later in Payroll.'
         : 'The owner sets their pay in Payroll.';
+    final intro = p.selfRegistered
+        ? '${p.roleTitle} · ${p.workArea}. They registered themselves and chose their own password: approving '
+              'makes them a staff member, and they can sign in at once. Choose their role. $pay'
+        : owner
+        ? '${p.roleTitle} · ${p.workArea}. Approving makes them a staff member. You may change the role. $pay'
+        : '${p.roleTitle} · ${p.workArea}. Approving makes them a ${staffSystemRoleLabel(p.systemRole)}. Only the owner can change the role. $pay';
     return AlertDialog(
       title: Text('Approve ${p.name}'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 14,
-        children: [
-          Text(
-            owner
-                ? '${p.roleTitle} · ${p.workArea}. Approving makes them a staff member. You may change the role. $pay'
-                : '${p.roleTitle} · ${p.workArea}. Approving makes them a ${staffSystemRoleLabel(p.systemRole)}. Only the owner can change the role. $pay',
-          ),
-          if (owner) ...[
-            DropdownButtonFormField<String>(
-              initialValue: _role,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Role in the system',
-                helperText: 'Proposed by the person who added them.',
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            Text(intro),
+            if (p.selfRegistered) SelfRegistrationDetails(proposal: p),
+            if (_chooses)
+              DropdownButtonFormField<String>(
+                key: const Key('approve-role'),
+                initialValue: _roles.containsKey(_role) ? _role : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'Role in the system',
+                  helperText: p.selfRegistered ? 'What they may do in SkulGen.' : 'Proposed by the person who added them.',
+                ),
+                items: [for (final e in _roles.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+                onChanged: (v) => setState(() => _role = v),
               ),
-              items: [
-                for (final e in staffSystemRoles.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
-              ],
-              onChanged: (v) => setState(() => _role = v),
-            ),
           ],
-        ],
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(
-          onPressed: owner && _role == null
+          key: const Key('approve-confirm'),
+          onPressed: _chooses && _role == null
               ? null
-              : () => Navigator.pop(
-                    context,
-                    ApprovalChoice(systemRole: owner ? _role : null),
-                  ),
+              : () => Navigator.pop(context, ApprovalChoice(systemRole: _chooses ? _role : null)),
           child: const Text('Approve'),
         ),
       ],
+    );
+  }
+}
+
+/// What someone who registered themselves said about themselves, for whoever decides on them.
+class SelfRegistrationDetails extends StatelessWidget {
+  const SelfRegistrationDetails({super.key, required this.proposal});
+
+  final StaffProposal proposal;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = proposal.details;
+    String text(String key) => (d[key] as String? ?? '').trim();
+    final study = [
+      for (final item in (d['academics'] as List? ?? const []))
+        if (item is Map)
+          [item['level'], item['course'], item['institution'], item['year']]
+              .where((part) => '${part ?? ''}'.isNotEmpty)
+              .join(', '),
+    ];
+    final rows = <(String, String)>[
+      ('Email', proposal.email),
+      ('Phone', proposal.phone),
+      ('Gender', text('gender')),
+      ('Date of birth', text('dateOfBirth')),
+      ('State of origin', text('stateOfOrigin')),
+      ('Home address', text('address')),
+      ('Qualification', study.join('\n')),
+      ('Next of kin', [text('nextOfKinName'), text('nextOfKinPhone')].where((s) => s.isNotEmpty).join(' · ')),
+    ];
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [
+            for (final (label, value) in rows)
+              if (value.isNotEmpty)
+                Text.rich(TextSpan(children: [
+                  TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  TextSpan(text: value),
+                ])),
+          ],
+        ),
+      ),
     );
   }
 }
