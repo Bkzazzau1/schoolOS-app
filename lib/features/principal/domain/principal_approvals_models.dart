@@ -55,6 +55,7 @@ class PrincipalApprovalItem {
     this.lastReviewedByMembershipId,
     this.lastReviewedAt,
     this.lastComment,
+    this.signingPlanId,
   });
 
   final String id;
@@ -70,6 +71,9 @@ class PrincipalApprovalItem {
   final String? lastReviewedByMembershipId;
   final String? lastReviewedAt;
   final String? lastComment;
+
+  /// For a lesson plan: its canonical id on the server, where it is signed (docs/contracts/lesson-plan-signing.md).
+  final String? signingPlanId;
 
   PrincipalApprovalItem copyWith({
     PrincipalApprovalStatus? status,
@@ -91,6 +95,7 @@ class PrincipalApprovalItem {
       lastReviewedByMembershipId: lastReviewedByMembershipId ?? this.lastReviewedByMembershipId,
       lastReviewedAt: lastReviewedAt ?? this.lastReviewedAt,
       lastComment: lastComment ?? this.lastComment,
+      signingPlanId: signingPlanId,
     );
   }
 

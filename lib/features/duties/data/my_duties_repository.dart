@@ -77,6 +77,7 @@ class MyDutiesRepository {
         duties.any(myDutiesCollectionDuties.contains) ||
         duties.contains('printing.order') ||
         duties.contains('printing.pay') ||
-        duties.contains('papers.approve');
+        duties.contains('papers.approve') ||
+        duties.contains('lessonplans.sign');
   }
 }

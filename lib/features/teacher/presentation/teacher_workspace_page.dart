@@ -243,7 +243,7 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
             schoolId: widget.membership.schoolId,
             onMutationQueued: _refreshPendingCount,
           ),
-        'lesson-plans' => TeacherLessonPlansPage(repository: _lessonPlans, onNavigate: _select, onMutationQueued: _refreshPendingCount),
+        'lesson-plans' => TeacherLessonPlansPage(repository: _lessonPlans, onNavigate: _select, onMutationQueued: _refreshPendingCount, membership: widget.membership),
         'weekly-progress' => TeacherWeeklyLearningPage(repository: _weeklyLearning, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'syllabus' => TeacherSyllabusPage(repository: _syllabus, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'assignments' => TeacherAssignmentsPage(repository: _assignments, onNavigate: _select, onMutationQueued: _refreshPendingCount),

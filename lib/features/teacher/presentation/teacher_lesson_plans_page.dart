@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/models/school_membership.dart';
+import '../../administrator/presentation/pdf_printer.dart';
+import '../../plan_signing/data/plan_signing_api.dart';
+import '../../plan_signing/presentation/my_signature.dart';
 import '../data/teacher_lesson_plan_demo_data.dart';
 import '../data/teacher_lesson_plan_repository.dart';
 import '../domain/teacher_lesson_plan_models.dart';
+import 'teacher_lesson_plan_print.dart';
 
 class TeacherLessonPlansPage extends StatefulWidget {
   const TeacherLessonPlansPage({
@@ -10,11 +15,23 @@ class TeacherLessonPlansPage extends StatefulWidget {
     required this.repository,
     required this.onNavigate,
     required this.onMutationQueued,
+    this.membership,
+    this.signingApi,
+    this.printer = printPdfBytes,
+    this.saver = savePdfBytes,
   });
 
   final TeacherLessonPlanRepository repository;
   final ValueChanged<String> onNavigate;
   final VoidCallback onMutationQueued;
+
+  /// Who is signed in, for printing their plans from the server (docs/contracts/lesson-plan-signing.md).
+  final SchoolMembership? membership;
+
+  /// Printing plans on the server; from [PlanSigningScope] when not given.
+  final PlanSigningApi? signingApi;
+  final PdfPrinter printer;
+  final PdfSaver saver;
 
   @override
   State<TeacherLessonPlansPage> createState() => _TeacherLessonPlansPageState();
@@ -238,6 +255,39 @@ class _TeacherLessonPlansPageState extends State<TeacherLessonPlansPage> {
     }
   }
 
+  PlanSigningApi? get _signing => widget.signingApi ?? PlanSigningScope.maybeOf(context);
+
+  /// Download or print one week of plans, or every week of the term.
+  Future<void> _download(TeacherLessonPlanSnapshot data, TeacherLessonPlan? selected) async {
+    final membership = widget.membership;
+    if (membership == null) return;
+    await downloadTeacherLessonPlans(
+      context,
+      membership: membership,
+      api: _signing,
+      plans: data.plans,
+      termId: selected?.termId,
+      suggestedWeek: selected == null ? null : mondayOf(selected.lessonDate),
+      printer: widget.printer,
+      saver: widget.saver,
+    );
+  }
+
+  /// Print the selected plan on its own.
+  Future<void> _printOne(TeacherLessonPlan plan) async {
+    final membership = widget.membership;
+    final api = _signing;
+    if (membership == null || api == null || plan.canonicalPlanId.isEmpty) return;
+    try {
+      final data = await api.planPdf(membership, plan.canonicalPlanId);
+      await widget.printer(data, 'Lesson plan ${plan.className} ${plan.subject} ${plan.lessonDate}');
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(planSigningError(error))));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<TeacherLessonPlanSnapshot>(
@@ -296,6 +346,9 @@ class _TeacherLessonPlansPageState extends State<TeacherLessonPlansPage> {
                   _Header(
                     canonical: data.canonical,
                     onNavigate: widget.onNavigate,
+                    onDownload: widget.membership != null && _signing != null
+                        ? () => _download(data, plan)
+                        : null,
                   ),
                   if (_notice != null) ...[
                     const SizedBox(height: 12),
@@ -327,10 +380,13 @@ class _TeacherLessonPlansPageState extends State<TeacherLessonPlansPage> {
                     onSave: plan.teacherEditable ? () => _saveDraft(plan) : null,
                     onSubmit: plan.teacherEditable ? () => _submit(plan) : null,
                   ),
-                  if (plan.reviewComment.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    _ReviewCard(plan: plan),
-                  ],
+                  const SizedBox(height: 12),
+                  TeacherPlanSignatureCard(
+                    plan: plan,
+                    onPrint: widget.membership != null && _signing != null && plan.canonicalPlanId.isNotEmpty
+                        ? () => _printOne(plan)
+                        : null,
+                  ),
                   const SizedBox(height: 16),
                   _DeliveryPanel(
                     plan: plan,
@@ -365,10 +421,13 @@ class _TeacherLessonPlansPageState extends State<TeacherLessonPlansPage> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.canonical, required this.onNavigate});
+  const _Header({required this.canonical, required this.onNavigate, this.onDownload});
 
   final bool canonical;
   final ValueChanged<String> onNavigate;
+
+  /// Download or print plans as a PDF; null when this device cannot reach the server.
+  final VoidCallback? onDownload;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -405,6 +464,13 @@ class _Header extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (onDownload != null)
+                FilledButton.icon(
+                  key: const Key('lesson-plans-download'),
+                  onPressed: onDownload,
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                  label: const Text('Download or print'),
+                ),
               OutlinedButton(
                 onPressed: () => onNavigate('timetable'),
                 child: const Text('Timetable'),
@@ -785,31 +851,6 @@ class _PlanEditor extends StatelessWidget {
   }
 }
 
-class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.plan});
-  final TeacherLessonPlan plan;
-
-  @override
-  Widget build(BuildContext context) => Card(
-        elevation: 0,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Principal review',
-                style: TextStyle(fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 6),
-              Text(plan.reviewComment),
-              if (plan.reviewedAt != null) Text('Reviewed: ${plan.reviewedAt}'),
-            ],
-          ),
-        ),
-      );
-}
-
 class _DeliveryPanel extends StatelessWidget {
   const _DeliveryPanel({
     required this.plan,
@@ -1046,28 +1087,55 @@ class _History extends StatelessWidget {
                   child: Text('No lesson plans match this search.'),
                 )
               else
-                for (final plan in plans)
-                  ListTile(
-                    selected: plan.id == selectedId,
-                    onTap: () => onSelect(plan),
-                    title: Text(
-                      '${plan.className} · ${plan.subject.isEmpty ? plan.topic : plan.subject}',
-                      style: const TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                    subtitle: Text(
-                      '${plan.lessonDate.isEmpty ? plan.week : plan.lessonDate} · '
-                      '${plan.time.isEmpty ? plan.topic : '${plan.time} · ${plan.topic}'}\n'
-                      '${plan.updatedLabel}',
-                    ),
-                    isThreeLine: true,
-                    trailing: Chip(
-                      label: Text(teacherLessonPlanStatusLabel(plan.status)),
+                for (final (week, inWeek) in _byWeek(plans)) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 14, 4, 4),
+                    child: Text(
+                      week == null
+                          ? 'Other plans'
+                          : '${weekLabel(week)} · ${inWeek.length} ${inWeek.length == 1 ? 'plan' : 'plans'} · '
+                              '${inWeek.where((p) => p.status == TeacherLessonPlanStatus.approved).length} signed',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
+                  for (final plan in inWeek)
+                    ListTile(
+                      selected: plan.id == selectedId,
+                      onTap: () => onSelect(plan),
+                      title: Text(
+                        '${plan.className} · ${plan.subject.isEmpty ? plan.topic : plan.subject}',
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                      subtitle: Text(
+                        '${plan.lessonDate.isEmpty ? plan.week : plan.lessonDate} · '
+                        '${plan.time.isEmpty ? plan.topic : '${plan.time} · ${plan.topic}'}\n'
+                        '${plan.signed ? 'Signed by ${plan.signedBy}' : plan.updatedLabel}',
+                      ),
+                      isThreeLine: true,
+                      trailing: Chip(
+                        label: Text(plan.status == TeacherLessonPlanStatus.approved
+                            ? 'Signed'
+                            : teacherLessonPlanStatusLabel(plan.status)),
+                      ),
+                    ),
+                ],
             ],
           ),
         ),
       );
+}
+
+/// Plans grouped by the week of their lesson, newest week first; plans with no date last.
+List<(DateTime?, List<TeacherLessonPlan>)> _byWeek(List<TeacherLessonPlan> plans) {
+  final groups = <DateTime?, List<TeacherLessonPlan>>{};
+  for (final plan in plans) {
+    groups.putIfAbsent(mondayOf(plan.lessonDate), () => []).add(plan);
+  }
+  final keys = groups.keys.toList()
+    ..sort((a, b) => a == null ? 1 : (b == null ? -1 : b.compareTo(a)));
+  return [
+    for (final key in keys) (key, groups[key]!..sort((a, b) => a.lessonDate.compareTo(b.lessonDate))),
+  ];
 }
 
 class _NewPlanDraft {

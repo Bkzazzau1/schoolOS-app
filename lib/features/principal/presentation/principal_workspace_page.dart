@@ -233,7 +233,7 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
         'students' => PrincipalStudentsPage(repository: _students, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'attendance' => PrincipalAttendancePage(repository: _attendance, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'fingerprint' => FingerprintPage(membership: widget.membership, localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, onMutationQueued: _refreshPendingCount),
-        'approvals' => PrincipalApprovalsPage(repository: _approvals, onNavigate: _select, onMutationQueued: _refreshPendingCount),
+        'approvals' => PrincipalApprovalsPage(repository: _approvals, onNavigate: _select, onMutationQueued: _refreshPendingCount, membership: widget.membership),
         'results' => PrincipalResultsPage(repository: _results, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'timetable' => PrincipalTimetablePage(repository: _timetable, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'excursions' => ExcursionsPage(

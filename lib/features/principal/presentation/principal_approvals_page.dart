@@ -1,6 +1,9 @@
 import '../../../core/sync/sync_scope.dart';
 import 'package:flutter/material.dart';
 
+import '../../../shared/models/school_membership.dart';
+import '../../plan_signing/data/plan_signing_api.dart';
+import '../../plan_signing/presentation/plans_to_sign_page.dart';
 import '../data/principal_approvals_demo_data.dart';
 import '../data/principal_approvals_repository.dart';
 import '../domain/principal_approvals_models.dart';
@@ -11,17 +14,22 @@ class PrincipalApprovalsPage extends StatefulWidget {
     required this.repository,
     required this.onNavigate,
     this.onMutationQueued,
+    this.membership,
   });
 
   final PrincipalApprovalsRepository repository;
   final ValueChanged<String> onNavigate;
   final VoidCallback? onMutationQueued;
 
+  /// Who is signed in: lesson plans are signed on the signing page, with their own signature.
+  final SchoolMembership? membership;
+
   @override
   State<PrincipalApprovalsPage> createState() => _PrincipalApprovalsPageState();
 }
 
-class _PrincipalApprovalsPageState extends State<PrincipalApprovalsPage> with SyncRefresh<PrincipalApprovalsPage> {
+class _PrincipalApprovalsPageState extends State<PrincipalApprovalsPage>
+    with SyncRefresh<PrincipalApprovalsPage> {
   /// Reload once the first sync (or a later one) brings this school's records to the device.
   @override
   void onSynced() => _load();
@@ -89,6 +97,32 @@ class _PrincipalApprovalsPageState extends State<PrincipalApprovalsPage> with Sy
       (item) => item.id == _selectedId,
       orElse: () => _ordered(snapshot.items).first,
     );
+  }
+
+  /// A lesson plan is signed on the server's signing page (docs/contracts/lesson-plan-signing.md), with the
+  /// principal's own signature; the plan here follows after the next sync.
+  VoidCallback? _signing(PrincipalApprovalItem item) {
+    final membership = widget.membership;
+    final api = PlanSigningScope.maybeOf(context);
+    final planId = item.signingPlanId;
+    if (item.type != 'Lesson Plan' ||
+        membership == null ||
+        api == null ||
+        planId == null ||
+        planId.isEmpty) {
+      return null;
+    }
+    return () async {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              PlanToSignPage(membership: membership, api: api, planId: planId),
+        ),
+      );
+      if (!mounted) return;
+      widget.onMutationQueued?.call();
+      await _load();
+    };
   }
 
   Future<void> _decide(PrincipalApprovalStatus status) async {
@@ -191,6 +225,7 @@ class _PrincipalApprovalsPageState extends State<PrincipalApprovalsPage> with Sy
               canDecide: snapshot.permissions.canDecideSecondaryApprovals,
               onApprove: () => _decide(PrincipalApprovalStatus.approved),
               onReturn: () => _decide(PrincipalApprovalStatus.returned),
+              onOpenSigning: _signing(selected),
             );
             if (wide) {
               return Row(
@@ -485,6 +520,7 @@ class _ReviewPanel extends StatelessWidget {
     required this.canDecide,
     required this.onApprove,
     required this.onReturn,
+    this.onOpenSigning,
   });
 
   final PrincipalApprovalItem item;
@@ -493,6 +529,9 @@ class _ReviewPanel extends StatelessWidget {
   final bool canDecide;
   final VoidCallback onApprove;
   final VoidCallback onReturn;
+
+  /// For a lesson plan the server can sign: opens its signing page instead of approving here.
+  final VoidCallback? onOpenSigning;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -523,7 +562,9 @@ class _ReviewPanel extends StatelessWidget {
                         fontSize: 22,
                       ),
                     ),
-                    Text('${item.teacher} · ${item.className} · ${approvalWhen(item.submitted)}'),
+                    Text(
+                      '${item.teacher} · ${item.className} · ${approvalWhen(item.submitted)}',
+                    ),
                   ],
                 ),
               ),
@@ -572,33 +613,46 @@ class _ReviewPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          TextField(
-            controller: commentController,
-            minLines: 3,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              labelText: 'Principal comment',
-              hintText: 'Add feedback, approval note, or required changes...',
-              border: OutlineInputBorder(),
+          if (onOpenSigning != null) ...[
+            const Text(
+              'Lesson plans are signed with your own signature, or returned with what to change.',
             ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              OutlinedButton.icon(
-                onPressed: saving || !canDecide ? null : onReturn,
-                icon: const Icon(Icons.undo_rounded),
-                label: const Text('Return for changes'),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              key: const Key('approval-open-signing'),
+              onPressed: saving || !canDecide ? null : onOpenSigning,
+              icon: const Icon(Icons.draw_outlined),
+              label: const Text('Open to sign or return'),
+            ),
+          ] else ...[
+            TextField(
+              controller: commentController,
+              minLines: 3,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: 'Principal comment',
+                hintText: 'Add feedback, approval note, or required changes...',
+                border: OutlineInputBorder(),
               ),
-              FilledButton.icon(
-                onPressed: saving || !canDecide ? null : onApprove,
-                icon: const Icon(Icons.check_circle_outline_rounded),
-                label: Text(saving ? 'Saving...' : 'Approve'),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: saving || !canDecide ? null : onReturn,
+                  icon: const Icon(Icons.undo_rounded),
+                  label: const Text('Return for changes'),
+                ),
+                FilledButton.icon(
+                  onPressed: saving || !canDecide ? null : onApprove,
+                  icon: const Icon(Icons.check_circle_outline_rounded),
+                  label: Text(saving ? 'Saving...' : 'Approve'),
+                ),
+              ],
+            ),
+          ],
           if (item.status == PrincipalApprovalStatus.approved) ...[
             const SizedBox(height: 12),
             const _Result(
@@ -758,7 +812,20 @@ String approvalWhen(String raw) {
   final parsed = DateTime.tryParse(raw);
   if (parsed == null) return raw;
   final t = parsed.toLocal();
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
   String two(int n) => n.toString().padLeft(2, '0');
   return '${t.day} ${months[t.month - 1]} ${t.year}, ${two(t.hour)}:${two(t.minute)}';
 }

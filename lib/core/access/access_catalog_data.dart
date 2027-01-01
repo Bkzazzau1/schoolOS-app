@@ -33,6 +33,7 @@ const accessCatalogEntries = <CatalogEntry>[
   CatalogEntry('owner.appearance', 'School Appearance', 'Owner', {'proprietor'}),
   CatalogEntry('owner.printing', 'SkulGen Print', 'Owner', {'proprietor'}),
   CatalogEntry('owner.question-papers', 'Question Papers', 'Owner', {'proprietor'}),
+  CatalogEntry('owner.lesson-plans', 'Lesson Plans', 'Owner', {'proprietor'}),
   CatalogEntry('owner.school-life', 'School Life', 'Owner', {'proprietor'}),
   CatalogEntry('owner.fingerprint', 'Fingerprint Reader', 'Owner', {'proprietor'}),
   CatalogEntry('owner.transferverify', 'TransferVerify', 'Owner', {'proprietor'}, sensitive: true),

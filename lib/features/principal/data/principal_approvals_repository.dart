@@ -198,6 +198,7 @@ class PrincipalApprovalsRepository {
           lastReviewedByMembershipId: review?.reviewerMembershipId,
           lastReviewedAt: review?.reviewedAt,
           lastComment: review?.comment,
+          signingPlanId: payload['canonicalPlanId'] as String?,
         ),
       );
     }

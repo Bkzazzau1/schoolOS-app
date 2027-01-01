@@ -29,6 +29,7 @@ import '../features/fingerprint/data/fingerprint_api.dart';
 import '../features/print/data/designs_api.dart';
 import '../features/print/data/print_orders_api.dart';
 import '../features/papers/data/papers_api.dart';
+import '../features/plan_signing/data/plan_signing_api.dart';
 import '../features/print/data/print_repository.dart';
 import '../features/mandates/data/mandates_api.dart';
 import '../features/smartcollect/data/smart_collect_api.dart';
@@ -74,6 +75,7 @@ class AppServices {
     this.designs,
     this.printOrders,
     this.papers,
+    this.planSigning,
     this.transferVerifyAssociations,
     this.transferVerifyNetwork,
     this.serverConfirm,
@@ -147,6 +149,9 @@ class AppServices {
 
   /// Question papers on the server: setting, reviewing, the question bank and the papers' PDFs. Online only.
   final PapersApi? papers;
+
+  /// Signing lesson plans and printing them. Online only.
+  final PlanSigningApi? planSigning;
   final TransferVerifyAssociationsApi? transferVerifyAssociations;
   final TransferVerifyNetworkApi? transferVerifyNetwork;
   final ServerConfirm? serverConfirm;
@@ -241,6 +246,7 @@ class AppServices {
     DesignsApi? designs;
     PrintOrdersApi? printOrders;
     PapersApi? papers;
+    PlanSigningApi? planSigning;
     TransferVerifyAssociationsApi? transferVerifyAssociations;
     TransferVerifyNetworkApi? transferVerifyNetwork;
     ServerConfirm? serverConfirm;
@@ -309,6 +315,7 @@ class AppServices {
       designs = DesignsApi(api: api);
       printOrders = PrintOrdersApi(api: api, media: mediaApi);
       papers = PapersApi(api: api, media: mediaApi);
+      planSigning = PlanSigningApi(api: api);
       transferVerifyAssociations = TransferVerifyAssociationsApi(api: api);
       transferVerifyNetwork = TransferVerifyNetworkApi(api: api);
       access = AccessController(api: api, store: localDatabase);
@@ -365,6 +372,7 @@ class AppServices {
       designs: designs,
       printOrders: printOrders,
       papers: papers,
+      planSigning: planSigning,
       transferVerifyAssociations: transferVerifyAssociations,
       transferVerifyNetwork: transferVerifyNetwork,
       serverConfirm: serverConfirm,

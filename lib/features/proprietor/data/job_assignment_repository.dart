@@ -45,6 +45,8 @@ const explicitOnlyDuties = <String>{
   'printing.pay',
   // Approving question papers lets someone read a paper before its exam (apps/papers/access.py).
   'papers.approve',
+  // Signing lesson plans puts the person's own signature on them (apps/lesson_delivery/access.py).
+  'lessonplans.sign',
 };
 
 Set<String> dutiesInGroup(String prefix) => assignableDuties.keys
@@ -99,6 +101,7 @@ const assignableDuties = <String, String>{
   'printing.approve': 'Approve SkulGen Print orders',
   'printing.pay': 'Pay for SkulGen Print orders',
   'papers.approve': 'Approve question papers',
+  'lessonplans.sign': 'Sign lesson plans',
 };
 
 class JobAssignmentRepository {

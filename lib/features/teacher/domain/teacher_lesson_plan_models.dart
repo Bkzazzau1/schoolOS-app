@@ -89,6 +89,11 @@ class TeacherLessonPlan {
     this.reviewedAt,
     this.reviewComment = '',
     this.pendingSync = false,
+    this.canonicalPlanId = '',
+    this.signedBy,
+    this.signedTitle,
+    this.signedAt,
+    this.reviewerName,
   });
 
   final String id;
@@ -121,6 +126,19 @@ class TeacherLessonPlan {
   final String? reviewedAt;
   final String reviewComment;
   final bool pendingSync;
+
+  /// The plan's id on the server, where it is signed and printed (docs/contracts/lesson-plan-signing.md).
+  final String canonicalPlanId;
+
+  /// Who signed the current version, with their title and when; null until it is signed.
+  final String? signedBy;
+  final String? signedTitle;
+  final String? signedAt;
+
+  /// Who signed it or returned it.
+  final String? reviewerName;
+
+  bool get signed => status == TeacherLessonPlanStatus.approved && (signedBy ?? '').isNotEmpty;
 
   bool get teacherEditable =>
       currentTeacherAuthorized &&
@@ -166,6 +184,7 @@ class TeacherLessonPlan {
     String? reviewedAt,
     String? reviewComment,
     bool? pendingSync,
+    String? canonicalPlanId,
     bool clearReview = false,
   }) =>
       TeacherLessonPlan(
@@ -200,6 +219,11 @@ class TeacherLessonPlan {
         reviewedAt: clearReview ? null : (reviewedAt ?? this.reviewedAt),
         reviewComment: clearReview ? '' : (reviewComment ?? this.reviewComment),
         pendingSync: pendingSync ?? this.pendingSync,
+        canonicalPlanId: canonicalPlanId ?? this.canonicalPlanId,
+        signedBy: clearReview ? null : signedBy,
+        signedTitle: clearReview ? null : signedTitle,
+        signedAt: clearReview ? null : signedAt,
+        reviewerName: clearReview ? null : reviewerName,
       );
 
   Map<String, Object?> toMutationJson({required String action}) => {
@@ -244,6 +268,11 @@ class TeacherLessonPlan {
         'submittedAt': submittedAt,
         'reviewedAt': reviewedAt,
         'reviewComment': reviewComment,
+        'canonicalPlanId': canonicalPlanId,
+        'signedBy': signedBy,
+        'signedTitle': signedTitle,
+        'signedAt': signedAt,
+        'reviewerName': reviewerName,
       };
 
   Map<String, Object?> toJson() => toLocalJson();
@@ -290,6 +319,11 @@ class TeacherLessonPlan {
       submittedAt: json['submittedAt'] as String?,
       reviewedAt: json['reviewedAt'] as String?,
       reviewComment: json['reviewComment'] as String? ?? '',
+      canonicalPlanId: json['canonicalPlanId'] as String? ?? '',
+      signedBy: json['signedBy'] as String?,
+      signedTitle: json['signedTitle'] as String?,
+      signedAt: json['signedAt'] as String?,
+      reviewerName: json['reviewerName'] as String?,
     );
   }
 }

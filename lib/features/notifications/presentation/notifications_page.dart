@@ -6,6 +6,8 @@ import '../../../core/sync/sync_scope.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../papers/data/papers_api.dart';
 import '../../papers/presentation/paper_page.dart';
+import '../../plan_signing/data/plan_signing_api.dart';
+import '../../plan_signing/presentation/plans_to_sign_page.dart';
 
 /// The person's inbox: what the school's system has told them (a change to their
 /// access, something waiting for their approval, an answer to a request).
@@ -73,13 +75,33 @@ class NotificationsPage extends StatelessWidget {
     );
   }
 
-  /// Where tapping this message goes, beyond marking it read: a question paper's message opens that paper.
+  /// Where tapping this message goes, beyond marking it read: a question paper's message opens that paper; a lesson
+  /// plan waiting for signing opens the plans to sign; a signed or returned plan opens that plan.
   VoidCallback? _follow(BuildContext context, AppNotification item) {
+    if (item.kind.startsWith('lesson_plan_')) return _followPlan(context, item);
     final paperId = item.data['paperId'];
     final api = PapersScope.maybeOf(context);
     if (!item.kind.startsWith('question_paper') || paperId is! String || paperId.isEmpty || api == null) return null;
     return () => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => PaperPage(membership: membership, api: api, paperId: paperId),
+        ));
+  }
+
+  VoidCallback? _followPlan(BuildContext context, AppNotification item) {
+    final api = PlanSigningScope.maybeOf(context);
+    if (api == null) return null;
+    if (item.kind == 'lesson_plan_to_sign') {
+      return () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('Lesson plans')),
+              body: PlansToSignPage(membership: membership, api: api),
+            ),
+          ));
+    }
+    final planId = item.data['planId'];
+    if (planId is! String || planId.isEmpty) return null;
+    return () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => PlanToSignPage(membership: membership, api: api, planId: planId),
         ));
   }
 }
@@ -204,6 +226,7 @@ IconData _iconFor(String kind) => switch (kind) {
       'attendance' => Icons.fact_check_outlined,
       'fingerprint' => Icons.fingerprint_rounded,
       'question_paper_review' || 'question_paper_approved' || 'question_paper_returned' => Icons.article_outlined,
+      'lesson_plan_to_sign' || 'lesson_plan_signed' || 'lesson_plan_returned' => Icons.draw_outlined,
       _ => Icons.notifications_outlined,
     };
 

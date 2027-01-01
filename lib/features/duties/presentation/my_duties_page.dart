@@ -4,6 +4,7 @@ import '../../../shared/models/school_membership.dart';
 import '../../bankconnect/presentation/collections_hub_page.dart';
 import '../../mandates/presentation/mandates_hub_page.dart';
 import '../../papers/presentation/paper_review_tile.dart';
+import '../../plan_signing/presentation/plan_signing_tile.dart';
 import '../../print/presentation/print_duty_tile.dart';
 import '../data/my_duties_repository.dart';
 
@@ -44,7 +45,8 @@ class _MyDutiesPageState extends State<MyDutiesPage> {
         final hasCollections = duties.any(myDutiesCollectionDuties.contains);
         final hasPrint = holdsPrintDuty(duties);
         final hasPapers = reviewsPapers(widget.membership, duties: duties, jobRoles: jobRoles);
-        if (!hasMandates && !hasCollections && !hasPrint && !hasPapers) {
+        final hasPlans = signsLessonPlans(widget.membership, duties: duties, jobRoles: jobRoles);
+        if (!hasMandates && !hasCollections && !hasPrint && !hasPapers && !hasPlans) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -114,6 +116,14 @@ class _MyDutiesPageState extends State<MyDutiesPage> {
                 title: 'Question papers to review',
                 subtitle: 'Check the tests and examinations teachers set, then approve them or send them back.',
                 onTap: () => openPapersForReview(context, widget.membership),
+              ),
+            if (hasPlans)
+              _DutyHubTile(
+                key: const Key('plans-sign-tile'),
+                icon: Icons.draw_outlined,
+                title: 'Lesson plans to sign',
+                subtitle: 'Read the lesson plans teachers send, then sign them or return them with what to change.',
+                onTap: () => openPlansToSign(context, widget.membership),
               ),
           ],
         );
