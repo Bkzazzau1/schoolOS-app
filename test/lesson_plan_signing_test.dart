@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:schoolos_app/features/duties/data/my_duties_repository.dart';
 import 'package:schoolos_app/features/duties/presentation/my_duties_page.dart';
 import 'package:schoolos_app/features/plan_signing/data/plan_signing_api.dart';
+import 'package:schoolos_app/features/plan_signing/domain/plan_signing_models.dart';
 import 'package:schoolos_app/features/plan_signing/presentation/plans_to_sign_page.dart';
 import 'package:schoolos_app/features/plan_signing/presentation/signature_pad.dart';
 import 'package:schoolos_app/features/teacher/domain/teacher_lesson_plan_models.dart';
@@ -228,6 +229,122 @@ void main() {
     testWidgets('without a server it says so', (tester) async {
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: PlansToSignPage(membership: head, api: null))));
       expect(find.textContaining('needs the school server'), findsOneWidget);
+    });
+  });
+
+  group('a signer prints a whole week, from every teacher', () {
+    final now = DateTime.now();
+    final thisMonday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+    final lastMonday = thisMonday.subtract(const Duration(days: 7));
+
+    Map<String, Object?> week(DateTime monday, {int plans = 5, int signed = 2}) => {
+          'week': isoDay(monday),
+          'plans': plans,
+          'signed': signed,
+          'classes': [
+            {'id': 'c-p5', 'name': 'Primary 5A', 'section': 'Primary', 'plans': plans - 2},
+            {'id': 'c-j1', 'name': 'JSS 1A', 'section': 'Secondary', 'plans': 2},
+          ],
+        };
+
+    FakeServer weekServer(List<Object?> weeks) => FakeServer((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/signing/weeks/')) return jsonResponse({'weeks': weeks});
+          if (path.endsWith('/signing/pdf/')) return http.Response.bytes(_pdf, 200);
+          if (path.endsWith('/signature/')) return jsonResponse({'maySign': true, 'hasSignature': true});
+          return jsonResponse({'view': 'waiting', 'plans': <Object?>[], 'hasSignature': true});
+        });
+
+    Future<(List<String>, List<String>)> open(WidgetTester tester, FakeServer server) async {
+      tester.view.physicalSize = const Size(1000, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final printed = <String>[];
+      final saved = <String>[];
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: PlansToSignPage(
+            membership: head,
+            api: PlanSigningApi(api: apiFor(server)),
+            printer: (pdf, name) async => printed.add(name),
+            saver: (pdf, name) async => saved.add(name),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return (printed, saved);
+    }
+
+    test('the calls', () async {
+      final server = weekServer([week(thisMonday), {'week': 'soon'}]);
+      final api = PlanSigningApi(api: apiFor(server));
+      final weeks = await api.signerWeeks(head);
+      expect(weeks.single.monday, thisMonday);
+      expect(weeks.single.classes.map((c) => c.name), ['Primary 5A', 'JSS 1A']);
+      await api.signerWeekPdf(head, week: DateTime(2027, 1, 6), classId: 'c-j1');
+      await api.signerWeekPdf(head, week: DateTime(2027, 1, 6));
+      final pdfs = server.to('/signing/pdf/');
+      expect(pdfs[0].url.queryParameters, {'membership': head.id, 'week': '2027-01-06', 'classId': 'c-j1'});
+      expect(pdfs[1].url.queryParameters, {'membership': head.id, 'week': '2027-01-06'});
+    });
+
+    testWidgets('this week, one class, downloaded; then every class, printed', (tester) async {
+      final server = weekServer([week(thisMonday.add(const Duration(days: 7)), plans: 3), week(thisMonday), week(lastMonday)]);
+      final (printed, saved) = await open(tester, server);
+
+      await tester.tap(find.byKey(const Key('signer-week-print')));
+      await tester.pumpAndSettle();
+      expect(find.text('Print a week of lesson plans'), findsOneWidget);
+      expect(find.text('5 plans · 2 signed'), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey('signer-class-${isoDay(thisMonday)}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('JSS 1A · 2 plans').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('signer-week-download')));
+      await tester.pumpAndSettle();
+      expect(saved, ['Lesson plans - ${weekLabel(thisMonday).toLowerCase()} - JSS 1A']);
+      expect(server.to('/signing/pdf/').single.url.queryParameters,
+          {'membership': head.id, 'week': isoDay(thisMonday), 'classId': 'c-j1'});
+      expect(find.byKey(const Key('making-pdf')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('signer-week-print')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('signer-week')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('signer-week-${isoDay(lastMonday)}')).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('signer-week-print-now')));
+      await tester.pumpAndSettle();
+      expect(printed, ['Lesson plans - ${weekLabel(lastMonday).toLowerCase()}']);
+      expect(server.to('/signing/pdf/').last.url.queryParameters, {'membership': head.id, 'week': isoDay(lastMonday)});
+    });
+
+    testWidgets('with no plans to sign it says so', (tester) async {
+      final server = weekServer(const []);
+      await open(tester, server);
+      await tester.tap(find.byKey(const Key('signer-week-print')));
+      await tester.pumpAndSettle();
+      expect(find.text('There are no lesson plans for you to sign in recent weeks.'), findsOneWidget);
+      expect(server.to('/signing/pdf/'), isEmpty);
+    });
+
+    testWidgets('a server refusal is shown, and the progress box goes away', (tester) async {
+      final server = FakeServer((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/signing/weeks/')) return jsonResponse({'weeks': [week(thisMonday)]});
+        if (path.endsWith('/signing/pdf/')) {
+          return jsonResponse({'code': 'nothing_to_print', 'message': 'That is more than 400 plans. Print one class at a time.'},
+              422);
+        }
+        return jsonResponse({'view': 'waiting', 'plans': <Object?>[], 'hasSignature': true});
+      });
+      await open(tester, server);
+      await tester.tap(find.byKey(const Key('signer-week-print')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('signer-week-print-now')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Print one class at a time.'), findsOneWidget);
+      expect(find.byKey(const Key('making-pdf')), findsNothing);
     });
   });
 

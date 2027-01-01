@@ -107,6 +107,26 @@ class PlanSigningApi {
         ),
       );
 
+  /// The weeks holding plans this person signs, newest first, with the classes in each.
+  Future<List<SigningWeek>> signerWeeks(SchoolMembership m) async {
+    final weeks = _map(await _api.get('${_base(m)}signing/weeks/', query: _who(m)))['weeks'];
+    return [
+      if (weeks is List)
+        for (final item in weeks.whereType<Map>()) ?SigningWeek.fromJson(Map<String, Object?>.from(item)),
+    ];
+  }
+
+  /// Every plan this person signs for the week holding [week], from every teacher, class by class; only one
+  /// class's when [classId] is given.
+  Future<Uint8List> signerWeekPdf(SchoolMembership m, {required DateTime week, String? classId}) async =>
+      Uint8List.fromList(
+        await _api.getBytes(
+          '${_base(m)}signing/pdf/',
+          query: {..._who(m), 'week': isoDay(week), if (classId != null && classId.isNotEmpty) 'classId': classId},
+          explainUnavailable: true,
+        ),
+      );
+
   /// This teacher's plans as a PDF: the week holding [week], or every week of [termId] (the current term when
   /// neither is given).
   Future<Uint8List> teacherPdf(
@@ -114,10 +134,7 @@ class PlanSigningApi {
     DateTime? week,
     String? termId,
   }) async {
-    final day = week == null
-        ? null
-        : '${week.year.toString().padLeft(4, '0')}-${week.month.toString().padLeft(2, '0')}-'
-              '${week.day.toString().padLeft(2, '0')}';
+    final day = week == null ? null : isoDay(week);
     return Uint8List.fromList(
       await _api.getBytes(
         '${_base(m)}pdf/',

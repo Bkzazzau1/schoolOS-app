@@ -7,6 +7,7 @@ import '../../administrator/presentation/pdf_printer.dart';
 import '../data/plan_signing_api.dart';
 import '../domain/plan_signing_models.dart';
 import 'my_signature.dart';
+import 'signer_week_print.dart';
 
 /// Lesson plans for whoever signs them (docs/contracts/lesson-plan-signing.md): the owner, the principal for
 /// Secondary, a section head for their stage, or whoever holds `lessonplans.sign`. The server decides which plans
@@ -127,6 +128,22 @@ class _PlansToSignPageState extends State<PlansToSignPage> {
                     'Teachers send their plans here. Sign them, or return them with what to change.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      key: const Key('signer-week-print'),
+                      onPressed: () => downloadSignerWeek(
+                        context,
+                        membership: widget.membership,
+                        api: widget.api!,
+                        printer: widget.printer,
+                        saver: widget.saver,
+                      ),
+                      icon: const Icon(Icons.print_outlined),
+                      label: const Text('Download or print a week'),
                     ),
                   ),
                   const SizedBox(height: 16),

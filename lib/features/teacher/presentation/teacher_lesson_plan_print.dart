@@ -5,20 +5,8 @@ import '../../administrator/presentation/pdf_printer.dart';
 import '../../plan_signing/data/plan_signing_api.dart';
 import '../../plan_signing/domain/plan_signing_models.dart';
 import '../../plan_signing/presentation/my_signature.dart';
+import '../../plan_signing/presentation/signer_week_print.dart' show whileMakingPdf;
 import '../domain/teacher_lesson_plan_models.dart';
-
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/// The Monday of the week holding [isoDate], or null when it is not a date.
-DateTime? mondayOf(String isoDate) {
-  final date = DateTime.tryParse(isoDate);
-  if (date == null) return null;
-  final day = DateTime(date.year, date.month, date.day);
-  return day.subtract(Duration(days: day.weekday - 1));
-}
-
-/// "Week of 4 Jan 2027".
-String weekLabel(DateTime monday) => 'Week of ${monday.day} ${_months[monday.month - 1]} ${monday.year}';
 
 /// One week of a teacher's plans: how many there are and how many are signed.
 class LessonPlanWeek {
@@ -70,9 +58,12 @@ Future<void> downloadTeacherLessonPlans(
     context: context,
     builder: (context) => _PrintChoiceDialog(weeks: weeks, suggestedWeek: suggestedWeek),
   );
-  if (choice == null) return;
+  if (choice == null || !context.mounted) return;
   try {
-    final data = await api.teacherPdf(membership, week: choice.week, termId: choice.week == null ? termId : null);
+    final data = await whileMakingPdf(
+      context,
+      api.teacherPdf(membership, week: choice.week, termId: choice.week == null ? termId : null),
+    );
     final name = choice.week == null
         ? 'Lesson plans - all weeks'
         : 'Lesson plans - ${weekLabel(choice.week!).toLowerCase()}';
@@ -149,17 +140,15 @@ class _PrintChoiceDialogState extends State<_PrintChoiceDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        OutlinedButton.icon(
+        OutlinedButton(
           key: const Key('print-choice-download'),
           onPressed: () => Navigator.pop(context, (week: _week, save: true)),
-          icon: const Icon(Icons.download_outlined),
-          label: const Text('Download'),
+          child: const Text('Download'),
         ),
-        FilledButton.icon(
+        FilledButton(
           key: const Key('print-choice-print'),
           onPressed: () => Navigator.pop(context, (week: _week, save: false)),
-          icon: const Icon(Icons.print_outlined),
-          label: const Text('Print'),
+          child: const Text('Print'),
         ),
       ],
     );

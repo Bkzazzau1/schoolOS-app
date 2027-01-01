@@ -231,6 +231,66 @@ class SigningList {
   }
 }
 
+/// A class with plans in a signer's week.
+class SigningWeekClass {
+  const SigningWeekClass({required this.id, required this.name, required this.section, required this.plans});
+
+  final String id;
+  final String name;
+  final String section;
+  final int plans;
+
+  factory SigningWeekClass.fromJson(Map<String, Object?> json) => SigningWeekClass(
+    id: _s(json['id']),
+    name: _s(json['name']),
+    section: _s(json['section']),
+    plans: (json['plans'] as num?)?.toInt() ?? 0,
+  );
+}
+
+/// A week holding plans this person signs, from every teacher: how many, how many signed, and the classes.
+class SigningWeek {
+  const SigningWeek({required this.monday, required this.plans, required this.signed, required this.classes});
+
+  final DateTime monday;
+  final int plans;
+  final int signed;
+  final List<SigningWeekClass> classes;
+
+  /// Null when the server's week is not a date.
+  static SigningWeek? fromJson(Map<String, Object?> json) {
+    final monday = mondayOf(_s(json['week']));
+    if (monday == null) return null;
+    final classes = json['classes'];
+    return SigningWeek(
+      monday: monday,
+      plans: (json['plans'] as num?)?.toInt() ?? 0,
+      signed: (json['signed'] as num?)?.toInt() ?? 0,
+      classes: [
+        if (classes is List)
+          for (final item in classes.whereType<Map>()) SigningWeekClass.fromJson(Map<String, Object?>.from(item)),
+      ],
+    );
+  }
+}
+
+const _shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// The Monday of the week holding [isoDate], or null when it is not a date.
+DateTime? mondayOf(String isoDate) {
+  final date = DateTime.tryParse(isoDate);
+  if (date == null) return null;
+  final day = DateTime(date.year, date.month, date.day);
+  return day.subtract(Duration(days: day.weekday - 1));
+}
+
+/// "Week of 4 Jan 2027".
+String weekLabel(DateTime monday) => 'Week of ${monday.day} ${_shortMonths[monday.month - 1]} ${monday.year}';
+
+/// "2027-01-04".
+String isoDay(DateTime day) =>
+    '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+
 /// "Monday 4 January 2027" style, from an ISO date, or the text itself when it is not a date.
 String longLessonDate(String iso) {
   final date = DateTime.tryParse(iso);

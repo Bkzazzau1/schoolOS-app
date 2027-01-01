@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../administrator/presentation/pdf_printer.dart';
 import '../../plan_signing/data/plan_signing_api.dart';
+import '../../plan_signing/domain/plan_signing_models.dart' show mondayOf, weekLabel;
 import '../../plan_signing/presentation/my_signature.dart';
 import '../data/teacher_lesson_plan_demo_data.dart';
 import '../data/teacher_lesson_plan_repository.dart';
