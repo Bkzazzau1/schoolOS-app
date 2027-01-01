@@ -80,16 +80,20 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
           (item) => item.lesson.id == _selectedLessonId,
           orElse: () => data.registers.first,
         );
-        final visibleEntries = selected.entries.where((entry) {
-          final q = _query.trim().toLowerCase();
-          if (q.isEmpty) return true;
-          return '${entry.code} ${entry.studentId}'.toLowerCase().contains(q);
-        }).toList(growable: false);
+        final visibleEntries = selected.entries
+            .where((entry) {
+              final q = _query.trim().toLowerCase();
+              if (q.isEmpty) return true;
+              return '${entry.code} ${entry.studentId}'.toLowerCase().contains(
+                q,
+              );
+            })
+            .toList(growable: false);
         final locked =
             selected.submissionState != TeacherAttendanceSubmissionState.draft;
 
         return ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
             _Header(
               canonical: data.canonical,
@@ -115,15 +119,15 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
               onTopicChanged: locked
                   ? null
                   : (topicId) => _apply(
-                        () => widget.repository.setTopic(
-                          lessonId: selected.lesson.id,
-                          topicId: topicId ?? '',
-                        ),
+                      () => widget.repository.setTopic(
+                        lessonId: selected.lesson.id,
+                        topicId: topicId ?? '',
                       ),
+                    ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             _Summary(register: selected),
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
             _RegisterHeader(
               register: selected,
               searchController: _searchController,
@@ -131,12 +135,12 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
               onMarkAllPresent: locked
                   ? null
                   : () => _apply(
-                        () => widget.repository.markAllPresent(
-                          lessonId: selected.lesson.id,
-                        ),
+                      () => widget.repository.markAllPresent(
+                        lessonId: selected.lesson.id,
                       ),
+                    ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             for (final entry in visibleEntries)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -154,11 +158,11 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
                 ),
               ),
             if (visibleEntries.isEmpty)
-              const Card(
-                elevation: 0,
-                child: Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text('No eligible student matches this search.'),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Text(
+                  'No student matches this search.',
+                  textAlign: TextAlign.center,
                 ),
               ),
             const SizedBox(height: 8),
@@ -167,12 +171,11 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
               onSubmit: locked
                   ? null
                   : () => _apply(
-                        () => widget.repository.submit(
-                          lessonId: selected.lesson.id,
-                        ),
+                      () => widget.repository.submit(
+                        lessonId: selected.lesson.id,
                       ),
+                    ),
             ),
-
           ],
         );
       },
@@ -187,14 +190,14 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
     final value = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Attendance note · ${entry.code}'),
+        title: Text('Note for ${entry.code}'),
         content: TextField(
           controller: controller,
           maxLength: 500,
           minLines: 2,
           maxLines: 5,
           decoration: const InputDecoration(
-            hintText: 'Optional factual attendance note',
+            hintText: 'For example: arrived 10 minutes late',
           ),
         ),
         actions: [
@@ -233,44 +236,42 @@ class _Header extends StatelessWidget {
   final VoidCallback onTimetable;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 12,
-        children: [
-          Column(
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                canonical
-                    ? 'TEACHER · SUBJECT ATTENDANCE'
-                    : 'TEACHER · DEMO ATTENDANCE',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 4),
-              Text(
                 'Lesson attendance',
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineMedium
-                    ?.copyWith(fontWeight: FontWeight.w900),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(
                 canonical
-                    ? '$dateLabel · Real timetable occurrences · Offline capable'
-                    : '$dateLabel · Standalone demo data',
+                    ? '$dateLabel · From your timetable'
+                    : '$dateLabel · Sample data',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
-          OutlinedButton.icon(
-            onPressed: onTimetable,
-            icon: const Icon(Icons.calendar_month_outlined),
-            label: const Text('My timetable'),
-          ),
-        ],
-      );
+        ),
+        const SizedBox(width: 8),
+        IconButton.outlined(
+          tooltip: 'My timetable',
+          onPressed: onTimetable,
+          icon: const Icon(Icons.calendar_month_outlined),
+        ),
+      ],
+    );
+  }
 }
 
 class _Notice extends StatelessWidget {
@@ -317,65 +318,64 @@ class _OccurrenceSelector extends StatelessWidget {
     final lesson = selected.lesson;
     return Card(
       elevation: 0,
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: selected.lesson.id,
+              decoration: const InputDecoration(labelText: 'Lesson'),
+              items: [
+                for (final register in registers)
+                  DropdownMenuItem(
+                    value: register.lesson.id,
+                    child: Text(
+                      register.lesson.label,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: onChanged,
+            ),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 16,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.end,
+              runSpacing: 8,
               children: [
-                SizedBox(
-                  width: 470,
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: selected.lesson.id,
-                    decoration: const InputDecoration(
-                      labelText: 'Real lesson occurrence',
-                    ),
-                    items: [
-                      for (final register in registers)
-                        DropdownMenuItem(
-                          value: register.lesson.id,
-                          child: Text(register.lesson.label),
-                        ),
-                    ],
-                    onChanged: onChanged,
-                  ),
-                ),
-                _Meta(label: 'Time', value: lesson.time),
+                if (lesson.time.isNotEmpty)
+                  _Meta(icon: Icons.schedule_outlined, text: lesson.time),
                 _Meta(
-                  label: 'Room',
-                  value: lesson.room.isEmpty ? 'Not assigned' : lesson.room,
+                  icon: Icons.meeting_room_outlined,
+                  text: lesson.room.isEmpty ? 'No room set' : lesson.room,
                 ),
                 _Meta(
-                  label: 'Students',
-                  value: '${selected.entries.length} eligible',
+                  icon: Icons.groups_outlined,
+                  text:
+                      '${selected.entries.length} '
+                      '${selected.entries.length == 1 ? 'student' : 'students'}',
                 ),
               ],
             ),
             if (lesson.topicOptions.isNotEmpty) ...[
               const SizedBox(height: 14),
-              SizedBox(
-                width: 520,
-                child: DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: lesson.topicId.isEmpty ? '' : lesson.topicId,
-                  decoration: const InputDecoration(
-                    labelText: 'Curriculum topic taught (optional)',
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: '',
-                      child: Text('No topic linked'),
-                    ),
-                    for (final topic in lesson.topicOptions)
-                      DropdownMenuItem(value: topic.id, child: Text(topic.title)),
-                  ],
-                  onChanged: onTopicChanged,
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: lesson.topicId.isEmpty ? '' : lesson.topicId,
+                decoration: const InputDecoration(
+                  labelText: 'Topic taught (optional)',
                 ),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('No topic')),
+                  for (final topic in lesson.topicOptions)
+                    DropdownMenuItem(
+                      value: topic.id,
+                      child: Text(topic.title, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: onTopicChanged,
               ),
             ],
           ],
@@ -386,25 +386,26 @@ class _OccurrenceSelector extends StatelessWidget {
 }
 
 class _Meta extends StatelessWidget {
-  const _Meta({required this.label, required this.value});
+  const _Meta({required this.icon, required this.text});
 
-  final String label;
-  final String value;
+  final IconData icon;
+  final String text;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 160,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 3),
-            Text(value, style: const TextStyle(fontWeight: FontWeight.w900)),
-          ],
-        ),
-      );
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18, color: muted),
+        const SizedBox(width: 6),
+        Text(text, style: TextStyle(color: muted)),
+      ],
+    );
+  }
 }
 
+/// How many are marked so far, and how many of each mark.
 class _Summary extends StatelessWidget {
   const _Summary({required this.register});
 
@@ -412,42 +413,122 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = [
-      ('Unmarked', register.count(TeacherAttendanceStatus.unmarked)),
-      ('Present', register.count(TeacherAttendanceStatus.present)),
-      ('Absent', register.count(TeacherAttendanceStatus.absent)),
-      ('Late', register.count(TeacherAttendanceStatus.late)),
-      ('Excused', register.count(TeacherAttendanceStatus.excused)),
-    ];
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+    final theme = Theme.of(context);
+    final total = register.entries.length;
+    final marked = register.markedCount;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final item in rows)
-          SizedBox(
-            width: 160,
-            child: Card(
-              elevation: 0,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.$1),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${item.$2}',
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '$marked of $total marked',
+                key: const ValueKey('attendance-progress'),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
+            if (total > 0)
+              Text(
+                '${register.presentPercent}% present',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: total == 0 ? 0 : marked / total,
+            minHeight: 6,
           ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final status in _marks)
+              _Count(status: status, value: register.count(status)),
+            if (register.unmarkedCount > 0)
+              _Count(
+                status: TeacherAttendanceStatus.unmarked,
+                value: register.unmarkedCount,
+              ),
+          ],
+        ),
       ],
+    );
+  }
+}
+
+/// The marks a teacher gives; "unmarked" is only where a student starts.
+const _marks = [
+  TeacherAttendanceStatus.present,
+  TeacherAttendanceStatus.absent,
+  TeacherAttendanceStatus.late,
+  TeacherAttendanceStatus.excused,
+];
+
+/// The colours of a mark (always shown with its word, never colour alone).
+(Color, Color) _markColors(
+  ColorScheme scheme,
+  TeacherAttendanceStatus status,
+) => switch (status) {
+  TeacherAttendanceStatus.present => (
+    scheme.primaryContainer,
+    scheme.onPrimaryContainer,
+  ),
+  TeacherAttendanceStatus.absent => (
+    scheme.errorContainer,
+    scheme.onErrorContainer,
+  ),
+  TeacherAttendanceStatus.late => (
+    scheme.tertiaryContainer,
+    scheme.onTertiaryContainer,
+  ),
+  TeacherAttendanceStatus.excused => (
+    scheme.secondaryContainer,
+    scheme.onSecondaryContainer,
+  ),
+  TeacherAttendanceStatus.unmarked => (
+    scheme.surfaceContainerHighest,
+    scheme.onSurfaceVariant,
+  ),
+};
+
+String _markLabel(TeacherAttendanceStatus status) =>
+    status == TeacherAttendanceStatus.unmarked
+    ? 'Not marked'
+    : teacherAttendanceStatusLabel(status);
+
+class _Count extends StatelessWidget {
+  const _Count({required this.status, required this.value});
+
+  final TeacherAttendanceStatus status;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // A mark nobody has is grey, so the colours point at what is there.
+    final (background, foreground) = value == 0
+        ? (scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
+        : _markColors(scheme, status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        '${_markLabel(status)} $value',
+        style: TextStyle(color: foreground, fontWeight: FontWeight.w700),
+      ),
     );
   }
 }
@@ -467,65 +548,60 @@ class _RegisterHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = register.submissionState;
-    final stateText = switch (state) {
+    final theme = Theme.of(context);
+    final stateText = switch (register.submissionState) {
       TeacherAttendanceSubmissionState.draft =>
-        'Every eligible student must receive an explicit status before submission.',
+        'Mark every student, then submit.',
       TeacherAttendanceSubmissionState.queued =>
-        'Submission queued locally · waiting for server acknowledgement.',
+        'Submitted from this device. Waiting for a connection.',
       TeacherAttendanceSubmissionState.submitted =>
-        'Submitted register · request a correction to make changes.',
+        'Submitted. Ask for a correction to change it.',
     };
-    return Card(
-      elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 12,
+    final lesson = register.lesson;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          [
+            lesson.className,
+            lesson.subject,
+          ].where((part) => part.isNotEmpty).join(' · '),
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        Text(
+          stateText,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${register.lesson.className} · ${register.lesson.subject}',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                  ),
+            Expanded(
+              child: TextField(
+                controller: searchController,
+                onChanged: onSearch,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  prefixIcon: Icon(Icons.search_rounded),
+                  hintText: 'Search',
                 ),
-                Text(stateText),
-              ],
+              ),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                SizedBox(
-                  width: 280,
-                  child: TextField(
-                    controller: searchController,
-                    onChanged: onSearch,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      prefixIcon: Icon(Icons.search_rounded),
-                      hintText: 'Search student name or ID',
-                    ),
-                  ),
-                ),
-                FilledButton.icon(
-                  onPressed: onMarkAllPresent,
-                  icon: const Icon(Icons.done_all_rounded),
-                  label: const Text('Mark all present'),
-                ),
-              ],
-            ),
+            if (onMarkAllPresent != null && register.unmarkedCount > 0) ...[
+              const SizedBox(width: 8),
+              FilledButton.tonalIcon(
+                key: const ValueKey('attendance-mark-all-present'),
+                onPressed: onMarkAllPresent,
+                icon: const Icon(Icons.done_all_rounded, size: 18),
+                label: const Text('All present'),
+              ),
+            ],
           ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -543,68 +619,203 @@ class _StudentRow extends StatelessWidget {
   final ValueChanged<TeacherAttendanceStatus> onStatusChanged;
   final VoidCallback onNote;
 
+  /// "Sample Pupil - One" → "SP".
+  static String initials(String name) {
+    final words = name
+        .split(RegExp(r'[\s\-]+'))
+        .where((word) => word.isNotEmpty && RegExp(r'[A-Za-z]').hasMatch(word))
+        .toList();
+    if (words.isEmpty) return '?';
+    return words.take(2).map((word) => word[0].toUpperCase()).join();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final initial = entry.code.trim();
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final (avatarBackground, avatarForeground) = _markColors(
+      scheme,
+      entry.status,
+    );
+    final name = entry.code.trim().isEmpty ? entry.studentId : entry.code;
+    final identity = Row(
+      children: [
+        CircleAvatar(
+          radius: 20,
+          backgroundColor: avatarBackground,
+          foregroundColor: avatarForeground,
+          child: Text(
+            initials(name),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (entry.studentId.isNotEmpty && entry.studentId != name)
+                Text(
+                  entry.studentId,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              if (entry.note.isNotEmpty)
+                Text(
+                  entry.note,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        IconButton(
+          key: ValueKey('attendance-note-${entry.studentId}'),
+          tooltip: entry.note.isEmpty ? 'Add a note' : 'Change the note',
+          onPressed: locked ? null : onNote,
+          icon: Icon(
+            entry.note.isEmpty
+                ? Icons.sticky_note_2_outlined
+                : Icons.sticky_note_2_rounded,
+          ),
+        ),
+      ],
+    );
+    final marks = Row(
+      children: [
+        for (final status in _marks)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: _MarkButton(
+                key: ValueKey('attendance-${entry.studentId}-${status.name}'),
+                status: status,
+                selected: entry.status == status,
+                onSelected: locked ? null : () => onStatusChanged(status),
+              ),
+            ),
+          ),
+      ],
+    );
     return Card(
       elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: entry.status == TeacherAttendanceStatus.unmarked && !locked
+              ? scheme.outline
+              : scheme.outlineVariant,
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            CircleAvatar(
-              child: Text(
-                initial.isEmpty ? '?' : initial.substring(0, 1).toUpperCase(),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Side by side on a wide screen; the marks under the name on a phone.
+            if (constraints.maxWidth >= 720) {
+              return Row(
                 children: [
-                  Text(
-                    entry.code,
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  Expanded(child: identity),
+                  const SizedBox(width: 12),
+                  SizedBox(width: 400, child: marks),
+                  const SizedBox(width: 8),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                identity,
+                const SizedBox(height: 8),
+                Padding(padding: const EdgeInsets.only(right: 8), child: marks),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// One mark a student can be given: all four share the row, so each is as wide as the others.
+class _MarkButton extends StatelessWidget {
+  const _MarkButton({
+    super.key,
+    required this.status,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final TeacherAttendanceStatus status;
+  final bool selected;
+  final VoidCallback? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (background, foreground) = _markColors(scheme, status);
+    final label = teacherAttendanceStatusLabel(status);
+    final textColor = selected
+        ? foreground
+        : onSelected == null
+        ? scheme.onSurface.withValues(alpha: 0.38)
+        : scheme.onSurface;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? background : Colors.transparent,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected ? background : scheme.outlineVariant,
+          ),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onSelected,
+          child: SizedBox(
+            height: 36,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 13,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
                   ),
-                  Text(entry.studentId),
-                  if (entry.note.isNotEmpty)
-                    Text(
-                      entry.note,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 170,
-              child: DropdownButtonFormField<TeacherAttendanceStatus>(
-                initialValue: entry.status,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'Status',
-                ),
-                items: [
-                  for (final status in TeacherAttendanceStatus.values)
-                    DropdownMenuItem(
-                      value: status,
-                      child: Text(teacherAttendanceStatusLabel(status)),
-                    ),
-                ],
-                onChanged: locked
-                    ? null
-                    : (value) {
-                        if (value != null) onStatusChanged(value);
-                      },
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              tooltip: 'Attendance note',
-              onPressed: locked ? null : onNote,
-              icon: const Icon(Icons.note_alt_outlined),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -612,72 +823,67 @@ class _StudentRow extends StatelessWidget {
 }
 
 class _SubmissionPanel extends StatelessWidget {
-  const _SubmissionPanel({
-    required this.register,
-    required this.onSubmit,
-  });
+  const _SubmissionPanel({required this.register, required this.onSubmit});
 
   final TeacherAttendanceRegister register;
   final VoidCallback? onSubmit;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final state = register.submissionState;
-    final canSubmit = state == TeacherAttendanceSubmissionState.draft &&
+    final canSubmit =
+        state == TeacherAttendanceSubmissionState.draft &&
         register.unmarkedCount == 0 &&
         register.entries.isNotEmpty;
     final title = switch (state) {
       TeacherAttendanceSubmissionState.draft => 'Ready to submit?',
       TeacherAttendanceSubmissionState.queued => 'Submission queued',
-      TeacherAttendanceSubmissionState.submitted => 'Submitted attendance',
+      TeacherAttendanceSubmissionState.submitted =>
+        register.pendingSync ? 'Submitted · sync pending' : 'Submitted',
     };
     final detail = switch (state) {
-      TeacherAttendanceSubmissionState.draft => register.unmarkedCount == 0
-          ? 'All ${register.entries.length} eligible students have an explicit status.'
-          : '${register.unmarkedCount} student(s) are still unmarked.',
+      TeacherAttendanceSubmissionState.draft =>
+        register.unmarkedCount == 0
+            ? 'All ${register.entries.length} students are marked.'
+            : '${register.unmarkedCount} '
+                  '${register.unmarkedCount == 1 ? 'student is' : 'students are'} '
+                  'not marked yet.',
       TeacherAttendanceSubmissionState.queued =>
-        'The register is locked locally while the server validates lesson authority, roster and marks.',
+        'It is locked on this device until the school receives it.',
       TeacherAttendanceSubmissionState.submitted =>
-        'The server acknowledged this occurrence as submitted historical evidence.',
+        register.pendingSync
+            ? 'It reaches the school when this device is online.'
+            : 'The school has received this register.',
     };
 
     return Card(
       elevation: 0,
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surfaceContainerLow,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 17,
-                  ),
-                ),
-                Text(detail),
-                if (register.pendingSync)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 5),
-                    child: Text('Pending sync · queued does not mean submitted'),
-                  ),
-              ],
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
+            const SizedBox(height: 2),
+            Text(detail),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: canSubmit ? onSubmit : null,
               icon: const Icon(Icons.cloud_upload_outlined),
               label: Text(
                 state == TeacherAttendanceSubmissionState.queued
-                    ? 'Awaiting server'
+                    ? 'Waiting to send'
                     : state == TeacherAttendanceSubmissionState.submitted
-                        ? 'Submitted'
-                        : 'Submit attendance',
+                    ? 'Submitted'
+                    : 'Submit attendance',
               ),
             ),
           ],
@@ -695,44 +901,41 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Card(
-            elevation: 0,
-            child: Padding(
-              padding: const EdgeInsets.all(26),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.fact_check_outlined, size: 44),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'No lesson occurrence is ready for attendance',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    canonical
-                        ? 'Attendance appears only for your real active-term timetable occurrences up to today. Future and cancelled lessons are not opened as registers.'
-                        : 'No standalone demo attendance data is available.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    onPressed: onTimetable,
-                    icon: const Icon(Icons.calendar_month_outlined),
-                    label: const Text('Open timetable'),
-                  ),
-                ],
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 620),
+      child: Card(
+        elevation: 0,
+        child: Padding(
+          padding: const EdgeInsets.all(26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.fact_check_outlined, size: 44),
+              const SizedBox(height: 12),
+              const Text(
+                'No lesson to take attendance for yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                canonical
+                    ? 'A register opens for each of your timetabled lessons this term, up to today. Future and cancelled lessons do not open.'
+                    : 'There is no sample attendance to show.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: onTimetable,
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: const Text('Open timetable'),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _ErrorState extends StatelessWidget {
@@ -742,22 +945,22 @@ class _ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline_rounded, size: 42),
-            const SizedBox(height: 8),
-            const Text(
-              'Could not load lesson attendance.',
-              style: TextStyle(fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
-            ),
-          ],
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.error_outline_rounded, size: 42),
+        const SizedBox(height: 8),
+        const Text(
+          'Could not load lesson attendance.',
+          style: TextStyle(fontWeight: FontWeight.w900),
         ),
-      );
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Retry'),
+        ),
+      ],
+    ),
+  );
 }

@@ -65,7 +65,8 @@ void main() {
       submittedByMembershipId: 'membership-teacher',
     );
 
-    final restored = TeacherAttendanceRegister.fromJson(original.toJson());
+    // The local cache keeps who submitted and when; the sync payload (toJson) deliberately does not.
+    final restored = TeacherAttendanceRegister.fromJson(original.toLocalJson());
     expect(restored.lesson.id, 'MON-0800-J2A');
     expect(restored.entries, hasLength(8));
     expect(restored.entries[2].status, TeacherAttendanceStatus.absent);
@@ -178,8 +179,48 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Take class attendance'), findsOneWidget);
-    expect(find.text('JSS 2A attendance register'), findsOneWidget);
+    expect(find.text('Lesson attendance'), findsOneWidget);
+    expect(find.text('JSS 2A · Mathematics'), findsWidgets);
+    expect(find.text('8 of 8 marked'), findsOneWidget);
+    // Each name stays on one line: the marks sit under it, not beside it.
+    final name = tester.getSize(find.text('Student 001'));
+    expect(name.height, lessThan(30));
+    expect(name.width, greaterThan(60));
+    expect(find.byKey(const ValueKey('attendance-STU-0001-present')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tap on a mark sets it, and the count follows', (tester) async {
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fake = _FakeAttendanceRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TeacherAttendancePage(
+            repository: fake,
+            onNavigate: (_) {},
+            onMutationQueued: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Absent 1'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-STU-0001-absent')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Absent 2'), findsOneWidget);
+    expect(find.text('Present 4'), findsOneWidget);
+    final absent = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const ValueKey('attendance-STU-0001-absent')),
+        matching: find.text('Absent'),
+      ),
+    );
+    expect(absent.style!.fontWeight, FontWeight.w700);
     expect(tester.takeException(), isNull);
   });
 }
