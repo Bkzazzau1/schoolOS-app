@@ -11,7 +11,7 @@ import 'new_sheet_order_page.dart';
 import 'print_order_sections.dart';
 import 'print_pay_sheet.dart';
 
-export 'print_pay_sheet.dart' show LinkOpener, PickedProof, ProofPicker, openExternalLink, pickProofFile;
+export 'print_pay_sheet.dart' show LinkOpener, PickedProof, ProofPicker, openExternalLink, pickProblemPhoto, pickProofFile;
 
 /// One print order, as the server sees it now: its price, pupils, files, payment, delivery and history, with only the
 /// buttons the server says this person may use. Every button asks the server, which checks again.
@@ -25,7 +25,9 @@ class PrintOrderPage extends StatefulWidget {
     this.loadChoices,
     this.printer = printPdfBytes,
     this.pickProof = pickProofFile,
+    this.pickPhoto = pickProblemPhoto,
     this.openLink = openExternalLink,
+    this.photoRetryDelay = const Duration(seconds: 2),
   });
 
   final SchoolMembership membership;
@@ -37,7 +39,13 @@ class PrintOrderPage extends StatefulWidget {
   final PrintChoicesLoader? loadChoices;
   final PdfPrinter printer;
   final ProofPicker pickProof;
+
+  /// A photo to send with a reported problem.
+  final ProofPicker pickPhoto;
   final LinkOpener openLink;
+
+  /// How long to wait while the media service checks a problem's photo, before sending the problem again.
+  final Duration photoRetryDelay;
 
   @override
   State<PrintOrderPage> createState() => _PrintOrderPageState();
@@ -236,6 +244,8 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
       const SizedBox(height: 12),
       _actions(order),
       if (order.price != null) PrintPriceSection(price: order.price!),
+      if (order.timing != null && !order.timing!.isEmpty)
+        PrintTimingNote(timing: order.timing!, approved: order.approvedAt != null),
       if (payment != null && order.approvedAt != null)
         PrintPaymentSection(payment: payment, actions: [
           if (may.pay)
@@ -279,9 +289,9 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
               onPressed: _busy
                   ? null
                   : () async {
-                      final found = await askPrintProblem(context);
+                      final found = await askPrintProblem(context, pickPhoto: widget.pickPhoto);
                       if (found == null) return;
-                      await _run(() => widget.api.reportProblem(_m, order.id, kind: found.$1, description: found.$2),
+                      await _run(() => _reportProblem(order, found.$1, found.$2, found.$3),
                           done: 'Sent. SkulGen will answer it here.');
                     },
               icon: const Icon(Icons.report_problem_outlined),
@@ -293,6 +303,22 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
       if (order.seesContents) _files(order),
       if (order.seesContents && order.events.isNotEmpty) PrintHistorySection(events: order.events),
     ]);
+  }
+
+  /// Sends the problem, with its photo uploaded first. The media service checks a new photo before it counts, so a
+  /// `photo_not_ready` answer waits a moment and sends it again.
+  Future<PrintOrder> _reportProblem(PrintOrder order, String kind, String description, PickedProof? photo) async {
+    if (photo == null) return widget.api.reportProblem(_m, order.id, kind: kind, description: description);
+    final assetId = await widget.api.uploadProblemPhoto(_m, order.id,
+        bytes: photo.bytes, fileName: photo.name, mimeType: proofMimeType(photo.bytes) ?? 'image/jpeg');
+    for (var attempt = 0;; attempt++) {
+      try {
+        return await widget.api.reportProblem(_m, order.id, kind: kind, description: description, photoAssetId: assetId);
+      } on ApiException catch (error) {
+        if (error.code != 'photo_not_ready' || attempt >= 4) rethrow;
+        await Future<void>.delayed(widget.photoRetryDelay);
+      }
+    }
   }
 
   Widget _actions(PrintOrder order) {

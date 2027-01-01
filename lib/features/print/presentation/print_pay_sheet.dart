@@ -29,6 +29,17 @@ Future<PickedProof?> pickProofFile() async {
   return PickedProof(name: file.name, bytes: await file.readAsBytes());
 }
 
+/// A photo of what was wrong with an order, sent with the problem the school reports.
+Future<PickedProof?> pickProblemPhoto() async {
+  final file = await FilePicker.pickFile(
+    type: FileType.custom,
+    allowedExtensions: const ['jpg', 'jpeg', 'png'],
+    dialogTitle: 'Photo of the problem',
+  );
+  if (file == null) return null;
+  return PickedProof(name: file.name, bytes: await file.readAsBytes());
+}
+
 Future<bool> openExternalLink(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
 /// Paying for an approved order: SkulGen's Paystack checkout, or a bank transfer to SkulGen's account with its

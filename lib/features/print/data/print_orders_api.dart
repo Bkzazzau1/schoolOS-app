@@ -30,6 +30,11 @@ class PrintOrdersApi {
   static const proofCategory = 'print_payment_proof';
   static const proofMaxBytes = 10 * 1024 * 1024;
 
+  /// A photo sent with a reported problem (a JPEG or PNG): only SkulGen staff open it.
+  static const problemPhotoOwnerType = 'print_order_problem';
+  static const problemPhotoCategory = 'print_problem_photo';
+  static const problemPhotoMaxBytes = 8 * 1024 * 1024;
+
   String _base(SchoolMembership m) => 'schools/${m.schoolId}/printing/';
   Map<String, String> _who(SchoolMembership m) => {'membership': m.id};
   String _id(String id) => Uri.encodeComponent(id);
@@ -176,8 +181,13 @@ class PrintOrdersApi {
   Future<PrintOrder> confirmDelivery(SchoolMembership m, String orderId, {String note = ''}) =>
       _act(m, orderId, 'confirm-delivery', {'note': note});
 
-  Future<PrintOrder> reportProblem(SchoolMembership m, String orderId, {required String kind, required String description}) =>
-      _act(m, orderId, 'report-problem', {'kind': kind, 'description': description});
+  Future<PrintOrder> reportProblem(SchoolMembership m, String orderId,
+          {required String kind, required String description, String? photoAssetId}) =>
+      _act(m, orderId, 'report-problem', {
+        'kind': kind,
+        'description': description,
+        if (photoAssetId != null) 'photoAssetId': photoAssetId,
+      });
 
   /// One of the order's files, as a PDF.
   Future<Uint8List> file(SchoolMembership m, String orderId, String fileId) async =>
@@ -201,12 +211,22 @@ class PrintOrdersApi {
 
   /// Sends a transfer's proof (a PDF, JPEG or PNG) to the server now and returns its asset id, for [pay].
   Future<String> uploadProof(SchoolMembership m, String orderId,
+          {required Uint8List bytes, required String fileName, required String mimeType}) =>
+      _upload(m, orderId, proofOwnerType, proofCategory, bytes: bytes, fileName: fileName, mimeType: mimeType);
+
+  /// Sends a problem's photo (a JPEG or PNG) to the server now and returns its asset id, for [reportProblem].
+  Future<String> uploadProblemPhoto(SchoolMembership m, String orderId,
+          {required Uint8List bytes, required String fileName, required String mimeType}) =>
+      _upload(m, orderId, problemPhotoOwnerType, problemPhotoCategory,
+          bytes: bytes, fileName: fileName, mimeType: mimeType);
+
+  Future<String> _upload(SchoolMembership m, String orderId, String ownerType, String category,
       {required Uint8List bytes, required String fileName, required String mimeType}) async {
     final (asset, instructions) = await _media.initiate(
       m,
-      ownerType: proofOwnerType,
+      ownerType: ownerType,
       ownerId: orderId,
-      category: proofCategory,
+      category: category,
       fileName: fileName,
       mimeType: mimeType,
       byteSize: bytes.length,

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../data/print_orders_api.dart';
 import '../domain/print_order.dart';
 import '../domain/print_package.dart';
+import 'print_pay_sheet.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -124,6 +126,55 @@ class PrintPackageCard extends StatelessWidget {
   }
 }
 
+/// When the order should arrive, and the term's order deadline: an order approved after it is not refused, but the
+/// school is told it may arrive after the term ends.
+class PrintTimingNote extends StatelessWidget {
+  const PrintTimingNote({super.key, required this.timing, required this.approved});
+
+  final PrintTiming timing;
+  final bool approved;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final term = timing.termEndsOn == null ? '' : 'the term ends ${printDay(timing.termEndsOn)}';
+    final warning = timing.afterDeadline
+        ? (approved
+            ? 'Approved after the order deadline for this term (${printDay(timing.orderBy)}; $term). It may arrive '
+                'after the term ends.'
+            : 'It is past the order deadline for this term (${printDay(timing.orderBy)}; $term). You can still order, '
+                'but it may arrive after the term ends.')
+        : timing.mayArriveAfterTermEnds
+            ? 'It may arrive after the term ends on ${printDay(timing.termEndsOn)}.'
+            : null;
+    return PrintSectionCard(key: const Key('print-timing'), title: 'When it arrives', children: [
+      Text(
+        timing.arrivesAbout == null
+            ? 'SkulGen will say when it is given to a printer.'
+            : 'Should arrive about ${printDay(timing.arrivesAbout)}.',
+        key: const Key('print-timing-arrives'),
+      ),
+      if (warning != null)
+        Container(
+          key: const Key('print-timing-late'),
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(color: theme.colorScheme.tertiaryContainer, borderRadius: BorderRadius.circular(8)),
+          child: Text(warning, style: TextStyle(color: theme.colorScheme.onTertiaryContainer)),
+        )
+      else if (!approved && timing.orderBy != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'Approve it by ${printDay(timing.orderBy)} to be sure of it before $term.',
+            key: const Key('print-timing-order-by'),
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+    ]);
+  }
+}
+
 class PrintPriceSection extends StatelessWidget {
   const PrintPriceSection({super.key, required this.price});
 
@@ -243,6 +294,8 @@ class PrintProblemSection extends StatelessWidget {
           PrintLine('What', problem.kindLabel),
           Text(problem.description),
           PrintLine('Reported', [problem.raisedBy, printMoment(problem.raisedAt)].where((p) => p.isNotEmpty).join(', ')),
+          if (problem.hasPhoto)
+            const Text('A photo went with it.', key: Key('print-problem-has-photo')),
           if (problem.isOpen)
             const Padding(padding: EdgeInsets.only(top: 6), child: Text('SkulGen will answer it here.'))
           else ...[
@@ -319,11 +372,15 @@ Future<String?> askPrintReason(
     );
 
 /// What went wrong with what came. Pops with (kind, description), or null.
-Future<(String, String)?> askPrintProblem(BuildContext context) => showDialog<(String, String)>(
+/// What went wrong, in the school's words, and a photo of it if it adds one ([pickPhoto]: a JPEG or PNG up to 8 MB).
+Future<(String, String, PickedProof?)?> askPrintProblem(BuildContext context, {ProofPicker? pickPhoto}) =>
+    showDialog<(String, String, PickedProof?)>(
       context: context,
       builder: (context) {
         final controller = TextEditingController();
         var kind = 'missing';
+        PickedProof? photo;
+        String? photoProblem;
         return StatefulBuilder(builder: (context, setState) => AlertDialog(
               title: const Text('Report a problem'),
               content: SingleChildScrollView(
@@ -347,13 +404,46 @@ Future<(String, String)?> askPrintProblem(BuildContext context) => showDialog<(S
                     decoration: const InputDecoration(labelText: 'What went wrong', hintText: "For example: Primary 5A's box had 30 cards, not 32"),
                     onChanged: (_) => setState(() {}),
                   ),
+                  if (pickPhoto != null)
+                    Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+                      OutlinedButton.icon(
+                        key: const Key('print-problem-photo'),
+                        onPressed: () async {
+                          final picked = await pickPhoto();
+                          if (picked == null) return;
+                          final type = proofMimeType(picked.bytes);
+                          setState(() {
+                            final fits = (type == 'image/jpeg' || type == 'image/png') &&
+                                picked.bytes.length <= PrintOrdersApi.problemPhotoMaxBytes;
+                            photo = fits ? picked : null;
+                            photoProblem = fits ? null : 'Choose a JPEG or PNG photo of up to 8 MB.';
+                          });
+                        },
+                        icon: const Icon(Icons.add_a_photo_outlined),
+                        label: Text(photo == null ? 'Add a photo' : 'Change the photo'),
+                      ),
+                      if (photo != null) ...[
+                        Text(photo!.name, key: const Key('print-problem-photo-name')),
+                        IconButton(
+                          key: const Key('print-problem-photo-remove'),
+                          tooltip: 'Remove the photo',
+                          onPressed: () => setState(() => photo = null),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ]),
+                  if (photoProblem != null)
+                    Text(photoProblem!, key: const Key('print-problem-photo-refused'),
+                        style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ]),
               ),
               actions: [
                 TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back')),
                 FilledButton(
                   key: const Key('print-problem-send'),
-                  onPressed: controller.text.trim().isEmpty ? null : () => Navigator.of(context).pop((kind, controller.text.trim())),
+                  onPressed: controller.text.trim().isEmpty
+                      ? null
+                      : () => Navigator.of(context).pop((kind, controller.text.trim(), photo)),
                   child: const Text('Send to SkulGen'),
                 ),
               ],

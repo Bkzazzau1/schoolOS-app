@@ -542,6 +542,7 @@ class PrintProblem {
     required this.raisedBy,
     required this.raisedAt,
     required this.resolvedAt,
+    this.hasPhoto = false,
   });
 
   static PrintProblem? fromJson(Object? value) {
@@ -557,6 +558,7 @@ class PrintProblem {
       raisedBy: _text(json['raisedBy']),
       raisedAt: _when(json['raisedAt']),
       resolvedAt: _when(json['resolvedAt']),
+      hasPhoto: json['hasPhoto'] == true,
     );
   }
 
@@ -571,6 +573,45 @@ class PrintProblem {
   final String raisedBy;
   final DateTime? raisedAt;
   final DateTime? resolvedAt;
+
+  /// A photo of what was wrong went with it (only SkulGen staff open it).
+  final bool hasPhoto;
+}
+
+/// When the order should arrive, and SkulGen's order deadline for its term (print.md 6 "Deadlines"). An order
+/// approved after the deadline is not refused: the school is told it may arrive after the term ends.
+class PrintTiming {
+  const PrintTiming({
+    this.arrivesAbout,
+    this.termEndsOn,
+    this.orderBy,
+    this.afterDeadline = false,
+    this.mayArriveAfterTermEnds = false,
+  });
+
+  static PrintTiming? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final json = _map(value);
+    DateTime? day(Object? raw) => raw is String ? DateTime.tryParse(raw) : null;
+    return PrintTiming(
+      arrivesAbout: day(json['arrivesAbout']),
+      termEndsOn: day(json['termEndsOn']),
+      orderBy: day(json['orderBy']),
+      afterDeadline: json['afterDeadline'] == true,
+      mayArriveAfterTermEnds: json['mayArriveAfterTermEnds'] == true,
+    );
+  }
+
+  /// The day it should arrive, or null when SkulGen cannot say (no printer free, held, or already arrived).
+  final DateTime? arrivesAbout;
+  final DateTime? termEndsOn;
+
+  /// The last day to approve it to be sure of it before the term ends; null with no term.
+  final DateTime? orderBy;
+  final bool afterDeadline;
+  final bool mayArriveAfterTermEnds;
+
+  bool get isEmpty => arrivesAbout == null && orderBy == null;
 }
 
 class PrintEvent {
@@ -700,6 +741,7 @@ class PrintOrder {
     this.payment,
     this.delivery,
     this.problem,
+    this.timing,
     this.pupils = const [],
     this.problemCount = 0,
     this.leftOutCount = 0,
@@ -745,6 +787,7 @@ class PrintOrder {
       payment: json['payment'] is Map ? PrintPaymentInfo.fromJson(_map(json['payment'])) : null,
       delivery: PrintDelivery.fromJson(json['delivery']),
       problem: PrintProblem.fromJson(json['problem']),
+      timing: PrintTiming.fromJson(json['timing']),
       pupils: [if (check != null) for (final item in _maps(check['pupils'])) PrintPupil.fromJson(item)],
       problemCount: check == null ? 0 : _int(check['problems']),
       leftOutCount: check == null ? 0 : _int(check['leftOut']),
@@ -792,6 +835,9 @@ class PrintOrder {
   final PrintPaymentInfo? payment;
   final PrintDelivery? delivery;
   final PrintProblem? problem;
+
+  /// When it should arrive and the term's deadline; null from a server without them.
+  final PrintTiming? timing;
   final List<PrintPupil> pupils;
   final int problemCount;
   final int leftOutCount;
