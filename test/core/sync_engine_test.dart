@@ -13,6 +13,9 @@ import 'backend_test_support.dart';
 /// The outbox, in memory. Only what the engine touches is implemented.
 class FakeOutbox implements LocalDatabase {
   final queue = <SyncMutation>[];
+
+  @override
+  int repairRefusedChanges({required String tenantId}) => 0;
   final status = <String, String>{};
   final errors = <String, String>{};
   final versions = <String, int?>{};

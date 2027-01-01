@@ -83,6 +83,7 @@ class SyncEngine implements SyncRunner {
     var attempted = 0;
 
     try {
+      _localDatabase.repairRefusedChanges(tenantId: membership.schoolId);
       final mutations = await _localDatabase.pendingMutations(
         tenantId: membership.schoolId,
         limit: batchSize,

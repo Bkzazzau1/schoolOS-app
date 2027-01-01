@@ -157,7 +157,15 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
         campus: directory?.section ?? '',
         bank: staffProfile.payment.bankName,
         account: staffProfile.payment.maskedAccountNumber,
-        contact: _defaultContact,
+        // The contact details are the personal details on the teacher's own staff record.
+        contact: TeacherProfileContact(
+          phone: staffProfile.personal.phone,
+          email: staffProfile.personal.email,
+          address: staffProfile.personal.address,
+          nextOfKin: staffProfile.personal.nextOfKinName,
+          emergencyPhone: staffProfile.personal.nextOfKinPhone,
+          pendingSync: (await _linkedStaffRecord(membership))?.isDirty ?? false,
+        ),
         qualifications: _qualifications(staffProfile),
         teachingLoad: teachingLoad,
         documents: [
@@ -172,10 +180,9 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
       );
     }
 
-    final contactRecords = await _localDatabase.getLocalRecords(
-      tenantId: membership.schoolId,
-      entityType: _contactType,
-    );
+    final contactRecords = staffProfile != null
+        ? const <LocalRecord>[]
+        : await _localDatabase.getLocalRecords(tenantId: membership.schoolId, entityType: _contactType);
     if (contactRecords.isNotEmpty) {
       final contact = TeacherProfileContact.fromJson(contactRecords.first.payload);
       profile = profile.copyWith(
@@ -190,13 +197,18 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
   }
 
   Future<StaffProfile?> _linkedStaffProfile(SchoolMembership membership) async {
+    final record = await _linkedStaffRecord(membership);
+    return record == null ? null : StaffProfile.fromJson(record.payload);
+  }
+
+  /// The teacher's own staff record (the school links it to their login), as stored on this phone.
+  Future<LocalRecord?> _linkedStaffRecord(SchoolMembership membership) async {
     final records = await _localDatabase.getLocalRecords(
       tenantId: membership.schoolId,
       entityType: OwnerStaffProfileRepository.entityType,
     );
     for (final record in records) {
-      final profile = StaffProfile.fromJson(record.payload);
-      if (profile.linkedMembershipId == membership.id) return profile;
+      if (record.payload['linkedMembershipId'] == membership.id) return record;
     }
     return null;
   }
@@ -341,6 +353,52 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
       );
     }
 
+    // At a school the contact details are the personal details on the teacher's own staff record, which
+    // the school office keeps and a staff member may change themselves (schoolOS_backend apps/staff).
+    final linked = await _linkedStaffRecord(membership);
+    if (linked != null) {
+      final payload = Map<String, Object?>.from(linked.payload);
+      payload['personal'] = {
+        ...Map<String, Object?>.from(payload['personal'] as Map? ?? const {}),
+        'phone': contact.phone.trim(),
+        'email': contact.email.trim(),
+        'address': contact.address.trim(),
+        'nextOfKinName': contact.nextOfKin.trim(),
+        'nextOfKinPhone': contact.emergencyPhone.trim(),
+      };
+      await _localDatabase.upsertLocalRecord(
+        tenantId: membership.schoolId,
+        entityType: OwnerStaffProfileRepository.entityType,
+        entityId: linked.entityId,
+        payload: payload,
+        serverVersion: linked.serverVersion,
+        isDirty: true,
+      );
+      await _localDatabase.queueMutation(
+        tenantId: membership.schoolId,
+        membershipId: membership.id,
+        entityType: OwnerStaffProfileRepository.entityType,
+        entityId: linked.entityId,
+        operation: linked.serverVersion == null ? SyncOperation.create : SyncOperation.update,
+        payload: payload,
+        baseVersion: linked.serverVersion,
+      );
+      return TeacherProfileUpdateResult(
+        success: true,
+        message: 'Saved. Your contact details reach the school office when this phone next connects. '
+            'Employment, payroll and teaching assignments are unchanged.',
+        contact: contact.copyWith(pendingSync: true),
+      );
+    }
+    if (LocalDatabase.blockDemoSeeds) {
+      return const TeacherProfileUpdateResult(
+        success: false,
+        message: 'Your login is not linked to a staff record yet, so there is nowhere to keep your contact '
+            'details. Ask the school office to link your login to your staff record.',
+      );
+    }
+
+    // Sample school (no server): kept on this phone only.
     final existing = await _localDatabase.getLocalRecords(
       tenantId: membership.schoolId,
       entityType: _contactType,
@@ -355,7 +413,7 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
       nextOfKin: contact.nextOfKin.trim(),
       emergencyPhone: contact.emergencyPhone.trim(),
       version: current.version + 1,
-      pendingSync: true,
+      pendingSync: false,
     );
 
     await _localDatabase.upsertLocalRecord(
@@ -363,15 +421,7 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
       entityType: _contactType,
       entityId: membership.id,
       payload: updated.toJson(),
-      isDirty: true,
-    );
-    await _localDatabase.queueMutation(
-      tenantId: membership.schoolId,
-      membershipId: membership.id,
-      entityType: _contactType,
-      entityId: membership.id,
-      operation: existing.isEmpty ? SyncOperation.create : SyncOperation.update,
-      payload: updated.toJson(),
+      isDirty: false,
     );
 
     final occurredAt = DateTime.now().toUtc().toIso8601String();
@@ -389,20 +439,12 @@ class TeacherProfileRepository implements TeacherProfileDataSource {
       entityType: _contactEventType,
       entityId: eventId,
       payload: event,
-      isDirty: true,
-    );
-    await _localDatabase.queueMutation(
-      tenantId: membership.schoolId,
-      membershipId: membership.id,
-      entityType: _contactEventType,
-      entityId: eventId,
-      operation: SyncOperation.create,
-      payload: event,
+      isDirty: false,
     );
 
     return TeacherProfileUpdateResult(
       success: true,
-      message: 'Contact changes saved locally and queued for HR synchronization. Employment, payroll and teaching assignments are unchanged.',
+      message: 'Contact changes saved on this phone (sample school). Employment, payroll and teaching assignments are unchanged.',
       contact: updated,
     );
   }

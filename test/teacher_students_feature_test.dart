@@ -372,7 +372,7 @@ void main() {
 
     expect(fake.notes['STU-J2A-001']?.version, 1);
     expect(fake.notes['STU-J2A-001']?.text, contains('guided Mathematics revision'));
-    expect(find.textContaining('Student status, marks and guardian delivery are unchanged'), findsOneWidget);
+    expect(find.textContaining('Only you can see it'), findsOneWidget);
     expect(queued, 1);
     expect(tester.takeException(), isNull);
   });
@@ -499,7 +499,7 @@ class _FakeStudentsRepository implements TeacherStudentsRepository {
     notes[studentId] = note;
     return TeacherStudentNoteResult(
       success: true,
-      message: 'Teacher note saved locally and queued for synchronization. Student status, marks and guardian delivery are unchanged.',
+      message: 'Note saved on this phone. Only you can see it; student status, marks and guardian messages are unchanged.',
       note: note,
     );
   }

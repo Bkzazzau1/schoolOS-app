@@ -72,6 +72,23 @@ class _SyncCenterPageState extends State<SyncCenterPage> {
     );
   }
 
+  /// Sends every failed change (not conflicts) again, for after the school server has been fixed.
+  void _retryAll() {
+    final retryable = [for (final item in _items) if (item.canQueueRetry) item];
+    for (final item in retryable) {
+      widget.localDatabase.queueMutationForRetry(tenantId: widget.membership.schoolId, mutationId: item.id);
+    }
+    _load();
+    _coordinator?.requestSync(immediately: true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${retryable.length} failed ${retryable.length == 1 ? 'change has' : 'changes have'} been placed back in the sync queue.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _discard(SyncQueueItem item) async {
     final conflict = item.isConflict;
     final confirmed = await showDialog<bool>(
@@ -179,6 +196,18 @@ class _SyncCenterPageState extends State<SyncCenterPage> {
               ),
             ],
           ),
+          if (_items.where((item) => item.canQueueRetry).length > 1) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                key: const ValueKey('sync-retry-all'),
+                onPressed: _retryAll,
+                icon: const Icon(Icons.replay_rounded, size: 18),
+                label: const Text('Retry all failed'),
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
           if (_items.isEmpty)
             const _EmptySyncQueue()

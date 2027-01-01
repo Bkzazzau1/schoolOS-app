@@ -1,6 +1,5 @@
 import '../../../core/learning/student_evidence.dart';
 import '../../../core/database/local_database.dart';
-import '../../../core/sync/sync_mutation.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../domain/teacher_students_models.dart';
@@ -47,8 +46,13 @@ class TeacherStudentsRepository {
         _schoolSession = schoolSession,
         _roster = roster;
 
-  static const _noteType = 'teacher_student_note';
-  static const _noteEventType = 'teacher_student_note_event';
+  /// A teacher's notes about a pupil are private and stay on this phone (an underscore type is never
+  /// synced): the school server has never taken them, and private notes about children are safer off it.
+  static const _noteType = '_teacher_student_note';
+  static const _noteEventType = '_teacher_student_note_event';
+
+  /// Where notes were kept before (they never reached the school); still read, so none are lost.
+  static const _legacyNoteType = 'teacher_student_note';
 
   final LocalDatabase _localDatabase;
   final SchoolSessionController _schoolSession;
@@ -101,13 +105,10 @@ class TeacherStudentsRepository {
     final membership = _schoolSession.requireActiveMembership();
     final students = await _roll(membership);
 
-    final noteRecords = await _localDatabase.getLocalRecords(
-      tenantId: membership.schoolId,
-      entityType: _noteType,
-    );
     final notes = <String, TeacherStudentNote>{
-      for (final record in noteRecords)
-        record.entityId: TeacherStudentNote.fromJson(record.payload),
+      for (final type in const [_legacyNoteType, _noteType])
+        for (final record in await _localDatabase.getLocalRecords(tenantId: membership.schoolId, entityType: type))
+          record.entityId: TeacherStudentNote.fromJson(record.payload),
     };
 
     final profiles = <String, TeacherStudentProfile>{
@@ -167,10 +168,10 @@ class TeacherStudentsRepository {
       );
     }
 
-    final existingRecords = await _localDatabase.getLocalRecords(
-      tenantId: membership.schoolId,
-      entityType: _noteType,
-    );
+    final existingRecords = [
+      for (final type in const [_legacyNoteType, _noteType])
+        ...await _localDatabase.getLocalRecords(tenantId: membership.schoolId, entityType: type),
+    ];
     TeacherStudentNote? existing;
     for (final record in existingRecords) {
       if (record.entityId == studentId) {
@@ -191,15 +192,7 @@ class TeacherStudentsRepository {
       entityType: _noteType,
       entityId: studentId,
       payload: note.toJson(),
-      isDirty: true,
-    );
-    await _localDatabase.queueMutation(
-      tenantId: membership.schoolId,
-      membershipId: membership.id,
-      entityType: _noteType,
-      entityId: studentId,
-      operation: existing == null ? SyncOperation.create : SyncOperation.update,
-      payload: note.toJson(),
+      isDirty: false,
     );
 
     final eventId = '$studentId-${DateTime.now().microsecondsSinceEpoch}';
@@ -216,20 +209,12 @@ class TeacherStudentsRepository {
       entityType: _noteEventType,
       entityId: eventId,
       payload: event,
-      isDirty: true,
-    );
-    await _localDatabase.queueMutation(
-      tenantId: membership.schoolId,
-      membershipId: membership.id,
-      entityType: _noteEventType,
-      entityId: eventId,
-      operation: SyncOperation.create,
-      payload: event,
+      isDirty: false,
     );
 
     return TeacherStudentNoteResult(
       success: true,
-      message: 'Teacher note saved locally and queued for synchronization. Student status, marks and guardian delivery are unchanged.',
+      message: 'Note saved on this phone. Only you can see it; student status, marks and guardian messages are unchanged.',
       note: note,
     );
   }

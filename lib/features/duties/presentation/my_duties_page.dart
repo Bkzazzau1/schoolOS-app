@@ -45,7 +45,7 @@ class _MyDutiesPageState extends State<MyDutiesPage> {
         final (duties, jobRoles) = snapshot.data!;
         final hasMandates = duties.any(myDutiesMandateDuties.contains);
         final hasCollections = duties.any(myDutiesCollectionDuties.contains);
-        final hasPrint = holdsPrintDuty(duties);
+        final hasPrint = holdsPrintDuty(duties, role: widget.membership.role);
         final hasPapers = reviewsPapers(widget.membership, duties: duties, jobRoles: jobRoles);
         final hasPlans = signsLessonPlans(widget.membership, duties: duties, jobRoles: jobRoles);
         // A section head (Head Teacher of a stage) sees their stage's registers and decides how many a day.
@@ -110,7 +110,7 @@ class _MyDutiesPageState extends State<MyDutiesPage> {
                   context,
                   membership: widget.membership,
                   database: widget.repository.database,
-                  canPrepare: duties.contains(printOrderDuty),
+                  canPrepare: widget.membership.role == SchoolRole.principal && duties.contains(printOrderDuty),
                 ),
               ),
             if (hasPapers)

@@ -168,7 +168,7 @@ void main() {
     );
   });
 
-  test('saveContact requires every field and queues a real mutation', () async {
+  test('saveContact requires every field, and at the sample school keeps it on the phone', () async {
     final rejected = await repository.saveContact(
       const TeacherProfileContact(phone: '', email: '', address: '', nextOfKin: '', emergencyPhone: ''),
     );
@@ -186,6 +186,7 @@ void main() {
     expect(saved.success, isTrue, reason: saved.message);
     final reloaded = await repository.load();
     expect(reloaded.profile.contact.email, 'amina@example.edu');
-    expect(reloaded.profile.contact.pendingSync, isTrue);
+    // No school server: nothing is queued to be refused (at a school it goes to the staff record).
+    expect(reloaded.profile.contact.pendingSync, isFalse);
   });
 }

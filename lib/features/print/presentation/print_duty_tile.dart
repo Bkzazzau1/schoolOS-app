@@ -12,7 +12,12 @@ import 'print_orders_page.dart';
 const printOrderDuty = 'printing.order';
 const printPayDuty = 'printing.pay';
 
-bool holdsPrintDuty(Set<String> duties) => duties.contains(printOrderDuty) || duties.contains(printPayDuty);
+/// Whether a print duty opens print orders for this person. The school server takes orders prepared by a
+/// principal with [printOrderDuty], and payments from the finance officer or an administrator with
+/// [printPayDuty] (apps/printing/access.py); the same duty on anyone else opens nothing, so no tile.
+bool holdsPrintDuty(Set<String> duties, {required SchoolRole role}) =>
+    (role == SchoolRole.principal && duties.contains(printOrderDuty)) ||
+    ((role == SchoolRole.accountant || role == SchoolRole.administrator) && duties.contains(printPayDuty));
 
 /// Opens the school's print orders, for someone who reaches them through a duty.
 Future<void> openPrintOrders(
@@ -55,8 +60,8 @@ class _PrintDutyTileState extends State<PrintDutyTile> {
         future: _duties,
         builder: (context, snapshot) {
           final duties = snapshot.data ?? const <String>{};
-          if (!holdsPrintDuty(duties)) return const SizedBox.shrink();
-          final prepares = duties.contains(printOrderDuty);
+          if (!holdsPrintDuty(duties, role: widget.membership.role)) return const SizedBox.shrink();
+          final prepares = widget.membership.role == SchoolRole.principal && duties.contains(printOrderDuty);
           return Card(
             key: const Key('print-duty-tile'),
             elevation: 0,

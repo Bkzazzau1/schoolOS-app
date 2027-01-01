@@ -123,6 +123,10 @@ class TeacherCbtRepository {
       return const TeacherCbtActionResult(success: false, message: 'This class subject is no longer assigned to your Teacher membership.');
     }
 
+    // The school server keeps a test to at most 600 minutes (drafts included).
+    if (draft.durationMinutes < 0 || draft.durationMinutes > 600) {
+      return const TeacherCbtActionResult(success: false, message: 'The duration must be between 0 and 600 minutes.');
+    }
     final existing = await _localDatabase.getLocalRecord(
       tenantId: membership.schoolId,
       entityType: _entityType,
@@ -225,7 +229,13 @@ class TeacherCbtRepository {
       test: queued,
       operation: SyncOperation.update,
       localServerVersion: existing.serverVersion,
-      mutationPayload: {'id': queued.id, 'action': 'close'},
+      // The server finds the test by its class subject and term, so closing names them too.
+      mutationPayload: {
+        'id': queued.id,
+        'action': 'close',
+        'classSubjectId': current.classSubjectId,
+        'termId': current.termId,
+      },
       mutationBaseVersion: existing.serverVersion,
     );
     return TeacherCbtActionResult(success: true, message: 'Closure queued. No new attempt can start once the server acknowledges it.', test: queued);

@@ -132,6 +132,13 @@ class TeacherAssessmentRepository {
     if (draft.title.trim().isEmpty) {
       return const TeacherAssessmentActionResult(success: false, message: 'Enter a title for the assessment.');
     }
+    // The school server keeps a weight above 0 and at most 99.99 (drafts included).
+    if (draft.weight <= 0 || draft.weight > 99.99) {
+      return const TeacherAssessmentActionResult(
+        success: false,
+        message: 'The weight must be above 0 and no more than 99.99.',
+      );
+    }
     final options = await _canonicalOptions(membership);
     if (!options.any((o) => o.classSubjectId == draft.classSubjectId && o.termId == draft.termId)) {
       return const TeacherAssessmentActionResult(

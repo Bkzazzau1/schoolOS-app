@@ -342,6 +342,17 @@ class LocalDatabase implements SyncStore {
           existingOperation == SyncOperation.create &&
           operation != SyncOperation.delete;
 
+      if (row['status'] == 'pending' &&
+          (row['attempt_count'] as int) == 0 &&
+          existingOperation == SyncOperation.create &&
+          operation == SyncOperation.delete) {
+        // Made and taken back before it was ever sent (a like, say): the server never knew of it, so
+        // there is nothing to send. A delete would only be refused, as a record it does not have.
+        _db.execute('DELETE FROM sync_outbox WHERE id = ?;', [existingId]);
+        onMutationQueued?.call();
+        return existingId;
+      }
+
       if (row['status'] == 'pending' && (row['attempt_count'] as int) == 0) {
         // Nothing has been sent yet: fold the new edit into the waiting change.
         // It keeps its id and its place in the queue, because changes must
@@ -493,6 +504,53 @@ class LocalDatabase implements SyncStore {
       [tenantId, type, id],
     );
     _db.execute('DELETE FROM sync_cursors WHERE tenant_id = ?;', [tenantId]);
+  }
+
+  /// What the school server refused as a bad id until 2027-01-01, when it began accepting ids joined with
+  /// "|" (lesson plans, deliveries, registers, weekly learning). Those changes are sent again.
+  static const refusedIdMessage = 'This value does not match the required pattern.';
+
+  /// Kinds of change this app once queued that no school server ever accepted. They now stay on the
+  /// phone (pupil notes) or go to the teacher's staff record (contact details), so any left in the queue go.
+  static const retiredEntityTypes = {
+    'teacher_profile_contact',
+    'teacher_profile_contact_event',
+    'teacher_student_note',
+    'teacher_student_note_event',
+  };
+
+  /// Puts right changes that were refused only because of a fault since fixed: refused ids are queued
+  /// again (under new mutation ids, as the server remembers its old answer), and retired kinds leave
+  /// the queue, their copies no longer counted as edited here. Returns how many changes it touched.
+  int repairRefusedChanges({required String tenantId}) {
+    _requireTenant(tenantId);
+    final refused = _db.select(
+      "SELECT id FROM sync_outbox WHERE tenant_id = ? AND status = 'failed' AND last_error LIKE ?;",
+      [tenantId, '%$refusedIdMessage%'],
+    );
+    for (final row in refused) {
+      _db.execute(
+        "UPDATE sync_outbox SET id = ?, status = 'pending', attempt_count = 0, last_error = NULL WHERE id = ?;",
+        [_newMutationId(), row['id']],
+      );
+    }
+    final types = retiredEntityTypes.toList();
+    final marks = List.filled(types.length, '?').join(', ');
+    final retired = _db.select(
+      "SELECT id FROM sync_outbox WHERE tenant_id = ? AND status IN ('pending', 'failed') AND entity_type IN ($marks);",
+      [tenantId, ...types],
+    );
+    if (retired.isNotEmpty) {
+      _db.execute(
+        "DELETE FROM sync_outbox WHERE tenant_id = ? AND status IN ('pending', 'failed') AND entity_type IN ($marks);",
+        [tenantId, ...types],
+      );
+      _db.execute(
+        'UPDATE local_records SET is_dirty = 0 WHERE tenant_id = ? AND entity_type IN ($marks);',
+        [tenantId, ...types],
+      );
+    }
+    return refused.length + retired.length;
   }
 
   List<SyncQueueItem> syncQueueItems({

@@ -140,6 +140,35 @@ class TeacherAssignmentRepository {
     );
   }
 
+  static final _isoDue = RegExp(
+    r'^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{1,2})(?::(\d{1,2})(?:[.,]\d{1,6})?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$',
+  );
+
+  /// What is wrong with a due date as the school server reads it (a real date and time, such as
+  /// 2027-02-26T16:00), or null when nothing is. An empty one is only wrong when [required]; a past
+  /// one only when [mustBeFuture] (publishing and revising).
+  static String? dueDateProblem(String raw, {bool required = false, bool mustBeFuture = false, DateTime? now}) {
+    final text = raw.trim();
+    if (text.isEmpty) return required ? 'Add a due date and time before publishing.' : null;
+    final match = _isoDue.firstMatch(text);
+    if (match == null) return 'Write the due date and time like 2027-02-26T16:00.';
+    int part(int i) => int.parse(match.group(i) ?? '0');
+    final local = DateTime(part(1), part(2), part(3), part(4), part(5), part(6));
+    if (local.year != part(1) ||
+        local.month != part(2) ||
+        local.day != part(3) ||
+        local.hour != part(4) ||
+        local.minute != part(5) ||
+        part(6) > 59) {
+      return 'That date or time does not exist. Write a real one, like 2027-02-26T16:00.';
+    }
+    if (mustBeFuture) {
+      final zoned = match.group(7) == null ? null : DateTime.tryParse(text.replaceFirst(' ', 'T'));
+      if (!(zoned ?? local).isAfter(now ?? DateTime.now())) return 'Set a due date and time in the future.';
+    }
+    return null;
+  }
+
   Future<TeacherAssignmentActionResult> saveDraft(TeacherAssignment draft) async {
     final membership = _schoolSession.requireActiveMembership();
     if (!permissionsFor(membership).canCreateDraft) {
@@ -161,6 +190,8 @@ class TeacherAssignmentRepository {
         message: 'Add an assignment title and instructions before saving.',
       );
     }
+    final dueProblem = dueDateProblem(draft.dueDate);
+    if (dueProblem != null) return TeacherAssignmentActionResult(success: false, message: dueProblem);
     final options = await _canonicalOptions(membership);
     if (!options.any((item) =>
         item.classSubjectId == draft.classSubjectId && item.termId == draft.termId)) {
@@ -244,6 +275,8 @@ class TeacherAssignmentRepository {
         message: 'Complete title, instructions, due date/time and maximum score before publication.',
       );
     }
+    final publishDueProblem = dueDateProblem(draft.dueDate, required: true, mustBeFuture: true);
+    if (publishDueProblem != null) return TeacherAssignmentActionResult(success: false, message: publishDueProblem);
 
     final queued = draft.copyWith(
       state: TeacherAssignmentState.queuedForPublication,
@@ -302,6 +335,10 @@ class TeacherAssignmentRepository {
         success: false,
         message: 'Only a server-published assignment can be revised or closed.',
       );
+    }
+    if (action == 'revise') {
+      final problem = dueDateProblem(assignment.dueDate, required: true, mustBeFuture: true);
+      if (problem != null) return TeacherAssignmentActionResult(success: false, message: problem);
     }
     final queued = assignment.copyWith(pendingSync: true, serverVersion: existing.serverVersion);
     await _persistCanonical(

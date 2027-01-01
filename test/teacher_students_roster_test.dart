@@ -90,6 +90,6 @@ void main() {
     expect(saved.success, isTrue, reason: saved.message);
     final after = await students.load();
     expect(after.notes[real.id]!.text, 'Doing well with fractions.');
-    expect(db.pendingCount(tenantId: teacher.schoolId), greaterThan(0));
+    expect(db.pendingCount(tenantId: teacher.schoolId), 0, reason: 'a note is private and stays on this phone');
   });
 }
