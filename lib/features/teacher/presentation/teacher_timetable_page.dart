@@ -272,8 +272,8 @@ class _TeacherTimetablePageState extends State<TeacherTimetablePage> {
         runSpacing: 8,
         children: [
           OutlinedButton(
-            onPressed: () => widget.onNavigate('attendance'),
-            child: const Text('Take attendance'),
+            onPressed: () => widget.onNavigate('class-register'),
+            child: const Text('Attendance register'),
           ),
           OutlinedButton(
             onPressed: () => widget.onNavigate('lesson-plans'),
@@ -642,10 +642,6 @@ class _LessonRow extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              TextButton(
-                onPressed: cancelled ? null : () => onNavigate('attendance'),
-                child: const Text('Take attendance'),
-              ),
               TextButton(
                 onPressed: cancelled ? null : () => onOpen(lesson),
                 child: const Text('Open'),

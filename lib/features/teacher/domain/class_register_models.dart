@@ -1,4 +1,26 @@
-/// How a pupil is marked in the class teacher's daily register.
+/// When in the day a register is called. A stage calls the first one, two or three of these; its head
+/// decides how many (`register_times`, docs/contracts/attendance-register.md).
+enum RegisterTime {
+  morning('morning', 'Morning'),
+  afternoon('afternoon', 'Afternoon'),
+  evening('evening', 'Evening');
+
+  const RegisterTime(this.wire, this.label);
+
+  final String wire;
+  final String label;
+
+  static RegisterTime fromWire(Object? value) =>
+      RegisterTime.values.firstWhere((time) => time.wire == value, orElse: () => RegisterTime.morning);
+
+  /// The registers a stage calls when it calls [times] a day.
+  static List<RegisterTime> forTimes(int times) => RegisterTime.values.take(times.clamp(1, 3)).toList();
+}
+
+/// How many registers a day a stage calls when its head has not said: the morning and the afternoon.
+const defaultRegisterTimes = 2;
+
+/// How a pupil is marked in the class teacher's register.
 enum DayMark {
   unmarked('', 'Not marked'),
   present('present', 'Present'),
@@ -48,7 +70,7 @@ enum ClassRegisterState {
   received,
 }
 
-/// One class's register for one day.
+/// One class's register for one day and one time of day.
 class ClassRegister {
   const ClassRegister({
     required this.classId,
@@ -56,6 +78,7 @@ class ClassRegister {
     required this.date,
     required this.entries,
     required this.state,
+    this.session = RegisterTime.morning,
     this.submittedAt,
   });
 
@@ -64,21 +87,36 @@ class ClassRegister {
 
   /// YYYY-MM-DD.
   final String date;
+  final RegisterTime session;
   final List<ClassRegisterEntry> entries;
   final ClassRegisterState state;
   final DateTime? submittedAt;
 
-  String get id => registerIdFor(classId, date);
+  String get id => registerIdFor(classId, date, session);
+
+  /// The evening register marks only the pupils at extra lessons; the others mark everyone.
+  bool get marksEveryone => session != RegisterTime.evening;
 
   int count(DayMark mark) => entries.where((entry) => entry.mark == mark).length;
   int get unmarked => count(DayMark.unmarked);
+  int get marked => entries.length - unmarked;
   bool get everyoneMarked => entries.isNotEmpty && unmarked == 0;
+
+  /// Whether it can be sent: everyone marked, or in the evening, at least one pupil.
+  bool get readyToSend => marksEveryone ? everyoneMarked : marked > 0;
+
+  /// Present or late, out of those marked (excused left out), as a whole percent.
+  int get presentPercent {
+    final counted = marked - count(DayMark.excused);
+    return counted <= 0 ? 0 : ((count(DayMark.present) + count(DayMark.late)) * 100 / counted).round();
+  }
 
   ClassRegister copyWith({List<ClassRegisterEntry>? entries, ClassRegisterState? state, DateTime? submittedAt}) =>
       ClassRegister(
         classId: classId,
         className: className,
         date: date,
+        session: session,
         entries: entries ?? this.entries,
         state: state ?? this.state,
         submittedAt: submittedAt ?? this.submittedAt,
@@ -90,6 +128,7 @@ class ClassRegister {
         'classId': classId,
         'className': className,
         'date': date,
+        'session': session.wire,
         'entries': [for (final entry in entries) entry.toJson()],
         if (submittedAt != null) 'submittedAt': submittedAt!.toUtc().toIso8601String(),
       };
@@ -107,6 +146,7 @@ class ClassRegister {
         classId: json['classId'] as String? ?? '',
         className: json['className'] as String? ?? '',
         date: json['date'] as String? ?? '',
+        session: RegisterTime.fromWire(json['session']),
         entries: [
           for (final item in (json['entries'] as List? ?? const []))
             if (item is Map) ClassRegisterEntry.fromJson(Map<String, Object?>.from(item)),
@@ -116,7 +156,10 @@ class ClassRegister {
       );
 }
 
-String registerIdFor(String classId, String date) => '$classId|$date';
+/// The morning register's id names no time of day (the one register before there were three a day):
+/// `<classId>|<date>`; the others add it: `<classId>|<date>|afternoon`.
+String registerIdFor(String classId, String date, [RegisterTime session = RegisterTime.morning]) =>
+    session == RegisterTime.morning ? '$classId|$date' : '$classId|$date|${session.wire}';
 
 /// A date as YYYY-MM-DD.
 String isoDay(DateTime day) =>

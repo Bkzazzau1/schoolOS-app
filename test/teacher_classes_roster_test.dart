@@ -3,10 +3,8 @@ import 'package:schoolos_app/core/database/local_database.dart';
 import 'package:schoolos_app/core/security/payload_cipher.dart';
 import 'package:schoolos_app/core/tenancy/school_session_controller.dart';
 import 'package:schoolos_app/features/administrator/data/administrator_students_repository.dart';
-import 'package:schoolos_app/features/teacher/data/teacher_attendance_repository.dart';
 import 'package:schoolos_app/features/teacher/data/teacher_classes_repository.dart';
 import 'package:schoolos_app/features/teacher/data/teacher_roster.dart';
-import 'package:schoolos_app/features/teacher/domain/teacher_attendance_models.dart';
 import 'package:schoolos_app/shared/models/school_membership.dart';
 
 import 'core/backend_test_support.dart';
@@ -20,7 +18,6 @@ void main() {
   late SchoolSessionController session;
   late TeacherRoster roster;
   late TeacherClassesRepository classes;
-  late TeacherAttendanceRepository attendance;
 
   Future<void> setUpSchool() async {
     db = LocalDatabase(cipher: PayloadCipher(secureStorage: MemorySecureStorage()), databasePath: ':memory:');
@@ -34,7 +31,6 @@ void main() {
       students: AdministratorStudentsRepository(localDatabase: db, schoolSession: session),
     );
     classes = TeacherClassesRepository(localDatabase: db, schoolSession: session, roster: roster);
-    attendance = TeacherAttendanceRepository(localDatabase: db, schoolSession: session, roster: roster);
   }
 
   tearDown(() => db.close());
@@ -49,18 +45,33 @@ void main() {
     expect(snapshot.totalStudents, snapshot.assignments.fold<int>(0, (n, a) => n + a.students));
   });
 
-  test('a class with no attendance taken yet shows 0%, and one with a register shows the real rate', () async {
+  test('a class with no register called yet shows 0%, and one with registers shows the real rate', () async {
     await setUpSchool();
     final before = (await classes.load()).assignments.firstWhere((a) => a.name == 'JSS 2A');
     expect(before.attendance, 0);
 
-    final register = (await attendance.load()).registers.firstWhere((r) => r.lesson.className == 'JSS 2A');
-    await attendance.setStatus(lessonId: register.lesson.id, studentId: register.entries.first.studentId, status: TeacherAttendanceStatus.absent);
+    // The class teacher's morning and afternoon registers, as the school sends them back.
+    final today = DateTime.now();
+    final date =
+        '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    for (final (id, session, counts) in [
+      ('c|$date', 'morning', {'present': 3, 'late': 1, 'absent': 0, 'excused': 1}),
+      ('c|$date|afternoon', 'afternoon', {'present': 2, 'late': 0, 'absent': 2, 'excused': 1}),
+      // Extra lessons are not counted.
+      ('c|$date|evening', 'evening', {'present': 0, 'late': 0, 'absent': 5, 'excused': 0}),
+    ]) {
+      await db.upsertLocalRecord(
+        tenantId: teacher.schoolId,
+        entityType: 'class_day_register',
+        entityId: id,
+        serverVersion: 1,
+        payload: {'id': id, 'className': 'JSS 2A', 'date': date, 'session': session, 'counts': counts},
+      );
+    }
 
     final after = (await classes.load()).assignments.firstWhere((a) => a.name == 'JSS 2A');
-    final expected = (await attendance.load()).registers.firstWhere((r) => r.lesson.className == 'JSS 2A').presentPercent;
-    expect(after.attendance, expected);
-    expect(after.attendance, lessThan(100));
+    // 6 present or late of 8 marked (excused left out).
+    expect(after.attendance, 75);
   });
 
   test('a class with no students on the register yet is still listed, with zero students', () async {

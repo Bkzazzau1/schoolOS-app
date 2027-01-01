@@ -12,11 +12,15 @@ class TeacherDashboardPage extends StatefulWidget {
     required this.schoolName,
     required this.repository,
     required this.onNavigate,
+    this.attendanceToday,
   });
 
   final String schoolName;
   final TeacherDashboardDataSource repository;
   final ValueChanged<String> onNavigate;
+
+  /// For a Head Teacher (section head): how many pupils came to school today in their stage.
+  final Widget? attendanceToday;
 
   @override
   State<TeacherDashboardPage> createState() => _TeacherDashboardPageState();
@@ -85,6 +89,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> with SyncRe
               const SizedBox(height: 16),
               _Welcome(displayName: snapshot.displayName, onNavigate: widget.onNavigate),
               const SizedBox(height: 16),
+              if (widget.attendanceToday != null) ...[widget.attendanceToday!, const SizedBox(height: 16)],
               Wrap(
                 spacing: 12,
                 runSpacing: 12,

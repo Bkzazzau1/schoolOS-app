@@ -4,8 +4,9 @@ const teacherNavigation = <TeacherNavItem>[
   TeacherNavItem(key: 'dashboard', label: 'Dashboard'),
   TeacherNavItem(key: 'timetable', label: 'My Timetable'),
   TeacherNavItem(key: 'classes', label: 'My Classes'),
-  TeacherNavItem(key: 'attendance', label: 'Attendance'),
-  TeacherNavItem(key: 'class-register', label: 'Class Register'),
+  // Attendance is the class teacher's register, called up to three times a day (the old per-lesson
+  // attendance screen is gone; its key still leads here).
+  TeacherNavItem(key: 'class-register', label: 'Attendance'),
   TeacherNavItem(key: 'lesson-plans', label: 'Lesson Plans'),
   TeacherNavItem(key: 'weekly-progress', label: 'Weekly Learning'),
   TeacherNavItem(key: 'syllabus', label: 'Syllabus'),

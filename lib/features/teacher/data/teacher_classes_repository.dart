@@ -1,7 +1,7 @@
 import '../../../core/database/local_database.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
-import '../domain/teacher_attendance_models.dart';
+import '../domain/class_register_models.dart';
 import '../domain/teacher_classes_models.dart';
 import 'teacher_roster.dart';
 
@@ -18,7 +18,8 @@ class TeacherClassesRepository {
         _schoolSession = schoolSession,
         _roster = roster;
 
-  static const _registerType = 'teacher_attendance_register';
+  /// The class teacher's register (the school's one attendance); only a class's own class teacher has it.
+  static const _registerType = 'class_day_register';
   static const _academicSessionType = 'academic_session';
 
   final LocalDatabase _localDatabase;
@@ -35,10 +36,33 @@ class TeacherClassesRepository {
         canAccessSafeguardingDetails: false,
       );
 
+  /// For each class whose register this teacher calls: the share of pupils marked present or late over the
+  /// last 14 days' morning and afternoon registers (excused left out), as a whole percent.
+  Future<Map<String, int>> _recentPresent(String schoolId) async {
+    final now = DateTime.now();
+    final since = isoDay(DateTime(now.year, now.month, now.day - 13));
+    final tally = <String, (int, int)>{};
+    for (final record in await _localDatabase.getLocalRecords(tenantId: schoolId, entityType: _registerType)) {
+      final payload = record.payload;
+      final date = payload['date'] as String? ?? '';
+      final counts = payload['counts'];
+      if (date.compareTo(since) < 0 || payload['session'] == RegisterTime.evening.wire || counts is! Map) continue;
+      int n(String key) => (counts[key] as num?)?.toInt() ?? 0;
+      final name = payload['className'] as String? ?? '';
+      final (came, counted) = tally[name] ?? (0, 0);
+      tally[name] = (came + n('present') + n('late'), counted + n('present') + n('late') + n('absent'));
+    }
+    return {
+      for (final entry in tally.entries)
+        if (entry.value.$2 > 0) entry.key: (entry.value.$1 * 100 / entry.value.$2).round(),
+    };
+  }
+
   Future<TeacherClassesSnapshot> load() async {
     final membership = _schoolSession.requireActiveMembership();
     final classes = await _roster.assignedClasses(membership);
 
+    final presentByClass = await _recentPresent(membership.schoolId);
     final assignments = <TeacherClassAssignment>[];
     for (final assigned in classes) {
       final students = await _roster.studentsIn(assigned.className);
@@ -48,17 +72,7 @@ class TeacherClassesRepository {
           ? assigned.classSubjectId
           : legacyLessonId;
 
-      final registerRecord = await _localDatabase.getLocalRecord(
-        tenantId: membership.schoolId,
-        entityType: _registerType,
-        entityId: legacyLessonId,
-      );
-      var attendance = 0;
-      if (registerRecord != null) {
-        final register =
-            TeacherAttendanceRegister.fromJson(registerRecord.payload);
-        attendance = register.presentPercent;
-      }
+      final attendance = presentByClass[assigned.className] ?? 0;
 
       var sessionName = '';
       if (assigned.sessionId.isNotEmpty) {

@@ -30,6 +30,7 @@ import '../features/print/data/designs_api.dart';
 import '../features/print/data/print_orders_api.dart';
 import '../features/papers/data/papers_api.dart';
 import '../features/plan_signing/data/plan_signing_api.dart';
+import '../features/attendance/data/attendance_api.dart';
 import '../features/print/data/print_repository.dart';
 import '../features/mandates/data/mandates_api.dart';
 import '../features/smartcollect/data/smart_collect_api.dart';
@@ -76,6 +77,7 @@ class AppServices {
     this.printOrders,
     this.papers,
     this.planSigning,
+    this.attendance,
     this.transferVerifyAssociations,
     this.transferVerifyNetwork,
     this.serverConfirm,
@@ -152,6 +154,9 @@ class AppServices {
 
   /// Signing lesson plans and printing them. Online only.
   final PlanSigningApi? planSigning;
+
+  /// The school's attendance for its heads, read-only, and how many registers a day. Online only.
+  final AttendanceApi? attendance;
   final TransferVerifyAssociationsApi? transferVerifyAssociations;
   final TransferVerifyNetworkApi? transferVerifyNetwork;
   final ServerConfirm? serverConfirm;
@@ -247,6 +252,7 @@ class AppServices {
     PrintOrdersApi? printOrders;
     PapersApi? papers;
     PlanSigningApi? planSigning;
+    AttendanceApi? attendance;
     TransferVerifyAssociationsApi? transferVerifyAssociations;
     TransferVerifyNetworkApi? transferVerifyNetwork;
     ServerConfirm? serverConfirm;
@@ -316,6 +322,7 @@ class AppServices {
       printOrders = PrintOrdersApi(api: api, media: mediaApi);
       papers = PapersApi(api: api, media: mediaApi);
       planSigning = PlanSigningApi(api: api);
+      attendance = AttendanceApi(api: api);
       transferVerifyAssociations = TransferVerifyAssociationsApi(api: api);
       transferVerifyNetwork = TransferVerifyNetworkApi(api: api);
       access = AccessController(api: api, store: localDatabase);
@@ -373,6 +380,7 @@ class AppServices {
       printOrders: printOrders,
       papers: papers,
       planSigning: planSigning,
+      attendance: attendance,
       transferVerifyAssociations: transferVerifyAssociations,
       transferVerifyNetwork: transferVerifyNetwork,
       serverConfirm: serverConfirm,

@@ -12,11 +12,15 @@ class PrincipalDashboardPage extends StatefulWidget {
     required this.schoolName,
     required this.repository,
     required this.onActionRequested,
+    this.attendanceToday,
   });
 
   final String schoolName;
   final PrincipalDashboardRepository repository;
   final ValueChanged<String> onActionRequested;
+
+  /// How many pupils came to school today, class by class (shown under the headline when given).
+  final Widget? attendanceToday;
 
   @override
   State<PrincipalDashboardPage> createState() => _PrincipalDashboardPageState();
@@ -85,6 +89,7 @@ class _PrincipalDashboardPageState extends State<PrincipalDashboardPage> with Sy
               const SizedBox(height: 16),
               _Hero(snapshot: snapshot, onAction: widget.onActionRequested),
               const SizedBox(height: 16),
+              if (widget.attendanceToday != null) ...[widget.attendanceToday!, const SizedBox(height: 16)],
               _AiBrief(onAction: widget.onActionRequested),
               const SizedBox(height: 16),
               Wrap(

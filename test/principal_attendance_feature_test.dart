@@ -3,7 +3,6 @@ import 'package:schoolos_app/core/database/local_database.dart';
 import 'package:schoolos_app/core/security/payload_cipher.dart';
 import 'package:schoolos_app/core/tenancy/school_session_controller.dart';
 import 'package:schoolos_app/features/administrator/data/administrator_attendance_desk.dart' show schoolDay;
-import 'package:schoolos_app/features/administrator/data/administrator_attendance_repository.dart';
 import 'package:schoolos_app/features/administrator/data/administrator_students_repository.dart';
 import 'package:schoolos_app/features/principal/data/principal_attendance_repository.dart';
 import 'package:schoolos_app/features/principal/domain/principal_attendance_models.dart';
@@ -34,7 +33,6 @@ void main() {
       localDatabase: database,
       schoolSession: session,
       students: AdministratorStudentsRepository(localDatabase: database, schoolSession: session),
-      attendance: AdministratorAttendanceRepository(localDatabase: database, schoolSession: session),
     );
   }
 
@@ -112,19 +110,43 @@ void main() {
     expect(principalAttendanceScopeBoundary, contains('Primary'));
   });
 
-  test('class attendance is real, computed from the real register and today\'s real gate-scan events, Secondary only', () async {
+  test('class attendance comes from today\'s morning registers, Secondary only, and a class not called is not taken', () async {
     await setUpSchool();
+    final now = DateTime.now();
+    final today =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    Future<void> register(String id, String className, String section, String session, Map<String, int> counts,
+            {String? date}) =>
+        db!.upsertLocalRecord(
+          tenantId: principal.schoolId,
+          entityType: 'class_day_register',
+          entityId: id,
+          serverVersion: 1,
+          payload: {
+            'id': id,
+            'className': className,
+            'section': section,
+            'date': date ?? today,
+            'session': session,
+            'counts': counts,
+          },
+        );
+    await register('jss2a|$today', 'JSS 2A', 'Secondary', 'morning', {'present': 1, 'late': 1, 'absent': 0, 'excused': 0});
+    // The afternoon register, yesterday's, and a Primary class's do not count here.
+    await register('jss2b|$today|afternoon', 'JSS 2B', 'Secondary', 'afternoon', {'present': 0, 'late': 0, 'absent': 1, 'excused': 0});
+    await register('jss2b|2020-01-01', 'JSS 2B', 'Secondary', 'morning', {'present': 1, 'late': 0, 'absent': 0, 'excused': 0},
+        date: '2020-01-01');
+    await register('p1|$today', 'Primary 1', 'Primary', 'morning', {'present': 1, 'late': 0, 'absent': 0, 'excused': 0});
+
     final snapshot = await principalAttendance.load();
-    expect(snapshot.classes, isNotEmpty);
-    // The real register's Primary/Nursery classes must never appear here.
     expect(snapshot.classes.any((c) => c.className.toLowerCase().startsWith('primary')), isFalse);
     expect(snapshot.classes.any((c) => c.className.toLowerCase().startsWith('nursery')), isFalse);
-    for (final row in snapshot.classes) {
-      expect(row.present + row.absent + row.excused, row.total);
-      expect(row.rate, inInclusiveRange(0, 100));
-      expect(row.trend, 0, reason: 'the real source only keeps today\'s record, so there is no real day-over-day trend yet');
-    }
-    // classes are sorted and unique.
+    final jss2a = snapshot.classes.firstWhere((c) => c.className == 'JSS 2A');
+    expect(jss2a.taken, isTrue);
+    expect((jss2a.total, jss2a.present, jss2a.late, jss2a.absent, jss2a.rate), (2, 2, 1, 0, 100));
+    final jss2b = snapshot.classes.firstWhere((c) => c.className == 'JSS 2B');
+    expect(jss2b.taken, isFalse, reason: 'its morning register has not been called today');
+    expect((jss2b.present, jss2b.absent), (0, 0), reason: 'a class not called is never shown as everyone absent');
     final names = snapshot.classes.map((c) => c.className).toList();
     expect(names, names.toSet().toList()..sort());
   });

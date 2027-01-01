@@ -245,7 +245,7 @@ void main() {
       });
       register = await repository.open(link, now);
       expect(register.state, ClassRegisterState.waiting);
-      expect((await repository.sentDays(link))['2026-12-15'], ClassRegisterState.waiting);
+      expect((await repository.sent(link))['class-1|2026-12-15'], ClassRegisterState.waiting);
     });
 
     test('a received register can be corrected, and the correction is an update', () async {
@@ -276,7 +276,7 @@ void main() {
       expect(register.state, ClassRegisterState.draft);
       final sent = await repository.send(register);
       expect(sent.success, isTrue);
-      expect(sent.message, contains('whose mark changed'));
+      expect(sent.message, contains('told what changed'));
       final queued = (await db!.pendingMutations(tenantId: teacher.schoolId)).single;
       expect(queued.operation, SyncOperation.update);
       expect(queued.baseVersion, 3);
@@ -307,7 +307,112 @@ void main() {
       register = await repository.open(link, now);
       expect(register.state, ClassRegisterState.draft);
       expect(register.everyoneMarked, isTrue);
-      expect(await repository.sentDays(link), isEmpty);
+      expect(await repository.sent(link), isEmpty);
+    });
+
+    test('a stage calls the registers its head set, morning and afternoon when nobody has', () async {
+      final repository = await classTeacher();
+      final link = (await repository.myClasses()).single;
+      expect(await repository.sessionsFor(link), [RegisterTime.morning, RegisterTime.afternoon]);
+
+      await db!.upsertLocalRecord(
+        tenantId: teacher.schoolId,
+        entityType: ClassRegisterRepository.timesType,
+        entityId: 'primary',
+        serverVersion: 1,
+        payload: {'stage': 'Primary', 'times': 3},
+      );
+      expect(await repository.sessionsFor(link), RegisterTime.values);
+      await db!.upsertLocalRecord(
+        tenantId: teacher.schoolId,
+        entityType: ClassRegisterRepository.timesType,
+        entityId: 'primary',
+        serverVersion: 2,
+        payload: {'stage': 'Primary', 'times': 1},
+      );
+      expect(await repository.sessionsFor(link), [RegisterTime.morning]);
+    });
+
+    test('the register opened first follows the time of day', () async {
+      final repository = await classTeacher();
+      // 9:30 in the morning.
+      expect(repository.likelySession(RegisterTime.values), RegisterTime.morning);
+      final afternoon = ClassRegisterRepository(
+        localDatabase: db!,
+        schoolSession: session,
+        roster: TeacherRoster(
+          database: db!,
+          session: session,
+          students: AdministratorStudentsRepository(localDatabase: db!, schoolSession: session),
+        ),
+        now: () => DateTime(2026, 12, 15, 17, 10),
+      );
+      expect(afternoon.likelySession(RegisterTime.values), RegisterTime.evening);
+      expect(afternoon.likelySession([RegisterTime.morning, RegisterTime.afternoon]), RegisterTime.afternoon);
+      expect(afternoon.likelySession([RegisterTime.morning]), RegisterTime.morning);
+    });
+
+    test('the afternoon register is its own record, and tells only absent pupils\' parents', () async {
+      final repository = await classTeacher();
+      final link = (await repository.myClasses()).single;
+      var register = await repository.open(link, now, RegisterTime.afternoon);
+      expect(register.id, 'class-1|2026-12-15|afternoon');
+      register = await repository.mark(register, 'STU-1', DayMark.absent);
+      register = await repository.markRestPresent(register);
+      final sent = await repository.send(register);
+      expect(sent.success, isTrue);
+      expect(sent.message, 'Register queued. Parents of absent pupils are told when it reaches the school.');
+
+      final queued = (await db!.pendingMutations(tenantId: teacher.schoolId)).single;
+      expect(queued.entityId, 'class-1|2026-12-15|afternoon');
+      expect(queued.payload['id'], 'class-1|2026-12-15|afternoon');
+      // The morning one is still to call.
+      expect((await repository.open(link, now)).state, ClassRegisterState.draft);
+      final due = await repository.dueToday();
+      expect(due.map((item) => item.session), [RegisterTime.morning]);
+    });
+
+    test('the evening register marks only the pupils at extra lessons', () async {
+      final repository = await classTeacher();
+      final link = (await repository.myClasses()).single;
+      var register = await repository.open(link, now, RegisterTime.evening);
+      expect(register.marksEveryone, isFalse);
+      expect(register.readyToSend, isFalse);
+      final refused = await repository.send(register);
+      expect(refused.success, isFalse);
+      expect(refused.message, 'Mark the pupils at extra lessons before sending.');
+
+      register = await repository.mark(register, 'STU-2', DayMark.present);
+      expect(register.readyToSend, isTrue);
+      expect((await repository.send(register)).success, isTrue);
+      final queued = (await db!.pendingMutations(tenantId: teacher.schoolId)).single;
+      expect(queued.payload, {
+        'id': 'class-1|2026-12-15|evening',
+        'entries': [
+          {'studentId': 'STU-2', 'status': 'present'},
+        ],
+      });
+      // Extra lessons are never owed.
+      expect((await repository.dueToday()).map((item) => item.session), [RegisterTime.morning, RegisterTime.afternoon]);
+    });
+
+    test('completion counts the registers called on the days any were called', () async {
+      final repository = await classTeacher();
+      final link = (await repository.myClasses()).single;
+      await repository.send(await repository.markRestPresent(await repository.open(link, now)));
+      final yesterday = await repository.mark(
+        await repository.open(link, DateTime(2026, 12, 14), RegisterTime.afternoon),
+        'STU-1',
+        DayMark.absent,
+      );
+      await repository.send(await repository.markRestPresent(yesterday));
+
+      final completion = await repository.recentCompletion();
+      // Two days with a register, two owed on each, two called.
+      expect(completion.sent, 2);
+      expect(completion.expected, 4);
+      // 3 present out of 4 marked.
+      expect(completion.presentByClass, {'Primary 1': 75});
     });
 
     test('without a school connection nothing is sent', () async {
@@ -357,8 +462,50 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(queued, 1);
-      expect(find.text('Register queued. Parents will be told when it reaches the school.'), findsOneWidget);
-      expect(find.text('Register waiting to be sent'), findsOneWidget);
+      expect(find.text('Register queued. Parents are told when it reaches the school.'), findsOneWidget);
+      expect(find.text('Morning register waiting to be sent'), findsOneWidget);
+    });
+
+    testWidgets('the teacher picks the afternoon register, and the evening one shows extra lessons', (tester) async {
+      tester.view.physicalSize = const Size(412, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late ClassRegisterRepository repository;
+      await tester.runAsync(() async {
+        repository = await classTeacher();
+        await db!.upsertLocalRecord(
+          tenantId: teacher.schoolId,
+          entityType: ClassRegisterRepository.timesType,
+          entityId: 'primary',
+          serverVersion: 1,
+          payload: {'stage': 'Primary', 'times': 3},
+        );
+      });
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: ClassRegisterPage(repository: repository, schoolId: teacher.schoolId)),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+      expect(find.textContaining('Call the register in the morning, afternoon and evening.'), findsOneWidget);
+      expect(find.text('Morning register not sent yet'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('class-register-session-afternoon')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+      expect(find.text('Afternoon register not sent yet'), findsOneWidget);
+      expect(find.byKey(const ValueKey('class-register-rest-present')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('class-register-session-evening')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+      expect(find.textContaining('Extra lessons: mark only the pupils who should be here.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('class-register-rest-present')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('class-register-STU-1-present')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+      expect(find.text('1 pupil marked.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byKey(const ValueKey('class-register-send'))).onPressed, isNotNull);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a teacher who is not a class teacher is told so', (tester) async {

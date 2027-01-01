@@ -16,6 +16,7 @@ class StudentAttendanceDay {
     this.markedAt,
     this.arrivedAt,
     this.leftAt,
+    this.sessions = const {},
   });
 
   static const entityType = 'student_attendance_day';
@@ -39,6 +40,10 @@ class StudentAttendanceDay {
   final DateTime? arrivedAt;
   final DateTime? leftAt;
 
+  /// Each register of the day and how the child was marked in it: `{morning: present, afternoon: absent}`.
+  /// The day's [status] is the first register's mark (or late, if absent and then in school).
+  final Map<String, String> sessions;
+
   bool get countsAsPresent => status == 'present' || status == 'late';
   bool get isAbsent => status == 'absent';
   bool get isLate => status == 'late';
@@ -51,6 +56,23 @@ class StudentAttendanceDay {
         'excused' => 'Excused',
         _ => status,
       };
+
+  static String _markLabel(String mark) => switch (mark) {
+        'present' => 'present',
+        'late' => 'late',
+        'absent' => 'absent',
+        'excused' => 'excused',
+        _ => mark,
+      };
+
+  /// "Morning present · Afternoon absent" when more than one register marked the child, else null.
+  String? get registersLabel {
+    if (sessions.length < 2) return null;
+    return [
+      for (final (time, name) in const [('morning', 'Morning'), ('afternoon', 'Afternoon'), ('evening', 'Evening')])
+        if (sessions[time] != null) '$name ${_markLabel(sessions[time]!)}',
+    ].join(' · ');
+  }
 
   String get sourceLabel => switch (source) {
         'register' => 'Class register',
@@ -73,6 +95,11 @@ class StudentAttendanceDay {
       markedAt: DateTime.tryParse(json['markedAt'] as String? ?? '')?.toLocal(),
       arrivedAt: DateTime.tryParse(json['arrivedAt'] as String? ?? '')?.toLocal(),
       leftAt: DateTime.tryParse(json['leftAt'] as String? ?? '')?.toLocal(),
+      sessions: {
+        if (json['sessions'] is Map)
+          for (final entry in (json['sessions'] as Map).entries)
+            if (entry.key is String && entry.value is String) entry.key as String: entry.value as String,
+      },
     );
   }
 }
@@ -120,6 +147,8 @@ class StudentAttendanceRecord {
     if (day == null) return null;
     if (day.leftAt != null) return 'Left school at ${clockLabel(day.leftAt)}';
     if (day.arrivedAt != null) return '${day.statusLabel} · arrived ${clockLabel(day.arrivedAt)}';
+    final registers = day.registersLabel;
+    if (registers != null) return registers;
     return '${day.statusLabel} today';
   }
 }

@@ -3,9 +3,7 @@ import 'package:schoolos_app/core/database/local_database.dart';
 import 'package:schoolos_app/core/security/payload_cipher.dart';
 import 'package:schoolos_app/core/tenancy/school_session_controller.dart';
 import 'package:schoolos_app/features/administrator/data/administrator_students_repository.dart';
-import 'package:schoolos_app/features/teacher/data/teacher_attendance_repository.dart';
 import 'package:schoolos_app/features/teacher/data/teacher_roster.dart';
-import 'package:schoolos_app/features/teacher/domain/teacher_attendance_models.dart';
 import 'package:schoolos_app/shared/models/school_membership.dart';
 
 import 'core/backend_test_support.dart';
@@ -20,7 +18,6 @@ void main() {
   late LocalDatabase db;
   late SchoolSessionController session;
   late TeacherRoster roster;
-  late TeacherAttendanceRepository attendance;
 
   Future<void> setUpSchool([SchoolMembership who = teacher]) async {
     db = LocalDatabase(cipher: PayloadCipher(secureStorage: MemorySecureStorage()), databasePath: ':memory:');
@@ -34,7 +31,6 @@ void main() {
       session: session,
       students: AdministratorStudentsRepository(localDatabase: db, schoolSession: session),
     );
-    attendance = TeacherAttendanceRepository(localDatabase: db, schoolSession: session, roster: roster);
   }
 
   /// Switches which membership is signed in, on the same school (so records already saved are kept).
@@ -72,54 +68,5 @@ void main() {
     await signInAs(teacher);
     expect((await roster.assignedClasses()).single.className, 'Primary 5');
     expect(db.pendingCount(tenantId: teacher.schoolId), greaterThan(0));
-  });
-
-  test('attendance has one register per assigned class, with the real students in it, all present at the start', () async {
-    await setUpSchool();
-    final snapshot = await attendance.load();
-    expect(snapshot.registers.length, 3);
-    final jss2b = snapshot.registers.firstWhere((r) => r.lesson.className == 'JSS 2B');
-    final real = await roster.studentsIn('JSS 2B');
-    expect(jss2b.entries.length, real.length);
-    expect(jss2b.entries.every((e) => e.status == TeacherAttendanceStatus.present), isTrue);
-    expect(jss2b.entries.map((e) => e.code), containsAll(real.map((s) => s.name)));
-  });
-
-  test('marking a student absent and submitting is saved and queued, and a submitted register is locked', () async {
-    await setUpSchool();
-    final lessonId = (await attendance.load()).registers.first.lesson.id;
-    final entries = (await attendance.load()).registers.first.entries;
-    final result = await attendance.setStatus(lessonId: lessonId, studentId: entries.first.studentId, status: TeacherAttendanceStatus.absent);
-    expect(result.success, isTrue);
-
-    final submitted = await attendance.submit(lessonId: lessonId);
-    expect(submitted.success, isTrue);
-    expect(submitted.register!.submissionState, TeacherAttendanceSubmissionState.submitted);
-    expect(db.pendingCount(tenantId: teacher.schoolId), greaterThan(0));
-
-    final locked = await attendance.setStatus(lessonId: lessonId, studentId: entries.first.studentId, status: TeacherAttendanceStatus.late);
-    expect(locked.success, isFalse);
-    expect(locked.message, contains('locked'));
-  });
-
-  test('a newly assigned class gets a fresh register without touching the others', () async {
-    await setUpSchool();
-    await signInAs(owner);
-    await roster.assign(teacher, const [AssignedClass(className: 'JSS 2A', subject: 'Mathematics'), AssignedClass(className: 'Primary 5', subject: 'English')]);
-    await signInAs(teacher);
-    final lessonId = (await attendance.load()).registers.firstWhere((r) => r.lesson.className == 'JSS 2A').lesson.id;
-    await attendance.setStatus(lessonId: lessonId, studentId: (await roster.studentsIn('JSS 2A')).first.id, status: TeacherAttendanceStatus.late);
-
-    await signInAs(owner);
-    await roster.assign(teacher, const [
-      AssignedClass(className: 'JSS 2A', subject: 'Mathematics'),
-      AssignedClass(className: 'Primary 5', subject: 'English'),
-      AssignedClass(className: 'JSS 2B', subject: 'Mathematics'),
-    ]);
-    await signInAs(teacher);
-    final snapshot = await attendance.load();
-    expect(snapshot.registers.length, 3);
-    final jss2a = snapshot.registers.firstWhere((r) => r.lesson.className == 'JSS 2A');
-    expect(jss2a.entries.any((e) => e.status == TeacherAttendanceStatus.late), isTrue, reason: 'the existing register is kept');
   });
 }

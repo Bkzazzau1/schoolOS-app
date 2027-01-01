@@ -5,7 +5,7 @@ import 'package:schoolos_app/core/tenancy/school_session_controller.dart';
 import 'package:schoolos_app/features/administrator/data/administrator_students_repository.dart';
 import 'package:schoolos_app/features/proprietor/data/owner_staff_profile_repository.dart';
 import 'package:schoolos_app/features/proprietor/domain/owner_staff_profile_models.dart';
-import 'package:schoolos_app/features/teacher/data/teacher_attendance_repository.dart';
+import 'package:schoolos_app/features/teacher/data/class_register_repository.dart';
 import 'package:schoolos_app/features/teacher/data/teacher_performance_repository.dart';
 import 'package:schoolos_app/features/teacher/data/teacher_roster.dart';
 import 'package:schoolos_app/shared/models/school_membership.dart';
@@ -25,7 +25,6 @@ void main() {
   late SchoolSessionController session;
   late TeacherRoster roster;
   late TeacherPerformanceRepository performance;
-  late TeacherAttendanceRepository attendance;
 
   Future<void> setUpSchool(SchoolMembership who) async {
     db = LocalDatabase(cipher: PayloadCipher(secureStorage: MemorySecureStorage()), databasePath: ':memory:');
@@ -40,7 +39,6 @@ void main() {
       students: AdministratorStudentsRepository(localDatabase: db, schoolSession: session),
     );
     performance = TeacherPerformanceRepository(localDatabase: db, schoolSession: session, roster: roster);
-    attendance = TeacherAttendanceRepository(localDatabase: db, schoolSession: session, roster: roster);
   }
 
   tearDown(() => db.close());
@@ -56,20 +54,61 @@ void main() {
     expect(snapshot.overallScore, 0);
   });
 
-  test('attendance completion is a real ratio of real submitted registers, not a fixed number', () async {
+  test('attendance completion counts the class teacher\'s registers, and is left out for other teachers', () async {
     await setUpSchool(mathsTeacher);
-    // One real register per real assigned class (JSS 2A, JSS 2B) exists honestly, none submitted yet.
-    final before = await performance.load();
-    final attendanceMetric = before.metrics.firstWhere((m) => m.label == 'Attendance completion');
-    expect(attendanceMetric.value, 0, reason: 'nothing has really been submitted yet');
+    LocalDatabase.blockDemoSeeds = true;
+    addTearDown(() => LocalDatabase.blockDemoSeeds = false);
+    // Not a class teacher: there is no register to call, so nothing is counted against them.
+    var snapshot = await performance.load();
+    expect(snapshot.metrics.map((m) => m.label), isNot(contains('Attendance completion')));
 
-    // Really submit one of the two real registers.
-    final firstLessonId = (await attendance.load()).registers.first.lesson.id;
-    await attendance.submit(lessonId: firstLessonId);
+    await db.upsertLocalRecord(
+      tenantId: mathsTeacher.schoolId,
+      entityType: 'class_teacher_link',
+      entityId: mathsTeacher.id,
+      serverVersion: 1,
+      payload: {
+        'classes': [
+          {'classId': 'class-jss2a', 'className': 'JSS 2A', 'section': 'Secondary', 'sessionId': 's1', 'session': '2026/2027'},
+        ],
+      },
+    );
+    // The class list the school sends its class teacher.
+    await db.upsertLocalRecord(
+      tenantId: mathsTeacher.schoolId,
+      entityType: TeacherRoster.rosterType,
+      entityId: mathsTeacher.id,
+      serverVersion: 1,
+      payload: {
+        'teacherMembershipId': mathsTeacher.id,
+        'classes': [
+          {
+            'classId': 'class-jss2a',
+            'className': 'JSS 2A',
+            'students': [
+              {'id': 'STU-001', 'name': 'Maryam Abdullahi', 'className': 'JSS 2A', 'status': 'Active'},
+              {'id': 'STU-002', 'name': 'Ibrahim Sani', 'className': 'JSS 2A', 'status': 'Active'},
+            ],
+          },
+        ],
+      },
+    );
+    snapshot = await performance.load();
+    final none = snapshot.metrics.firstWhere((m) => m.label == 'Attendance completion');
+    expect(none.value, 0);
+    expect(none.note, 'No register called in the last 14 days');
 
-    final after = await performance.load();
-    final updated = after.metrics.firstWhere((m) => m.label == 'Attendance completion');
-    expect(updated.value, 50, reason: '1 of 2 real registers really submitted');
+    // The morning register called today; the afternoon one (the stage calls two) not yet.
+    final registers = ClassRegisterRepository(localDatabase: db, schoolSession: session, roster: roster);
+    final link = (await registers.myClasses()).single;
+    final morning = await registers.markRestPresent(await registers.open(link, registers.today));
+    final sent = await registers.send(morning);
+    expect(sent.success, isTrue, reason: sent.message);
+
+    snapshot = await performance.load();
+    final metric = snapshot.metrics.firstWhere((m) => m.label == 'Attendance completion');
+    expect(metric.value, 50, reason: '1 of the 2 registers of the day called');
+    expect((await registers.recentCompletion()).presentByClass, {'JSS 2A': 100});
   });
 
   test('a real linked staff profile supplies a real development log from real leadership reviews', () async {

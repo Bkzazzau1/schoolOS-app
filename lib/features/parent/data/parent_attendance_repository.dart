@@ -111,7 +111,7 @@ class ParentAttendanceRepository {
             childName: child.name,
             checkIn: arrived,
             checkOut: day.leftAt == null ? '—' : clockLabel(day.leftAt),
-            gate: day.sourceLabel,
+            gate: day.registersLabel ?? day.sourceLabel,
             captureMethod: day.markedBy.isEmpty ? clockLabel(day.markedAt) : day.markedBy,
             status: day.statusLabel,
           ),

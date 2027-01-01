@@ -31,7 +31,6 @@ import '../data/teacher_ai_repository.dart';
 import '../data/teacher_roster.dart';
 import '../data/teacher_assignment_repository.dart';
 import '../data/teacher_assessment_repository.dart';
-import '../data/teacher_attendance_repository.dart';
 import '../data/teacher_cbt_paper_bridge.dart';
 import '../data/teacher_cbt_repository.dart';
 import '../data/class_register_repository.dart';
@@ -54,9 +53,11 @@ import '../domain/teacher_profile_models.dart';
 import 'teacher_ai_page.dart';
 import 'teacher_assignments_page.dart';
 import 'teacher_assessments_page.dart';
+import '../../attendance/data/attendance_api.dart';
+import '../../attendance/presentation/attendance_overview_page.dart';
+import '../../attendance/presentation/attendance_today_card.dart';
 import 'class_register_page.dart';
 import 'teacher_class_teacher_page.dart';
-import 'teacher_attendance_page.dart';
 import 'teacher_cbt_page.dart';
 import 'teacher_classes_page.dart';
 import 'teacher_dashboard_page.dart';
@@ -98,10 +99,12 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
   int _pendingSyncCount = 0;
   TeacherProfileSnapshotData? _identity;
 
+  /// Whether this teacher heads a stage (a Head Teacher), so their dashboard shows the stage's attendance.
+  bool _headsStage = false;
+
   late final TeacherTimetableRepository _timetable;
   late final TeacherClassesRepository _classes;
   late final TeacherRoster _roster;
-  late final TeacherAttendanceRepository _attendance;
   late final TeacherLessonPlanRepository _lessonPlans;
   late final TeacherWeeklyLearningRepository _weeklyLearning;
   late final TeacherSyllabusRepository _syllabus;
@@ -134,7 +137,6 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
     );
     _timetable = TeacherTimetableRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, roster: _roster);
     _classes = TeacherClassesRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, roster: _roster);
-    _attendance = TeacherAttendanceRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, roster: _roster);
     _lessonPlans = TeacherLessonPlanRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, roster: _roster);
     _weeklyLearning = TeacherWeeklyLearningRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession);
     _syllabus = TeacherSyllabusRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, roster: _roster);
@@ -159,6 +161,12 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
     _dashboard = TeacherDashboardRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, roster: _roster);
     _refreshPendingCount();
     _loadIdentity();
+    _loadJobRoles();
+  }
+
+  Future<void> _loadJobRoles() async {
+    final roles = await MyDutiesRepository(database: widget.localDatabase, membership: widget.membership).activeJobRoles();
+    if (mounted && roles.contains('sectionHead')) setState(() => _headsStage = true);
   }
 
   Future<void> _loadIdentity() async {
@@ -167,6 +175,8 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
   }
 
   void _select(String key) {
+    // "Take attendance" from anywhere opens the register (there is no per-lesson attendance now).
+    if (key == 'attendance') key = 'class-register';
     if (!_navigation.any((item) => item.key == key)) return;
     setState(() => _activeKey = key);
   }
@@ -234,10 +244,9 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
   }
 
   Widget _content() => switch (_activeKey) {
-        'dashboard' => TeacherDashboardPage(schoolName: widget.membership.schoolName, repository: _dashboard, onNavigate: _select),
+        'dashboard' => _dashboardPage(),
         'timetable' => TeacherTimetablePage(repository: _timetable, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'classes' => TeacherClassesPage(schoolName: widget.membership.schoolName, repository: _classes, onNavigate: _select),
-        'attendance' => TeacherAttendancePage(repository: _attendance, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'class-register' => ClassRegisterPage(
             repository: _classRegister,
             schoolId: widget.membership.schoolId,
@@ -285,8 +294,26 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
             onCommunityChanged: _refreshPendingCount,
           ),
         'my-duties' => MyDutiesPage(membership: widget.membership, repository: MyDutiesRepository(database: widget.localDatabase, membership: widget.membership)),
-        _ => TeacherDashboardPage(schoolName: widget.membership.schoolName, repository: _dashboard, onNavigate: _select),
+        _ => _dashboardPage(),
       };
+
+  Widget _dashboardPage() => TeacherDashboardPage(
+        schoolName: widget.membership.schoolName,
+        repository: _dashboard,
+        onNavigate: _select,
+        attendanceToday: _headsStage
+            ? AttendanceTodayCard(
+                membership: widget.membership,
+                api: AttendanceScope.maybeOf(context),
+                onOpen: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('Attendance')),
+                    body: AttendanceOverviewPage(membership: widget.membership, api: AttendanceScope.maybeOf(context)),
+                  ),
+                )),
+              )
+            : null,
+      );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -504,8 +531,7 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
         'dashboard' => Icons.dashboard_rounded,
         'timetable' => Icons.calendar_month_outlined,
         'classes' => Icons.class_outlined,
-        'attendance' => Icons.fact_check_outlined,
-        'class-register' => Icons.how_to_reg_outlined,
+        'class-register' => Icons.fact_check_outlined,
         'lesson-plans' => Icons.description_outlined,
         'weekly-progress' => Icons.update_rounded,
         'syllabus' => Icons.menu_book_outlined,

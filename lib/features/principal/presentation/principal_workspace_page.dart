@@ -13,7 +13,6 @@ import '../../../core/database/local_database.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../administrator/data/administrator_academics_repository.dart';
-import '../../administrator/data/administrator_attendance_repository.dart';
 import '../../administrator/data/administrator_students_repository.dart';
 import '../../administrator/presentation/administrator_workspace_page.dart';
 import '../../alumni/data/alumni_server_api.dart';
@@ -54,7 +53,9 @@ import 'principal_academics_page.dart';
 import 'principal_ai_page.dart';
 import 'principal_approvals_page.dart';
 import 'principal_assignments_page.dart';
-import 'principal_attendance_page.dart';
+import '../../attendance/data/attendance_api.dart';
+import '../../attendance/presentation/attendance_overview_page.dart';
+import '../../attendance/presentation/attendance_today_card.dart';
 import 'principal_class_teachers_page.dart';
 import 'principal_communication_page.dart';
 import 'principal_dashboard_page.dart';
@@ -128,7 +129,6 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
       localDatabase: widget.localDatabase,
       schoolSession: widget.schoolSession,
       students: AdministratorStudentsRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession),
-      attendance: AdministratorAttendanceRepository(localDatabase: widget.localDatabase, schoolSession: widget.schoolSession),
     );
     _academics = PrincipalAcademicsRepository(
       localDatabase: widget.localDatabase,
@@ -224,14 +224,24 @@ class _PrincipalWorkspacePageState extends State<PrincipalWorkspacePage> with Sy
   }
 
   Widget _content() => switch (_activeKey) {
-        'dashboard' => PrincipalDashboardPage(schoolName: widget.membership.schoolName, repository: _dashboard, onActionRequested: _select),
+        'dashboard' => PrincipalDashboardPage(
+            schoolName: widget.membership.schoolName,
+            repository: _dashboard,
+            onActionRequested: _select,
+            attendanceToday: AttendanceTodayCard(
+              membership: widget.membership,
+              api: AttendanceScope.maybeOf(context),
+              onOpen: () => _select('attendance'),
+            ),
+          ),
         'teachers' => PrincipalTeachersPage(repository: _teachers, onActionRequested: _select, onQueuedForSync: _refreshPendingCount),
         'staff-profiles' => OwnerStaffProfilesPage(repository: OwnerStaffProfileRepository(database: widget.localDatabase, session: widget.schoolSession), proposals: StaffProposalRepository(remote: StaffServerScope.maybeOf(context), database: widget.localDatabase, session: widget.schoolSession), payrollBatches: PayrollBatchRepository(confirm: ServerConfirmScope.maybeOf(context), database: widget.localDatabase, session: widget.schoolSession), onChanged: _refreshPendingCount),
         'assignments' => PrincipalAssignmentsPage(repository: _assignments, onNavigate: _select, onMutationQueued: _refreshPendingCount),
         'class-teachers' => PrincipalClassTeachersPage(repository: _classTeachers, onMutationQueued: _refreshPendingCount),
         'academics' => PrincipalAcademicsPage(repository: _academics, classes: _academicClasses, onNavigate: _select),
         'students' => PrincipalStudentsPage(repository: _students, onNavigate: _select, onMutationQueued: _refreshPendingCount),
-        'attendance' => PrincipalAttendancePage(repository: _attendance, onNavigate: _select, onMutationQueued: _refreshPendingCount),
+        // Secondary's class registers, read-only, and how many a day Secondary calls.
+        'attendance' => AttendanceOverviewPage(membership: widget.membership, api: AttendanceScope.maybeOf(context)),
         'fingerprint' => FingerprintPage(membership: widget.membership, localDatabase: widget.localDatabase, schoolSession: widget.schoolSession, onMutationQueued: _refreshPendingCount),
         'approvals' => PrincipalApprovalsPage(repository: _approvals, onNavigate: _select, onMutationQueued: _refreshPendingCount, membership: widget.membership),
         'results' => PrincipalResultsPage(repository: _results, onNavigate: _select, onMutationQueued: _refreshPendingCount),

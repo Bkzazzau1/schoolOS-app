@@ -16,6 +16,8 @@ import '../../transferverify/presentation/bad_debt_classification_page.dart';
 import 'owner_access_page.dart';
 import '../../papers/data/papers_api.dart';
 import '../../papers/presentation/question_papers_page.dart';
+import '../../attendance/data/attendance_api.dart';
+import '../../attendance/presentation/attendance_overview_page.dart';
 import '../../plan_signing/data/plan_signing_api.dart';
 import '../../plan_signing/presentation/plans_to_sign_page.dart';
 import '../../print/data/print_repository.dart';
@@ -148,6 +150,7 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
     _OwnerNavItem('printing', 'SkulGen Print', Icons.print_outlined),
     _OwnerNavItem('question-papers', 'Question Papers', Icons.article_outlined),
     _OwnerNavItem('lesson-plans', 'Lesson Plans', Icons.draw_outlined),
+    _OwnerNavItem('attendance', 'Attendance', Icons.fact_check_outlined),
     _OwnerNavItem('school-life', 'School Life', Icons.celebration_outlined),
     _OwnerNavItem('fingerprint', 'Fingerprint Reader', Icons.fingerprint_rounded),
     _OwnerNavItem('access', 'Access & Activities', Icons.admin_panel_settings_outlined),
@@ -815,6 +818,8 @@ class _ProprietorWorkspacePageState extends State<ProprietorWorkspacePage> with 
           : OwnerAccessPage(controller: _ownerAccess()!),
       'question-papers' => QuestionPapersPage(membership: widget.membership, api: PapersScope.maybeOf(context)),
       'lesson-plans' => PlansToSignPage(membership: widget.membership, api: PlanSigningScope.maybeOf(context)),
+      // Every stage's class registers, read-only, and how many a day each stage calls.
+      'attendance' => AttendanceOverviewPage(membership: widget.membership, api: AttendanceScope.maybeOf(context)),
       'fingerprint' => FingerprintPage(
           membership: widget.membership,
           localDatabase: widget.localDatabase,

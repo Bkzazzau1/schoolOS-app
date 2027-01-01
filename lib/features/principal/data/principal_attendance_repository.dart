@@ -3,9 +3,7 @@ import '../../../core/sync/sync_mutation.dart';
 import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../administrator/data/administrator_attendance_desk.dart';
-import '../../administrator/data/administrator_attendance_repository.dart';
 import '../../administrator/data/administrator_students_repository.dart';
-import '../../administrator/domain/administrator_attendance_models.dart';
 import '../../administrator/domain/administrator_students_models.dart';
 import '../../events/data/event_repository.dart' show holidayNameOn;
 import '../domain/principal_attendance_models.dart';
@@ -107,21 +105,19 @@ class PrincipalAttendanceRepository {
     required LocalDatabase localDatabase,
     required SchoolSessionController schoolSession,
     required AdministratorStudentsRepository students,
-    required AdministratorAttendanceRepository attendance,
   })  : _localDatabase = localDatabase,
         _schoolSession = schoolSession,
-        _students = students,
-        _attendance = attendance;
+        _students = students;
 
   static const scannerEntityType = 'principal_biometric_scanner';
   static const _scannerType = scannerEntityType;
   static const _eventType = 'principal_biometric_attendance_event';
   static const _subjectAttendanceType = 'teacher_lesson_attendance_register';
+  static const _registerType = 'class_day_register';
 
   final LocalDatabase _localDatabase;
   final SchoolSessionController _schoolSession;
   final AdministratorStudentsRepository _students;
-  final AdministratorAttendanceRepository _attendance;
 
   PrincipalAttendancePermissions permissionsFor(SchoolMembership membership) =>
       PrincipalAttendancePermissions(
@@ -131,70 +127,71 @@ class PrincipalAttendanceRepository {
         canManagePrimary: false,
       );
 
-  static String _key(String name) => name.trim().toLowerCase();
-
-  /// Today's real Secondary gate/daily presence, grouped by class. It is not
-  /// evidence that a learner attended a specific subject period.
+  /// Today's Secondary attendance, class by class, from the class teachers' morning registers (the
+  /// school's one attendance, `class_day_register`, which the school sends its leadership). A class whose
+  /// register has not been called yet today is shown as not taken, never as everyone absent.
   Future<List<PrincipalClassAttendance>> _classAttendance() async {
-    final register = (await _students.load()).students.where(
+    final membership = _schoolSession.requireActiveMembership();
+    final pupils = (await _students.load()).students.where(
       (student) =>
           student.status != AdministratorStudentStatus.transferredOut &&
           sectionOfClass(student.className) == 'Secondary',
-    ).toList();
-    final events = (await _attendance.load(students: register)).events;
-
-    final presentNames = {
-      for (final event in events)
-        if (!event.isUnknown && event.countsAsPresent) _key(event.student),
-    };
-    final lateNames = {
-      for (final event in events)
-        if (!event.isUnknown &&
-            event.status == AdministratorAttendanceEventStatus.late)
-          _key(event.student),
-    };
-    final excusedNames = {
-      for (final event in events)
-        if (!event.isUnknown &&
-            event.status == AdministratorAttendanceEventStatus.excused)
-          _key(event.student),
-    };
-
-    final byClass = <String, List<AdministratorStudentRecord>>{};
-    for (final student in register) {
-      byClass.putIfAbsent(student.className, () => []).add(student);
+    );
+    final pupilsByClass = <String, int>{};
+    for (final student in pupils) {
+      pupilsByClass.update(student.className, (n) => n + 1, ifAbsent: () => 1);
     }
 
+    final now = DateTime.now();
+    final today =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final counts = <String, Map<String, int>>{};
+    for (final record in await _localDatabase.getLocalRecords(tenantId: membership.schoolId, entityType: _registerType)) {
+      final payload = record.payload;
+      final section = payload['section'] as String? ?? sectionOfClass(payload['className'] as String? ?? '');
+      if (payload['date'] != today || (payload['session'] ?? 'morning') != 'morning' || section != 'Secondary') continue;
+      final raw = payload['counts'];
+      if (raw is! Map) continue;
+      counts[payload['className'] as String? ?? ''] = {
+        for (final key in const ['present', 'late', 'absent', 'excused']) key: (raw[key] as num?)?.toInt() ?? 0,
+      };
+    }
+
+    final names = {...pupilsByClass.keys, ...counts.keys}..remove('');
     return [
-      for (final className in byClass.keys.toList()..sort())
+      for (final className in names.toList()..sort())
         () {
-          final rows = byClass[className]!;
-          final total = rows.length;
-          final present = rows
-              .where((student) => presentNames.contains(_key(student.name)))
-              .length;
-          final late = rows
-              .where((student) => lateNames.contains(_key(student.name)))
-              .length;
-          final excused = rows
-              .where((student) => excusedNames.contains(_key(student.name)))
-              .length;
-          final absent = total - present - excused;
+          final marks = counts[className];
+          if (marks == null) {
+            return PrincipalClassAttendance(
+              className: className,
+              total: pupilsByClass[className] ?? 0,
+              present: 0,
+              absent: 0,
+              late: 0,
+              excused: 0,
+              rate: 0,
+              trend: 0,
+              status: PrincipalAttendanceHealth.watch,
+              taken: false,
+            );
+          }
+          final present = marks['present']! + marks['late']!;
+          final marked = present + marks['absent']! + marks['excused']!;
+          final total = marked > (pupilsByClass[className] ?? 0) ? marked : pupilsByClass[className]!;
           final rate = total == 0 ? 0 : (present * 100 / total).round();
           return PrincipalClassAttendance(
             className: className,
             total: total,
             present: present,
-            absent: absent,
-            late: late,
-            excused: excused,
+            absent: marks['absent']!,
+            late: marks['late']!,
+            excused: marks['excused']!,
             rate: rate,
             trend: 0,
             status: rate >= 95
                 ? PrincipalAttendanceHealth.strong
-                : (rate >= 85
-                    ? PrincipalAttendanceHealth.watch
-                    : PrincipalAttendanceHealth.needsAttention),
+                : (rate >= 85 ? PrincipalAttendanceHealth.watch : PrincipalAttendanceHealth.needsAttention),
           );
         }(),
     ];

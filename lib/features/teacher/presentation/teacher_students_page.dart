@@ -607,11 +607,6 @@ class _SelectedStudentCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               OutlinedButton(
-                onPressed: () => onNavigate('attendance'),
-                child: const Text('Attendance history'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
                 onPressed: () => onNavigate('messages'),
                 child: const Text('Contact channel'),
               ),
@@ -776,7 +771,7 @@ class _TeacherStudentProfileSheet extends StatelessWidget {
                 child: const Text('Assessments'),
               ),
               OutlinedButton(
-                onPressed: () => onNavigate('attendance'),
+                onPressed: () => onNavigate('class-register'),
                 child: const Text('Attendance'),
               ),
               OutlinedButton(

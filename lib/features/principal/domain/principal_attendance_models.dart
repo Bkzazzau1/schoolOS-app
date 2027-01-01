@@ -73,6 +73,7 @@ class PrincipalClassAttendance {
     required this.rate,
     required this.trend,
     required this.status,
+    this.taken = true,
   });
 
   final String className;
@@ -85,6 +86,9 @@ class PrincipalClassAttendance {
   final double trend;
   final PrincipalAttendanceHealth status;
 
+  /// Whether the class teacher has called today's morning register. Until then the counts are all 0.
+  final bool taken;
+
   Map<String, Object?> toJson() => {
         'className': className,
         'total': total,
@@ -95,6 +99,7 @@ class PrincipalClassAttendance {
         'rate': rate,
         'trend': trend,
         'status': status.label,
+        'taken': taken,
       };
 
   factory PrincipalClassAttendance.fromJson(Map<String, Object?> json) => PrincipalClassAttendance(
@@ -107,6 +112,7 @@ class PrincipalClassAttendance {
         rate: json['rate']! as int,
         trend: (json['trend']! as num).toDouble(),
         status: PrincipalAttendanceHealthLabel.fromLabel(json['status']! as String),
+        taken: json['taken'] as bool? ?? true,
       );
 }
 

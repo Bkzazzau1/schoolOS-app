@@ -480,10 +480,6 @@ class _Header extends StatelessWidget {
                 onPressed: () => onNavigate('syllabus'),
                 child: const Text('Syllabus'),
               ),
-              OutlinedButton(
-                onPressed: () => onNavigate('attendance'),
-                child: const Text('Attendance'),
-              ),
             ],
           ),
         ],

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/models/school_membership.dart';
+import '../../attendance/data/attendance_api.dart';
+import '../../attendance/presentation/attendance_overview_page.dart';
 import '../../bankconnect/presentation/collections_hub_page.dart';
 import '../../mandates/presentation/mandates_hub_page.dart';
 import '../../papers/presentation/paper_review_tile.dart';
@@ -46,7 +48,9 @@ class _MyDutiesPageState extends State<MyDutiesPage> {
         final hasPrint = holdsPrintDuty(duties);
         final hasPapers = reviewsPapers(widget.membership, duties: duties, jobRoles: jobRoles);
         final hasPlans = signsLessonPlans(widget.membership, duties: duties, jobRoles: jobRoles);
-        if (!hasMandates && !hasCollections && !hasPrint && !hasPapers && !hasPlans) {
+        // A section head (Head Teacher of a stage) sees their stage's registers and decides how many a day.
+        final headsStage = jobRoles.contains('sectionHead');
+        if (!hasMandates && !hasCollections && !hasPrint && !hasPapers && !hasPlans && !headsStage) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -124,6 +128,22 @@ class _MyDutiesPageState extends State<MyDutiesPage> {
                 title: 'Lesson plans to sign',
                 subtitle: 'Read the lesson plans teachers send, then sign them or return them with what to change.',
                 onTap: () => openPlansToSign(context, widget.membership),
+              ),
+            if (headsStage)
+              _DutyHubTile(
+                key: const Key('attendance-tile'),
+                icon: Icons.fact_check_outlined,
+                title: 'Attendance',
+                subtitle: 'How many pupils came to school, class by class, and how many registers a day your stage calls.',
+                onTap: () {
+                  final api = AttendanceScope.maybeOf(context);
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('Attendance')),
+                      body: AttendanceOverviewPage(membership: widget.membership, api: api),
+                    ),
+                  ));
+                },
               ),
           ],
         );

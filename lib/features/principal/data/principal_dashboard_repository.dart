@@ -87,10 +87,18 @@ class PrincipalDashboardRepository {
 
   Future<(String, String)> _studentAttendanceKpi() async {
     final classes = (await _attendance.load()).classes;
-    final total = classes.fold<int>(0, (sum, row) => sum + row.total);
-    if (total == 0) return ('Not recorded', 'No Secondary students on record');
-    final present = classes.fold<int>(0, (sum, row) => sum + row.present);
-    return ('${(present * 100 / total).round()}%', '$present of $total');
+    if (classes.fold<int>(0, (sum, row) => sum + row.total) == 0) {
+      return ('Not recorded', 'No Secondary students on record');
+    }
+    // Only the classes whose morning register has been called today.
+    final called = classes.where((row) => row.taken).toList();
+    if (called.isEmpty) return ('Not called', 'No morning register called yet today');
+    final total = called.fold<int>(0, (sum, row) => sum + row.total);
+    final present = called.fold<int>(0, (sum, row) => sum + row.present);
+    return (
+      total == 0 ? '0%' : '${(present * 100 / total).round()}%',
+      '$present of $total, ${called.length} of ${classes.length} classes called',
+    );
   }
 
   Future<(String, String)> _teacherAttendanceKpi() async {

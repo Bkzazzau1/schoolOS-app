@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:schoolos_app/core/database/local_database.dart';
 import 'package:schoolos_app/core/security/payload_cipher.dart';
 import 'package:schoolos_app/core/tenancy/school_session_controller.dart';
-import 'package:schoolos_app/features/administrator/data/administrator_attendance_repository.dart';
 import 'package:schoolos_app/features/administrator/data/administrator_students_repository.dart';
 import 'package:schoolos_app/features/principal/data/principal_academics_demo_data.dart';
 import 'package:schoolos_app/features/principal/data/principal_academics_repository.dart';
@@ -68,7 +67,6 @@ void main() {
       localDatabase: database,
       schoolSession: session,
       students: students,
-      attendance: AdministratorAttendanceRepository(localDatabase: database, schoolSession: session),
     );
     principalAcademics = PrincipalAcademicsRepository(
       localDatabase: database,

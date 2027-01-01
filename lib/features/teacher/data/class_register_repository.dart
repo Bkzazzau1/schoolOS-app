@@ -13,8 +13,10 @@ class ClassRegisterResult {
   final ClassRegister? register;
 }
 
-/// The class teacher's daily register: one mark per pupil per day, which the school turns into
-/// each pupil's school day and a message to their parents (`apps/class_register`).
+/// The class teacher's registers: the school's one pupil attendance (`apps/class_register`,
+/// docs/contracts/attendance-register.md). A class's stage calls one, two or three a day (morning,
+/// afternoon, evening), as its head decides; each mark becomes part of the pupil's school day and,
+/// where it matters, a message to their parents.
 ///
 /// Marking happens on this phone first as a draft nobody else sees. Only "Send register"
 /// queues it for the school, so parents are never told about a half-finished register.
@@ -30,6 +32,9 @@ class ClassRegisterRepository {
         _now = now ?? DateTime.now;
 
   static const registerType = 'class_day_register';
+
+  /// How many registers a day each stage calls, made by the school (id: the stage in lower case).
+  static const timesType = 'register_times';
 
   /// Kept only on this phone (an underscore type is never synced).
   static const draftType = '_class_day_register_draft';
@@ -71,12 +76,35 @@ class ClassRegisterRepository {
     ]..sort((a, b) => a.className.compareTo(b.className));
   }
 
-  /// This class's register for [day]: the draft being marked here, else what was sent, else a
-  /// fresh register with every pupil unmarked.
-  Future<ClassRegister> open(MyClassTeacherLink link, DateTime day) async {
+  /// The registers this class's stage calls each day, morning first.
+  Future<List<RegisterTime>> sessionsFor(MyClassTeacherLink link) async {
+    final membership = _requireTeacher();
+    final record = await _localDatabase.getLocalRecord(
+      tenantId: membership.schoolId,
+      entityType: timesType,
+      entityId: link.section.trim().toLowerCase(),
+    );
+    final times = record?.payload['times'];
+    return RegisterTime.forTimes(times is int ? times : defaultRegisterTimes);
+  }
+
+  /// The register to open first, among those a stage calls: the latest one whose time has come
+  /// (the afternoon from noon, the evening from four).
+  RegisterTime likelySession(List<RegisterTime> sessions) {
+    final hour = _now().hour;
+    final wanted = hour >= 16 ? RegisterTime.evening : (hour >= 12 ? RegisterTime.afternoon : RegisterTime.morning);
+    for (final time in RegisterTime.values.reversed) {
+      if (time.index <= wanted.index && sessions.contains(time)) return time;
+    }
+    return sessions.isEmpty ? RegisterTime.morning : sessions.first;
+  }
+
+  /// This class's register for [day] and [session]: the draft being marked here, else what was sent,
+  /// else a fresh register with every pupil unmarked.
+  Future<ClassRegister> open(MyClassTeacherLink link, DateTime day, [RegisterTime session = RegisterTime.morning]) async {
     final membership = _requireTeacher();
     final date = isoDay(day);
-    final id = registerIdFor(link.classId, date);
+    final id = registerIdFor(link.classId, date, session);
     final draft = await _localDatabase.getLocalRecord(tenantId: membership.schoolId, entityType: draftType, entityId: id);
     final sent = await _localDatabase.getLocalRecord(tenantId: membership.schoolId, entityType: registerType, entityId: id);
 
@@ -102,24 +130,84 @@ class ClassRegisterRepository {
       classId: link.classId,
       className: link.className,
       date: date,
+      session: session,
       entries: entries,
       state: state,
       submittedAt: submittedAt,
     );
   }
 
-  /// What was last sent for each of the allowed days, so the screen can show which days still
-  /// need their register.
-  Future<Map<String, ClassRegisterState>> sentDays(MyClassTeacherLink link) async {
+  /// Where each register of the allowed days stands, by register id, for those sent from here or
+  /// received by the school: so the screen can show which still need calling.
+  Future<Map<String, ClassRegisterState>> sent(MyClassTeacherLink link) async {
     final membership = _requireTeacher();
     final result = <String, ClassRegisterState>{};
     for (final day in allowedDays) {
-      final id = registerIdFor(link.classId, isoDay(day));
-      final sent = await _localDatabase.getLocalRecord(tenantId: membership.schoolId, entityType: registerType, entityId: id);
-      final state = _stateOf(sent);
-      if (state != null) result[isoDay(day)] = state;
+      for (final session in RegisterTime.values) {
+        final id = registerIdFor(link.classId, isoDay(day), session);
+        final record = await _localDatabase.getLocalRecord(tenantId: membership.schoolId, entityType: registerType, entityId: id);
+        final state = _stateOf(record);
+        if (state != null) result[id] = state;
+      }
     }
     return result;
+  }
+
+  /// Today's registers not sent yet, class by class (the evening one is for extra lessons, so it is never
+  /// owed). Nothing on a Saturday or Sunday.
+  Future<List<({MyClassTeacherLink link, RegisterTime session})>> dueToday() async {
+    if (today.weekday > DateTime.friday) return const [];
+    final due = <({MyClassTeacherLink link, RegisterTime session})>[];
+    for (final link in await myClasses()) {
+      final sentHere = await sent(link);
+      for (final session in await sessionsFor(link)) {
+        if (session == RegisterTime.evening) continue;
+        if (!sentHere.containsKey(registerIdFor(link.classId, isoDay(today), session))) {
+          due.add((link: link, session: session));
+        }
+      }
+    }
+    return due;
+  }
+
+  /// How this teacher kept their registers over the last [days] days: on each day they called any of a
+  /// class's registers, how many of the morning and afternoon ones they called; and, class by class, how
+  /// many of those marked were present (or late).
+  Future<({int sent, int expected, Map<String, int> presentByClass})> recentCompletion({int days = 14}) async {
+    final membership = _requireTeacher();
+    var sentCount = 0;
+    var expected = 0;
+    final presentByClass = <String, int>{};
+    for (final link in await myClasses()) {
+      final owed = (await sessionsFor(link)).where((session) => session != RegisterTime.evening).toList();
+      var present = 0;
+      var counted = 0;
+      for (var back = 0; back < days; back++) {
+        final date = isoDay(DateTime(today.year, today.month, today.day - back));
+        var called = 0;
+        for (final session in owed) {
+          final record = await _localDatabase.getLocalRecord(
+            tenantId: membership.schoolId,
+            entityType: registerType,
+            entityId: registerIdFor(link.classId, date, session),
+          );
+          if (_stateOf(record) == null) continue;
+          called++;
+          final counts = record!.payload['counts'];
+          if (counts is Map) {
+            int n(String key) => (counts[key] as num?)?.toInt() ?? 0;
+            present += n('present') + n('late');
+            counted += n('present') + n('late') + n('absent');
+          }
+        }
+        if (called > 0) {
+          sentCount += called;
+          expected += owed.length;
+        }
+      }
+      if (counted > 0) presentByClass[link.className] = (present * 100 / counted).round();
+    }
+    return (sent: sentCount, expected: expected, presentByClass: presentByClass);
   }
 
   /// Waiting while this phone still has it to send, received once the school has it, and null
@@ -180,7 +268,10 @@ class ClassRegisterRepository {
     if (register.entries.isEmpty) {
       return const ClassRegisterResult(success: false, message: 'There are no pupils in this class to mark.');
     }
-    if (!register.everyoneMarked) {
+    if (!register.marksEveryone && register.marked == 0) {
+      return const ClassRegisterResult(success: false, message: 'Mark the pupils at extra lessons before sending.');
+    }
+    if (register.marksEveryone && !register.everyoneMarked) {
       final left = register.unmarked;
       return ClassRegisterResult(
         success: false,
@@ -221,8 +312,10 @@ class ClassRegisterRepository {
     return ClassRegisterResult(
       success: true,
       message: correcting
-          ? 'Changes queued. Parents of pupils whose mark changed will be told when it reaches the school.'
-          : 'Register queued. Parents will be told when it reaches the school.',
+          ? 'Changes queued. Parents are told what changed when it reaches the school.'
+          : register.session == RegisterTime.morning
+              ? 'Register queued. Parents are told when it reaches the school.'
+              : 'Register queued. Parents of absent pupils are told when it reaches the school.',
       register: sending,
     );
   }

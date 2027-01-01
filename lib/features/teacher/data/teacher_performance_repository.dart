@@ -3,11 +3,10 @@ import '../../../core/tenancy/school_session_controller.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../proprietor/data/owner_staff_profile_repository.dart';
 import '../../proprietor/domain/owner_staff_profile_models.dart';
-import '../domain/teacher_attendance_models.dart';
 import '../domain/teacher_lesson_plan_models.dart';
 import '../domain/teacher_performance_models.dart';
 import 'teacher_assessment_repository.dart';
-import 'teacher_attendance_repository.dart';
+import 'class_register_repository.dart';
 import 'teacher_lesson_plan_repository.dart';
 import 'teacher_roster.dart';
 import 'teacher_syllabus_repository.dart';
@@ -72,7 +71,7 @@ class TeacherPerformanceRepository implements TeacherPerformanceDataSource {
   })  : _localDatabase = localDatabase,
         _schoolSession = schoolSession,
         _roster = roster,
-        _attendance = TeacherAttendanceRepository(
+        _register = ClassRegisterRepository(
           localDatabase: localDatabase,
           schoolSession: schoolSession,
           roster: roster,
@@ -98,7 +97,7 @@ class TeacherPerformanceRepository implements TeacherPerformanceDataSource {
   final LocalDatabase _localDatabase;
   final SchoolSessionController _schoolSession;
   final TeacherRoster _roster;
-  final TeacherAttendanceRepository _attendance;
+  final ClassRegisterRepository _register;
   final TeacherAssessmentRepository _assessments;
   final TeacherLessonPlanRepository _lessonPlans;
   final TeacherSyllabusRepository _syllabus;
@@ -130,14 +129,15 @@ class TeacherPerformanceRepository implements TeacherPerformanceDataSource {
 
     final assignedNames = {for (final c in await _roster.assignedClasses(membership)) c.className};
 
-    final attendanceSnapshot = await _attendance.load();
-    final registers = attendanceSnapshot.registers;
-    final submittedRegisters = registers
-        .where((r) => r.submissionState != TeacherAttendanceSubmissionState.draft)
-        .length;
+    // Attendance is the class teacher's register; a teacher who is not a class teacher calls none,
+    // so it is left out of their numbers rather than counted as nothing done.
+    final classTeacher = membership.role == SchoolRole.teacher && (await _register.myClasses()).isNotEmpty;
+    final completion = classTeacher
+        ? await _register.recentCompletion()
+        : (sent: 0, expected: 0, presentByClass: const <String, int>{});
     final attendanceCompletion =
-        registers.isEmpty ? 0 : (submittedRegisters * 100 / registers.length).round();
-    final attendanceByClass = {for (final r in registers) r.lesson.className: r.presentPercent};
+        completion.expected == 0 ? 0 : (completion.sent * 100 / completion.expected).round();
+    final attendanceByClass = completion.presentByClass;
 
     final lessonPlanSnapshot = await _lessonPlans.load();
     final relevantPlans =
@@ -175,12 +175,16 @@ class TeacherPerformanceRepository implements TeacherPerformanceDataSource {
             .round();
 
     final metrics = [
-      TeacherPerformanceMetric(
-        label: 'Attendance completion',
-        value: attendanceCompletion,
-        target: 95,
-        note: '$submittedRegisters of ${registers.length} registers submitted',
-      ),
+      if (classTeacher)
+        TeacherPerformanceMetric(
+          label: 'Attendance completion',
+          value: attendanceCompletion,
+          target: 95,
+          note: completion.expected == 0
+              ? 'No register called in the last 14 days'
+              : '${completion.sent} of ${completion.expected} morning and afternoon registers called, '
+                  'on the days of the last 14 you called any',
+        ),
       TeacherPerformanceMetric(
         label: 'Lesson-plan compliance',
         value: lessonPlanCompliance,

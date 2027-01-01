@@ -1,6 +1,6 @@
 import '../../../core/database/local_database.dart';
 import '../../../core/tenancy/school_session_controller.dart';
-import '../domain/teacher_attendance_models.dart';
+import '../../../shared/models/school_membership.dart';
 import '../domain/teacher_cbt_models.dart';
 import '../domain/teacher_dashboard_models.dart';
 import '../domain/teacher_lesson_plan_models.dart';
@@ -8,7 +8,7 @@ import '../domain/teacher_performance_models.dart';
 import '../domain/teacher_classes_models.dart';
 import '../domain/teacher_timetable_models.dart';
 import '../domain/teacher_weekly_learning_models.dart';
-import 'teacher_attendance_repository.dart';
+import 'class_register_repository.dart';
 import 'teacher_cbt_repository.dart';
 import 'teacher_classes_repository.dart';
 import 'teacher_learning_progress_repository.dart';
@@ -92,7 +92,7 @@ class TeacherDashboardRepository implements TeacherDashboardDataSource {
           schoolSession: schoolSession,
           roster: roster,
         ),
-        _attendance = TeacherAttendanceRepository(
+        _register = ClassRegisterRepository(
           localDatabase: localDatabase,
           schoolSession: schoolSession,
           roster: roster,
@@ -131,7 +131,7 @@ class TeacherDashboardRepository implements TeacherDashboardDataSource {
   final TeacherProfileRepository _profile;
   final TeacherClassesRepository _classes;
   final TeacherTimetableRepository _timetable;
-  final TeacherAttendanceRepository _attendance;
+  final ClassRegisterRepository _register;
   final TeacherLessonPlanRepository _lessonPlans;
   final TeacherWeeklyLearningRepository _weeklyLearning;
   final TeacherCbtRepository _cbt;
@@ -160,7 +160,7 @@ class TeacherDashboardRepository implements TeacherDashboardDataSource {
     final profileSnapshot = await _profile.load();
     final classesSnapshot = await _classes.load();
     final timetableSnapshot = await _timetable.load();
-    final attendanceSnapshot = await _attendance.load();
+    final registersDue = [if (membership.role == SchoolRole.teacher) ...await _register.dueToday()];
     final lessonPlanSnapshot = await _lessonPlans.load();
     final weeklyLearningSnapshot = await _weeklyLearning.load();
     final cbtSnapshot = await _cbt.load();
@@ -254,19 +254,15 @@ class TeacherDashboardRepository implements TeacherDashboardDataSource {
     final cbtPublished =
         cbtSnapshot.tests.where((t) => t.state == TeacherCbtTestState.published).length;
 
-    final submittedRegisters = attendanceSnapshot.registers
-        .where((r) => r.submissionState != TeacherAttendanceSubmissionState.draft)
-        .length;
-
     final tasks = <TeacherTask>[
-      if (attendanceSnapshot.registers.isNotEmpty &&
-          submittedRegisters < attendanceSnapshot.registers.length)
+      if (registersDue.isNotEmpty)
         TeacherTask(
-          title: 'Submit attendance',
-          meta:
-              '$submittedRegisters of ${attendanceSnapshot.registers.length} real registers submitted',
+          title: 'Call the register',
+          meta: '${[
+            for (final due in registersDue) '${due.link.className} ${due.session.label.toLowerCase()}',
+          ].join(', ')} not sent yet today',
           tone: 'warn',
-          destination: 'attendance',
+          destination: 'class-register',
         ),
       if (relevantPlans.isNotEmpty && advancedPlans < relevantPlans.length)
         TeacherTask(
