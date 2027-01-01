@@ -49,6 +49,21 @@ class MyDutiesRepository {
     return duties;
   }
 
+  /// The job roles (such as `sectionHead`) of this person's own active assignments.
+  Future<Set<String>> activeJobRoles() async {
+    final records = await database.getLocalRecords(
+      tenantId: membership.schoolId,
+      entityType: myDutiesJobAssignmentEntityType,
+    );
+    return {
+      for (final record in records)
+        if (record.payload['status'] == 'active' &&
+            record.payload['membershipId'] == membership.id &&
+            record.payload['role'] is String)
+          record.payload['role'] as String,
+    };
+  }
+
   Future<bool> hasMandatesAccess() async =>
       (await activeDuties()).any(myDutiesMandateDuties.contains);
 
@@ -61,6 +76,7 @@ class MyDutiesRepository {
     return duties.any(myDutiesMandateDuties.contains) ||
         duties.any(myDutiesCollectionDuties.contains) ||
         duties.contains('printing.order') ||
-        duties.contains('printing.pay');
+        duties.contains('printing.pay') ||
+        duties.contains('papers.approve');
   }
 }

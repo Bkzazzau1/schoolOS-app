@@ -61,7 +61,7 @@ const _fixtureSnapshot = TeacherDashboardSnapshot(
 
 void main() {
   test('teacher workspace preserves exact website destinations, plus real Family Messages and the Class Register', () {
-    expect(teacherNavigation.length, 23);
+    expect(teacherNavigation.length, 24);
     expect(teacherNavigation.map((item) => item.label).toList(), [
       'Dashboard',
       'My Timetable',
@@ -75,6 +75,7 @@ void main() {
       'Assessments',
       'Class Teacher',
       'CBT Practice',
+      'Question Papers',
       'Learning Progress',
       'Students',
       'Excursions',

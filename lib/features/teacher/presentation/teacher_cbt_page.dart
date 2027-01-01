@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../../billing/presentation/premium_capability_notice.dart';
+import '../../papers/presentation/paper_text.dart';
 import '../data/teacher_cbt_demo_data.dart';
 import '../data/teacher_cbt_repository.dart';
 import '../domain/teacher_cbt_models.dart';
@@ -606,7 +607,7 @@ class _QuestionTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('${index + 1}. ${question.prompt}', style: const TextStyle(fontWeight: FontWeight.w800))),
+              Expanded(child: PaperText('${index + 1}. ${question.prompt}', style: const TextStyle(fontWeight: FontWeight.w800))),
               if (editable) ...[
                 IconButton(onPressed: onEdit, icon: const Icon(Icons.edit_outlined), tooltip: 'Edit'),
                 IconButton(onPressed: onDelete, icon: const Icon(Icons.delete_outline), tooltip: 'Delete'),
@@ -616,7 +617,7 @@ class _QuestionTile extends StatelessWidget {
           for (var i = 0; i < question.options.length; i++)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(
+              child: PaperText(
                 '${i == question.correctIndex ? '✓ ' : ''}${question.options[i]}',
                 style: TextStyle(
                   fontWeight: i == question.correctIndex ? FontWeight.w800 : FontWeight.w400,
@@ -626,7 +627,7 @@ class _QuestionTile extends StatelessWidget {
             ),
           if (question.explanation.trim().isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(question.explanation, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+            PaperText(question.explanation, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           ],
         ],
       ),

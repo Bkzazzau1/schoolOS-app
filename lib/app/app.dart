@@ -13,6 +13,7 @@ import '../features/familyfees/data/family_fees_api.dart';
 import '../features/fingerprint/data/fingerprint_api.dart';
 import '../features/print/data/designs_api.dart';
 import '../features/print/data/print_orders_api.dart';
+import '../features/papers/data/papers_api.dart';
 import '../features/print/data/print_repository.dart';
 import '../core/media/media_api.dart';
 import '../features/mandates/data/mandates_api.dart';
@@ -309,6 +310,8 @@ class SchoolOsApp extends StatelessWidget {
             if (designs != null) tree = DesignsScope(api: designs, child: tree);
             final printOrders = services.printOrders;
             if (printOrders != null) tree = PrintOrdersScope(api: printOrders, child: tree);
+            final papers = services.papers;
+            if (papers != null) tree = PapersScope(api: papers, child: tree);
             final transferVerifyAssociations = services.transferVerifyAssociations;
             if (transferVerifyAssociations != null) {
               tree = TransferVerifyAssociationsScope(api: transferVerifyAssociations, child: tree);

@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/notifications/notifications_controller.dart';
 import '../../../core/sync/sync_scope.dart';
 import '../../../shared/models/school_membership.dart';
+import '../../papers/data/papers_api.dart';
+import '../../papers/presentation/paper_page.dart';
 
 /// The person's inbox: what the school's system has told them (a change to their
 /// access, something waiting for their approval, an answer to a request).
@@ -62,6 +64,7 @@ class NotificationsPage extends StatelessWidget {
                     itemBuilder: (context, index) => _NotificationTile(
                       item: items[index],
                       onOpen: () => notifications.markRead(membership, items[index].id),
+                      onFollow: _follow(context, items[index]),
                     ),
                   ),
           ),
@@ -69,19 +72,33 @@ class NotificationsPage extends StatelessWidget {
       },
     );
   }
+
+  /// Where tapping this message goes, beyond marking it read: a question paper's message opens that paper.
+  VoidCallback? _follow(BuildContext context, AppNotification item) {
+    final paperId = item.data['paperId'];
+    final api = PapersScope.maybeOf(context);
+    if (!item.kind.startsWith('question_paper') || paperId is! String || paperId.isEmpty || api == null) return null;
+    return () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => PaperPage(membership: membership, api: api, paperId: paperId),
+        ));
+  }
 }
 
 class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({required this.item, required this.onOpen});
+  const _NotificationTile({required this.item, required this.onOpen, this.onFollow});
 
   final AppNotification item;
   final VoidCallback onOpen;
+  final VoidCallback? onFollow;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListTile(
-      onTap: onOpen,
+      onTap: () {
+        onOpen();
+        onFollow?.call();
+      },
       leading: CircleAvatar(
         backgroundColor: item.read
             ? theme.colorScheme.surfaceContainerHighest
@@ -186,6 +203,7 @@ IconData _iconFor(String kind) => switch (kind) {
       'community_report' => Icons.flag_outlined,
       'attendance' => Icons.fact_check_outlined,
       'fingerprint' => Icons.fingerprint_rounded,
+      'question_paper_review' || 'question_paper_approved' || 'question_paper_returned' => Icons.article_outlined,
       _ => Icons.notifications_outlined,
     };
 

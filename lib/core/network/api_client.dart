@@ -58,9 +58,23 @@ class ApiClient {
       _send('PATCH', path, query: query, body: body);
 
   /// A file (a PDF, a spreadsheet) rather than JSON. Signed in and refused exactly like every other call.
-  Future<List<int>> getBytes(String path, {Map<String, String>? query}) async {
+  ///
+  /// With [explainUnavailable], a 503 that says why (`{"code", "message"}`, such as a server that cannot draw maths
+  /// yet) is an [ApiException] with the server's words, not the usual "try again shortly": for a file that will not
+  /// come however often it is asked for.
+  Future<List<int>> getBytes(String path, {Map<String, String>? query, bool explainUnavailable = false}) async {
     final response = await _exchange('GET', path, query: query, accept: '*/*');
     if (response.statusCode >= 200 && response.statusCode < 300) return response.bodyBytes;
+    if (explainUnavailable && response.statusCode == 503) {
+      Object? data;
+      try {
+        data = jsonDecode(utf8.decode(response.bodyBytes));
+      } on FormatException {
+        data = null;
+      }
+      final code = _codeFrom(data);
+      if (code != null) throw ApiException(503, _messageFrom(data, 503), code: code, details: data);
+    }
     _decode(response); // throws the server's own words
     throw const ApiOfflineException('The file could not be downloaded.');
   }

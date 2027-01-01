@@ -13,6 +13,7 @@ const teacherNavigation = <TeacherNavItem>[
   TeacherNavItem(key: 'assessments', label: 'Assessments'),
   TeacherNavItem(key: 'class-teacher', label: 'Class Teacher'),
   TeacherNavItem(key: 'cbt', label: 'CBT Practice'),
+  TeacherNavItem(key: 'question-papers', label: 'Question Papers'),
   TeacherNavItem(key: 'learning-progress', label: 'Learning Progress'),
   TeacherNavItem(key: 'students', label: 'Students'),
   TeacherNavItem(key: 'excursions', label: 'Excursions'),

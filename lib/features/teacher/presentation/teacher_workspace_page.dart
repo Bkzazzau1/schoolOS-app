@@ -21,6 +21,8 @@ import '../../excursions/presentation/excursions_page.dart';
 import '../../finance_office/presentation/finance_office_workspace_page.dart';
 import '../../gallery/data/gallery_repository.dart';
 import '../../gallery/presentation/gallery_page.dart';
+import '../../papers/data/papers_api.dart';
+import '../../papers/presentation/question_papers_page.dart';
 import '../../principal/presentation/principal_workspace_page.dart';
 import '../../proprietor/presentation/proprietor_workspace_page.dart';
 import '../../sync_center/presentation/sync_center_page.dart';
@@ -30,6 +32,7 @@ import '../data/teacher_roster.dart';
 import '../data/teacher_assignment_repository.dart';
 import '../data/teacher_assessment_repository.dart';
 import '../data/teacher_attendance_repository.dart';
+import '../data/teacher_cbt_paper_bridge.dart';
 import '../data/teacher_cbt_repository.dart';
 import '../data/class_register_repository.dart';
 import '../data/teacher_class_teacher_repository.dart';
@@ -251,6 +254,11 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
             schoolId: widget.membership.schoolId,
             onNavigate: _select,
             onMutationQueued: _refreshPendingCount,
+          ),
+        'question-papers' => QuestionPapersPage(
+            membership: widget.membership,
+            api: PapersScope.maybeOf(context),
+            cbt: TeacherCbtPaperBridge(_cbt),
           ),
         'learning-progress' => TeacherLearningProgressPage(repository: _learningProgress, onNavigate: _select),
         'students' => TeacherStudentsPage(repository: _students, onNavigate: _select, onMutationQueued: _refreshPendingCount),
@@ -505,6 +513,7 @@ class _TeacherWorkspacePageState extends State<TeacherWorkspacePage> with SyncRe
         'assessments' => Icons.grading_outlined,
         'class-teacher' => Icons.groups_2_outlined,
         'cbt' => Icons.computer_rounded,
+        'question-papers' => Icons.article_outlined,
         'learning-progress' => Icons.trending_up_rounded,
         'students' => Icons.groups_rounded,
         'excursions' => Icons.directions_bus_filled_outlined,

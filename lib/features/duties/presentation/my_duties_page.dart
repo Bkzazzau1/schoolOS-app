@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/models/school_membership.dart';
 import '../../bankconnect/presentation/collections_hub_page.dart';
 import '../../mandates/presentation/mandates_hub_page.dart';
+import '../../papers/presentation/paper_review_tile.dart';
 import '../../print/presentation/print_duty_tile.dart';
 import '../data/my_duties_repository.dart';
 
@@ -21,25 +22,29 @@ class MyDutiesPage extends StatefulWidget {
 }
 
 class _MyDutiesPageState extends State<MyDutiesPage> {
-  late Future<Set<String>> _duties = widget.repository.activeDuties();
+  late Future<(Set<String>, Set<String>)> _duties = _read();
+
+  Future<(Set<String>, Set<String>)> _read() async =>
+      (await widget.repository.activeDuties(), await widget.repository.activeJobRoles());
 
   void _refresh() => setState(() {
-    _duties = widget.repository.activeDuties();
+    _duties = _read();
   });
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Set<String>>(
+    return FutureBuilder<(Set<String>, Set<String>)>(
       future: _duties,
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final duties = snapshot.data!;
+        final (duties, jobRoles) = snapshot.data!;
         final hasMandates = duties.any(myDutiesMandateDuties.contains);
         final hasCollections = duties.any(myDutiesCollectionDuties.contains);
         final hasPrint = holdsPrintDuty(duties);
-        if (!hasMandates && !hasCollections && !hasPrint) {
+        final hasPapers = reviewsPapers(widget.membership, duties: duties, jobRoles: jobRoles);
+        if (!hasMandates && !hasCollections && !hasPrint && !hasPapers) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -102,6 +107,14 @@ class _MyDutiesPageState extends State<MyDutiesPage> {
                   canPrepare: duties.contains(printOrderDuty),
                 ),
               ),
+            if (hasPapers)
+              _DutyHubTile(
+                key: const Key('papers-review-tile'),
+                icon: Icons.fact_check_outlined,
+                title: 'Question papers to review',
+                subtitle: 'Check the tests and examinations teachers set, then approve them or send them back.',
+                onTap: () => openPapersForReview(context, widget.membership),
+              ),
           ],
         );
       },
@@ -110,7 +123,7 @@ class _MyDutiesPageState extends State<MyDutiesPage> {
 }
 
 class _DutyHubTile extends StatelessWidget {
-  const _DutyHubTile({required this.icon, required this.title, required this.subtitle, required this.onTap});
+  const _DutyHubTile({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap});
 
   final IconData icon;
   final String title;

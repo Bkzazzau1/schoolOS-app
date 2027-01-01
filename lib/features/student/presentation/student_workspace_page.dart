@@ -17,6 +17,7 @@ import '../../dashboard/presentation/dashboard_page.dart';
 import '../../notifications/presentation/notifications_bell.dart';
 import '../../sync_center/presentation/sync_center_page.dart';
 import '../../teacher/domain/teacher_assessment_models.dart';
+import '../../papers/presentation/paper_text.dart';
 import '../../teacher/domain/teacher_cbt_models.dart';
 import '../data/student_assignment_repository.dart';
 import '../data/student_cbt_repository.dart';
@@ -840,7 +841,7 @@ class _StudentWorkspacePageState extends State<StudentWorkspacePage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
+                    PaperText(
                       '${i + 1}. ${test.questions[i].prompt}',
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
@@ -858,7 +859,7 @@ class _StudentWorkspacePageState extends State<StudentWorkspacePage>
                                     test.id,
                                     () => _cbtRepository.answer(test.id, i, j),
                                   ),
-                          child: Text(
+                          child: PaperText(
                             '${i < answers.length && answers[i] == j ? '✓ ' : ''}${test.questions[i].options[j]}',
                           ),
                         ),

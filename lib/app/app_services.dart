@@ -28,6 +28,7 @@ import '../features/familyfees/data/family_fees_api.dart';
 import '../features/fingerprint/data/fingerprint_api.dart';
 import '../features/print/data/designs_api.dart';
 import '../features/print/data/print_orders_api.dart';
+import '../features/papers/data/papers_api.dart';
 import '../features/print/data/print_repository.dart';
 import '../features/mandates/data/mandates_api.dart';
 import '../features/smartcollect/data/smart_collect_api.dart';
@@ -72,6 +73,7 @@ class AppServices {
     this.fingerprints,
     this.designs,
     this.printOrders,
+    this.papers,
     this.transferVerifyAssociations,
     this.transferVerifyNetwork,
     this.serverConfirm,
@@ -142,6 +144,9 @@ class AppServices {
 
   /// SkulGen Print orders on the server: ordering, approving, paying for and following printed report cards.
   final PrintOrdersApi? printOrders;
+
+  /// Question papers on the server: setting, reviewing, the question bank and the papers' PDFs. Online only.
+  final PapersApi? papers;
   final TransferVerifyAssociationsApi? transferVerifyAssociations;
   final TransferVerifyNetworkApi? transferVerifyNetwork;
   final ServerConfirm? serverConfirm;
@@ -235,6 +240,7 @@ class AppServices {
     FingerprintApi? fingerprints;
     DesignsApi? designs;
     PrintOrdersApi? printOrders;
+    PapersApi? papers;
     TransferVerifyAssociationsApi? transferVerifyAssociations;
     TransferVerifyNetworkApi? transferVerifyNetwork;
     ServerConfirm? serverConfirm;
@@ -302,6 +308,7 @@ class AppServices {
       fingerprints = FingerprintApi(api: api);
       designs = DesignsApi(api: api);
       printOrders = PrintOrdersApi(api: api, media: mediaApi);
+      papers = PapersApi(api: api, media: mediaApi);
       transferVerifyAssociations = TransferVerifyAssociationsApi(api: api);
       transferVerifyNetwork = TransferVerifyNetworkApi(api: api);
       access = AccessController(api: api, store: localDatabase);
@@ -357,6 +364,7 @@ class AppServices {
       fingerprints: fingerprints,
       designs: designs,
       printOrders: printOrders,
+      papers: papers,
       transferVerifyAssociations: transferVerifyAssociations,
       transferVerifyNetwork: transferVerifyNetwork,
       serverConfirm: serverConfirm,
