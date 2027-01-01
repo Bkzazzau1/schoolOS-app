@@ -7,6 +7,7 @@ import '../data/print_order_choices.dart';
 import '../data/print_orders_api.dart';
 import '../domain/print_order.dart';
 import 'new_print_order_page.dart';
+import 'new_sheet_order_page.dart';
 import 'print_order_sections.dart';
 import 'print_pay_sheet.dart';
 
@@ -100,7 +101,7 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
       builder: (context) => AlertDialog(
         title: const Text('Approve this order?'),
         content: Text(
-          'You accept the files and the price: ${printMoney(total)} for ${order.quantity} cards'
+          'You accept the files and the price: ${printMoney(total)} for ${order.units}'
           '${order.price!.depositMinor > 0 ? ', with a deposit of ${printMoney(order.price!.depositMinor)}' : ''}.'
           '${order.price!.placeholder ? '\n\nThe price is not final yet, so it cannot be paid until SkulGen sets the real price.' : ''}',
         ),
@@ -168,7 +169,9 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
     final loader = widget.loadChoices;
     if (loader == null) return;
     final changed = await Navigator.of(context).push<PrintOrder>(MaterialPageRoute(
-      builder: (_) => NewPrintOrderPage(membership: _m, api: widget.api, loadChoices: loader, editing: order),
+      builder: (_) => order.isSheets
+          ? NewSheetOrderPage(membership: _m, api: widget.api, loadChoices: loader, editing: order)
+          : NewPrintOrderPage(membership: _m, api: widget.api, loadChoices: loader, editing: order),
     ));
     if (changed != null && mounted) setState(() => _order = changed);
   }
@@ -200,8 +203,16 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
         PrintStateChip(state: order.state, label: order.stateLabel),
       ]),
       const SizedBox(height: 4),
-      Text([order.classNames, '${order.termName} ${order.sessionName}'.trim(), if (order.rush) 'rush'].join(' · ')),
-      if (order.options.isNotEmpty) Text(order.options.values.join(', '), style: theme.textTheme.bodySmall),
+      Text([order.classNames, '${order.termName} ${order.sessionName}'.trim(), if (order.rush) 'rush']
+          .where((part) => part.isNotEmpty)
+          .join(' · ')),
+      if (order.sheet != null)
+        Text(order.sheet!.summary, key: const Key('print-sheet-summary'), style: theme.textTheme.bodySmall),
+      if (order.options.isNotEmpty)
+        Text(
+          order.options.entries.map((e) => e.key == 'pages' ? '${e.value} pages' : e.value).join(', '),
+          style: theme.textTheme.bodySmall,
+        ),
       if (next.isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(next, key: const Key('print-next-step'))),
       if (_notice != null)
@@ -271,7 +282,7 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
             ),
         ]),
       if (order.problem != null) PrintProblemSection(problem: order.problem!),
-      if (order.seesContents) _pupils(order),
+      if (order.seesContents && (order.sheet == null || order.sheet!.isNamed)) _pupils(order),
       if (order.seesContents) _files(order),
       if (order.seesContents && order.events.isNotEmpty) PrintHistorySection(events: order.events),
     ]);
@@ -340,7 +351,10 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
   }
 
   Widget _pupils(PrintOrder order) {
-    final flagged = order.pupils.where((p) => p.problems.isNotEmpty || p.leftOut || p.copyReplaced).toList();
+    // Named exam sheets: any pupil may be left out (sitting elsewhere, say), so every pupil is listed.
+    final flagged = order.isSheets
+        ? order.pupils
+        : order.pupils.where((p) => p.problems.isNotEmpty || p.leftOut || p.copyReplaced).toList();
     return PrintSectionCard(
       title: 'Pupils',
       trailing: order.may.change
@@ -351,23 +365,29 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
             )
           : null,
       children: [
-        Text('${order.pupils.length} pupils · ${order.problemCount} with a problem · ${order.leftOutCount} left out'),
-        if (flagged.isEmpty) const Text('Every card is ready.'),
+        Text(order.isSheets
+            ? '${order.pupils.length} pupils · ${order.leftOutCount} left out'
+            : '${order.pupils.length} pupils · ${order.problemCount} with a problem · ${order.leftOutCount} left out'),
+        if (flagged.isEmpty) Text(order.isSheets ? "Nobody is on these classes' lists for the term." : 'Every card is ready.'),
         for (final pupil in flagged)
           ListTile(
             key: Key('print-pupil-${pupil.studentId}'),
             contentPadding: EdgeInsets.zero,
             leading: Icon(pupil.leftOut
                 ? Icons.person_off_outlined
-                : pupil.copyReplaced
-                    ? Icons.published_with_changes
-                    : Icons.warning_amber_rounded),
+                : order.isSheets
+                    ? Icons.person_outline
+                    : pupil.copyReplaced
+                        ? Icons.published_with_changes
+                        : Icons.warning_amber_rounded),
             title: Text('${pupil.name} (${pupil.className})'),
             subtitle: Text(pupil.leftOut
                 ? 'Left out: ${pupil.leftOutReason}'
-                : pupil.copyReplaced
-                    ? 'The card was reopened for correction after approval. The printed copy is out of date.'
-                    : pupil.problems.map((p) => p.message).join(' ')),
+                : order.isSheets
+                    ? pupil.admissionNumber
+                    : pupil.copyReplaced
+                        ? 'The card was reopened for correction after approval. The printed copy is out of date.'
+                        : pupil.problems.map((p) => p.message).join(' ')),
             trailing: !order.may.change
                 ? null
                 : pupil.leftOut
@@ -401,9 +421,9 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
           ListTile(
             key: Key('print-file-${file.id}'),
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.picture_as_pdf_outlined),
+            leading: Icon(file.isLabels ? Icons.label_outline : Icons.picture_as_pdf_outlined),
             title: Text(file.label),
-            subtitle: Text('${file.copies} cards · ${file.pages} pages'),
+            subtitle: Text(file.detail(order.unit)),
             trailing: const Icon(Icons.open_in_new),
             onTap: _busy ? null : () => _openFile(order, file),
           ),

@@ -29,13 +29,28 @@ String printMoney(int? minor) {
   return '${negative ? '-' : ''}₦$buffer${kobo == 0 ? '' : '.${kobo.toString().padLeft(2, '0')}'}';
 }
 
+/// "1 card", "40 cards", "120 booklets": a quantity with the product's unit (`card` when the server sent none).
+String printUnits(int quantity, [String unit = '']) {
+  final word = unit.isEmpty ? 'card' : unit;
+  return '$quantity $word${quantity == 1 ? '' : 's'}';
+}
+
 /// One choice a product offers, such as the paper, with its labelled choices and the default.
 class PrintProductOption {
-  const PrintProductOption({required this.key, required this.label, required this.defaultChoice, required this.choices});
+  const PrintProductOption({
+    required this.key,
+    required this.label,
+    required this.defaultChoice,
+    required this.choices,
+    this.setByDesign = false,
+  });
 
   final String key;
   final String label;
   final String defaultChoice;
+
+  /// The server fills this choice in from the design (a booklet's pages): never shown to be picked.
+  final bool setByDesign;
 
   /// Choice code to its label, in the server's order.
   final Map<String, String> choices;
@@ -45,6 +60,7 @@ class PrintProduct {
   const PrintProduct({
     required this.code,
     required this.name,
+    this.kind = 'report_card',
     required this.unit,
     required this.minimumQuantity,
     required this.options,
@@ -59,11 +75,13 @@ class PrintProduct {
         label: _text(spec['label']).isEmpty ? key : _text(spec['label']),
         defaultChoice: _text(spec['default']),
         choices: {for (final entry in _map(spec['choices']).entries) entry.key: _text(entry.value)},
+        setByDesign: spec['setBy'] == 'design',
       ));
     });
     return PrintProduct(
       code: _text(json['code']),
       name: _text(json['name']),
+      kind: _text(json['kind']).isEmpty ? 'report_card' : _text(json['kind']),
       unit: _text(json['unit']),
       minimumQuantity: _int(json['minimumQuantity']),
       options: options,
@@ -72,9 +90,17 @@ class PrintProduct {
 
   final String code;
   final String name;
+
+  /// `report_card` or `exam_sheet` (print.md 5: booklets and sheets in the school's own designs).
+  final String kind;
   final String unit;
   final int minimumQuantity;
   final List<PrintProductOption> options;
+
+  bool get isSheet => kind == 'exam_sheet';
+
+  /// The choices the school picks (not the ones its design sets).
+  List<PrintProductOption> get choosable => [for (final option in options) if (!option.setByDesign) option];
 }
 
 class PrintPrice {
@@ -179,6 +205,10 @@ class PrintFileItem {
     required this.parts,
     required this.copies,
     required this.pages,
+    this.runs = 1,
+    this.firstNumber = '',
+    this.lastNumber = '',
+    this.contents = 'print',
   });
 
   factory PrintFileItem.fromJson(Map<String, Object?> json) => PrintFileItem(
@@ -188,6 +218,10 @@ class PrintFileItem {
         parts: _int(json['parts']),
         copies: _int(json['copies']),
         pages: _int(json['pages']),
+        runs: json['runs'] is num ? _int(json['runs']) : 1,
+        firstNumber: _text(json['firstNumber']),
+        lastNumber: _text(json['lastNumber']),
+        contents: _text(json['contents']).isEmpty ? 'print' : _text(json['contents']),
       );
 
   final String id;
@@ -197,7 +231,124 @@ class PrintFileItem {
   final int copies;
   final int pages;
 
+  /// How many times the printer prints it: a blank order of sheets is one copy, printed as many times as ordered.
+  final int runs;
+
+  /// The booklet numbers in it ("" when it has none).
+  final String firstNumber;
+  final String lastNumber;
+
+  /// `print`, or `labels`: the labels for the packs of booklets.
+  final String contents;
+
+  bool get isLabels => contents == 'labels';
+
   String get label => parts > 1 ? '$className, part $part of $parts' : className;
+
+  /// What is in it, for the files list: "40 cards · 40 pages", "1 sheet, printed 500 times · 2 pages".
+  String detail([String unit = '']) {
+    if (isLabels) return '$copies pack label${copies == 1 ? '' : 's'} · $pages page${pages == 1 ? '' : 's'}';
+    final what = runs > 1 ? '${printUnits(copies, unit)}, printed $runs times' : printUnits(copies, unit);
+    final numbers = firstNumber.isEmpty ? '' : ' · Booklet No. $firstNumber to $lastNumber';
+    return '$what · $pages pages$numbers';
+  }
+}
+
+/// An exam sheet order's choices (print.md 5), and its booklet numbers once the files are made.
+class PrintSheetOrder {
+  const PrintSheetOrder({
+    required this.kind,
+    this.section = '',
+    this.subject = '',
+    this.perSubject = false,
+    this.copies = 1,
+    this.firstNumber = '',
+    this.lastNumber = '',
+  });
+
+  static PrintSheetOrder? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final json = _map(value);
+    return PrintSheetOrder(
+      kind: _text(json['kind']),
+      section: _text(json['section']),
+      subject: _text(json['subject']),
+      perSubject: json['perSubject'] == true,
+      copies: json['copies'] is num ? _int(json['copies']) : 1,
+      firstNumber: _text(json['firstNumber']),
+      lastNumber: _text(json['lastNumber']),
+    );
+  }
+
+  /// `blank`, `extra` or `named`.
+  final String kind;
+  final String section;
+  final String subject;
+  final bool perSubject;
+  final int copies;
+  final String firstNumber;
+  final String lastNumber;
+
+  bool get isNamed => kind == 'named';
+
+  /// "Blank", "Extra sheets", "Named, one set for each subject" and so on, for the order's page.
+  String get summary {
+    final parts = <String>[
+      switch (kind) {
+        'named' => perSubject ? 'Named, one set for each subject' : 'Named',
+        'extra' => 'Extra sheets',
+        _ => 'Blank',
+      },
+      if (isNamed && copies > 1) '$copies sets each',
+      if (subject.isNotEmpty) subject,
+      if (!isNamed) section.isEmpty ? "the school's design" : "$section's design",
+      if (firstNumber.isNotEmpty) 'Booklet No. $firstNumber to $lastNumber',
+    ];
+    return parts.join(' · ');
+  }
+}
+
+/// How many exam sheets to order for some classes: pupils × subjects × sheets each, plus a spare.
+class SheetSuggestion {
+  const SheetSuggestion({
+    required this.classes,
+    required this.pupils,
+    required this.sheetsEach,
+    required this.sparePercent,
+    required this.spare,
+    required this.quantity,
+    required this.placeholder,
+  });
+
+  factory SheetSuggestion.fromJson(Map<String, Object?> json) => SheetSuggestion(
+        classes: [
+          for (final item in _maps(json['classes']))
+            (name: _text(item['name']), pupils: _int(item['pupils']), subjects: _int(item['subjects'])),
+        ],
+        pupils: _int(json['pupils']),
+        sheetsEach: _int(json['sheetsEach']),
+        sparePercent: _int(json['sparePercent']),
+        spare: _int(json['spare']),
+        quantity: _int(json['quantity']),
+        placeholder: json['placeholder'] == true,
+      );
+
+  final List<({String name, int pupils, int subjects})> classes;
+  final int pupils;
+  final int sheetsEach;
+  final int sparePercent;
+  final int spare;
+  final int quantity;
+
+  /// The spare percentage is not SkulGen's final figure yet.
+  final bool placeholder;
+
+  /// "JSS 1A: 40 pupils × 9 subjects" lines and the sum, in words.
+  String get explanation => [
+        for (final c in classes) '${c.name}: ${c.pupils} pupils × ${c.subjects < 1 ? 1 : c.subjects} subjects',
+        '× $sheetsEach each, plus $sparePercent% spare ($spare) = $quantity'
+            "${placeholder ? " (the spare is not SkulGen's final figure yet)" : ''}",
+      ].join('\n');
 }
 
 class PrintPaymentItem {
@@ -516,6 +667,8 @@ class PrintOrder {
     required this.approvedAt,
     this.options = const {},
     this.note = '',
+    this.unit = '',
+    this.sheet,
     this.price,
     this.payment,
     this.delivery,
@@ -558,6 +711,8 @@ class PrintOrder {
       approvedAt: _when(json['approvedAt']),
       options: {for (final entry in _map(json['options']).entries) entry.key: _text(entry.value)},
       note: _text(json['note']),
+      unit: _text(json['unit']),
+      sheet: PrintSheetOrder.fromJson(json['sheet']),
       price: PrintPrice.fromJson(json['price']),
       payment: json['payment'] is Map ? PrintPaymentInfo.fromJson(_map(json['payment'])) : null,
       delivery: PrintDelivery.fromJson(json['delivery']),
@@ -596,6 +751,12 @@ class PrintOrder {
   final DateTime? approvedAt;
   final Map<String, String> options;
   final String note;
+
+  /// What one is called ("card", "booklet", "sheet").
+  final String unit;
+
+  /// An exam sheet order's choices; null for report cards.
+  final PrintSheetOrder? sheet;
   final PrintPrice? price;
   final PrintPaymentInfo? payment;
   final PrintDelivery? delivery;
@@ -620,6 +781,11 @@ class PrintOrder {
   final PrintPaymentItem? startedPayment;
 
   String get classNames => classes.map((c) => c.name).join(', ');
+
+  /// "40 cards", "120 booklets".
+  String get units => printUnits(quantity, unit);
+
+  bool get isSheets => sheet != null;
 
   bool get isDraft => state == 'draft';
 

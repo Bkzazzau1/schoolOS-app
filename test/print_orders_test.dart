@@ -179,6 +179,9 @@ void main() {
       expect(find.byKey(const Key('print-orders-empty')), findsOneWidget);
       await tester.tap(find.byKey(const Key('print-order-new')));
       await tester.pumpAndSettle();
+      // Report cards or exam sheets.
+      await tester.tap(find.byKey(const Key('print-order-new-cards')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('new-print-start')));
       await tester.pumpAndSettle();
       expect(find.text('Choose the term and at least one class.'), findsOneWidget);

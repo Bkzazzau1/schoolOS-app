@@ -72,19 +72,75 @@ class PrintOrdersApi {
         'note': note,
       }));
 
+  /// A new exam sheet order (print.md 5): [sheetKind] `blank` or `extra` with a [quantity] (and the [section] whose
+  /// design prints it), or `named` for the [classIds]' pupils that [termId], [copies] sets each, one for each of the
+  /// class's subjects when [perSubject]. The server counts a named order and fills in a booklet's pages.
+  Future<PrintOrder> createSheets(
+    SchoolMembership m, {
+    required String requestId,
+    required String product,
+    required String sheetKind,
+    int? quantity,
+    String section = '',
+    String subject = '',
+    String? termId,
+    List<String>? classIds,
+    bool perSubject = false,
+    int copies = 1,
+    Map<String, String> options = const {},
+    bool rush = false,
+    String note = '',
+  }) async =>
+      _order(await _api.post('${_base(m)}orders/', query: _who(m), body: {
+        'requestId': requestId,
+        'product': product,
+        'sheetKind': sheetKind,
+        if (sheetKind != 'named') ...{'quantity': quantity, 'section': section},
+        if (sheetKind == 'named') ...{'termId': termId, 'classIds': classIds, 'perSubject': perSubject, 'copies': copies},
+        if (subject.isNotEmpty && !perSubject) 'subject': subject,
+        'options': options,
+        'rush': rush,
+        'note': note,
+      }));
+
+  /// How many exam sheets to order for these classes: pupils × subjects × [sheetsEach], plus the spare.
+  Future<SheetSuggestion> sheetSuggestion(SchoolMembership m,
+          {required String termId, required List<String> classIds, int sheetsEach = 1}) async =>
+      SheetSuggestion.fromJson(_map(await _api.get('${_base(m)}sheets/suggestion/', query: {
+        ..._who(m),
+        'termId': termId,
+        'classIds': classIds.join(','),
+        'sheetsEach': '$sheetsEach',
+      })));
+
   Future<PrintOrder> order(SchoolMembership m, String orderId) async =>
       _order(await _api.get('${_base(m)}orders/${_id(orderId)}/', query: _who(m)));
 
   Future<PrintOrder> _act(SchoolMembership m, String orderId, String action, [Map<String, Object?> body = const {}]) async =>
       _order(await _api.post('${_base(m)}orders/${_id(orderId)}/$action/', query: _who(m), body: body));
 
+  /// Changes a draft. An exam sheet order may also change its [quantity] and [section] (blank), or its
+  /// [perSubject] and [copies] (named), and the [subject].
   Future<PrintOrder> change(SchoolMembership m, String orderId,
-          {List<String>? classIds, Map<String, String>? options, bool? rush, String? note}) =>
+          {List<String>? classIds,
+          Map<String, String>? options,
+          bool? rush,
+          String? note,
+          int? quantity,
+          String? section,
+          String? subject,
+          bool? perSubject,
+          int? copies}) =>
       _act(m, orderId, 'change', {
         if (classIds != null) 'classIds': classIds,
         if (options != null) 'options': options,
         if (rush != null) 'rush': rush,
         if (note != null) 'note': note,
+        if (quantity != null) 'quantity': quantity,
+        if (section != null) 'section': section,
+        if (subject != null) 'subject': subject,
+        if (perSubject != null) 'perSubject': perSubject,
+        if (copies != null) 'copies': copies,
       });
 
   Future<PrintOrder> check(SchoolMembership m, String orderId) => _act(m, orderId, 'check');

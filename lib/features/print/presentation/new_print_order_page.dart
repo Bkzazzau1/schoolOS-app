@@ -8,7 +8,8 @@ import '../data/print_order_choices.dart';
 import '../data/print_orders_api.dart';
 import '../domain/print_order.dart';
 
-/// Starts a print order: what to print, for which term and classes, and the product's choices. The server makes a
+/// Starts a report card print order: what to print, for which term and classes, and the product's choices. (Exam
+/// sheets have their own form, new_sheet_order_page.dart.) The server makes a
 /// draft, counts the pupils and checks every card; the school fixes or leaves out any problem before sending it for
 /// approval. Pops with the new order. Given [editing] (a draft), it changes that draft's classes, choices, rush and
 /// note instead; the product and term stay.
@@ -65,7 +66,7 @@ class _NewPrintOrderPageState extends State<NewPrintOrderPage> {
 
   Future<void> _load() async {
     try {
-      final products = await widget.api.products(widget.membership);
+      final products = [for (final p in await widget.api.products(widget.membership)) if (!p.isSheet) p];
       final choices = await widget.loadChoices();
       if (!mounted) return;
       final editing = widget.editing;
@@ -193,7 +194,7 @@ class _NewPrintOrderPageState extends State<NewPrintOrderPage> {
                   subtitle: item.detail.isEmpty ? null : Text(item.detail),
                   onChanged: (on) => setState(() => on == true ? _classIds.add(item.id) : _classIds.remove(item.id)),
                 ),
-              for (final option in _product?.options ?? const <PrintProductOption>[]) ...[
+              for (final option in _product?.choosable ?? const <PrintProductOption>[]) ...[
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   key: Key('new-print-option-${option.key}'),

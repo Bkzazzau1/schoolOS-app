@@ -7,6 +7,7 @@ import '../data/print_order_choices.dart';
 import '../data/print_orders_api.dart';
 import '../domain/print_order.dart';
 import 'new_print_order_page.dart';
+import 'new_sheet_order_page.dart';
 import 'print_order_page.dart';
 import 'print_order_sections.dart';
 
@@ -90,8 +91,32 @@ class _PrintOrdersPageState extends State<PrintOrdersPage> {
   }
 
   Future<void> _new() async {
+    final sheets = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            key: const Key('print-order-new-cards'),
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('Report cards'),
+            subtitle: const Text("The term's released cards, class by class."),
+            onTap: () => Navigator.of(context).pop(false),
+          ),
+          ListTile(
+            key: const Key('print-order-new-sheets'),
+            leading: const Icon(Icons.menu_book_outlined),
+            title: const Text('Exam sheets'),
+            subtitle: const Text('Answer booklets and sheets, objective and graph sheets, blank or named.'),
+            onTap: () => Navigator.of(context).pop(true),
+          ),
+        ]),
+      ),
+    );
+    if (sheets == null || !mounted) return;
     final made = await Navigator.of(context).push<PrintOrder>(MaterialPageRoute(
-      builder: (_) => NewPrintOrderPage(membership: widget.membership, api: widget.api!, loadChoices: widget.loadChoices),
+      builder: (_) => sheets
+          ? NewSheetOrderPage(membership: widget.membership, api: widget.api!, loadChoices: widget.loadChoices)
+          : NewPrintOrderPage(membership: widget.membership, api: widget.api!, loadChoices: widget.loadChoices),
     ));
     await _load();
     if (made != null && mounted) await _open(made);
@@ -104,7 +129,8 @@ class _PrintOrdersPageState extends State<PrintOrdersPage> {
       return const _Message(
         key: Key('print-orders-no-server'),
         icon: Icons.cloud_off_outlined,
-        text: "Print orders need your school's server. Connect this app to it to order printed report cards.",
+        text: "Print orders need your school's server. Connect this app to it to order printed report cards and exam "
+            'sheets.',
       );
     }
     if (_notOpen) {
@@ -127,8 +153,8 @@ class _PrintOrdersPageState extends State<PrintOrdersPage> {
           Expanded(
             child: Text(
               widget.canPrepare
-                  ? 'Order printed report cards. The server checks every card and prices the order; you approve the '
-                      'files before paying.'
+                  ? 'Order printed report cards and exam sheets. The server checks and prices the order; you approve '
+                      'the files before paying.'
                   : 'Approved print orders waiting for payment, and their progress.',
               style: theme.textTheme.bodyMedium,
             ),
@@ -163,7 +189,7 @@ class _PrintOrdersPageState extends State<PrintOrdersPage> {
               subtitle: Text([
                 order.classNames,
                 '${order.termName} ${order.sessionName}'.trim(),
-                '${order.quantity} card${order.quantity == 1 ? '' : 's'}',
+                order.units,
                 if (order.totalMinor != null) printMoney(order.totalMinor),
                 if (order.balanceMinor > 0 && order.approvedAt != null) '${printMoney(order.balanceMinor)} to pay',
               ].where((part) => part.isNotEmpty).join(' · ')),
