@@ -15,7 +15,8 @@ import 'proprietor_structure_repository.dart';
 
 const jobRolePresets = <String, String>{
   'custom': 'Custom role',
-  'sectionHead': 'Head of section',
+  // Its job title comes from the section: Headmaster or Headmistress for Primary, Head of Nursery for a nursery.
+  'sectionHead': 'Section head (Headmaster, Head of Nursery...)',
   'finance': 'Finance Officer',
   'administrator': 'Administrator',
   'teacher': 'Teacher',
@@ -197,6 +198,9 @@ class JobAssignmentRepository {
         throw ArgumentError('Choose a person in this school directory.');
       }
       name = matches.first.name;
+    }
+    if (role == 'sectionHead' && title.trim() == 'Headmaster / Headmistress') {
+      throw ArgumentError('Say whether they are the Headmaster or the Headmistress.');
     }
     final contact = email.trim().toLowerCase();
     if (name.trim().isEmpty ||

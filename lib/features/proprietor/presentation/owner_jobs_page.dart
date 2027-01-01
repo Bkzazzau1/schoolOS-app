@@ -4,6 +4,7 @@ import '../../../core/sync/sync_scope.dart';
 
 import '../../../core/sync/sync_mutation.dart';
 import '../data/job_assignment_repository.dart';
+import '../data/proprietor_structure_repository.dart';
 import '../../administrator/domain/administrator_staff_models.dart';
 import '../domain/proprietor_structure_models.dart';
 
@@ -100,6 +101,25 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
   String _sectionLabel(AcademicSection section) {
     final campus = _multiCampus ? _campusName(section.campusId) : '';
     return campus.isEmpty ? section.name : '${section.name} · $campus';
+  }
+
+  AcademicSection? get _section => _sections.where((s) => s.id == _sectionId).firstOrNull;
+
+  /// The titles a section head of the chosen section can hold (Headmaster or Headmistress for Primary).
+  List<String> get _headTitles {
+    final section = _section;
+    return section == null ? const [] : ProprietorStructureRepository.headTitleChoices(section);
+  }
+
+  /// The section head's title when it need not be asked: the only one there is, or the title this same person
+  /// already holds as the section's head in Structure & Leadership. Null when the owner must say which.
+  String? get _headTitleDefault {
+    final section = _section;
+    if (section == null) return null;
+    final choices = _headTitles;
+    if (choices.length == 1) return choices.single;
+    final sameHead = section.leaderName.trim().isNotEmpty && section.leaderName.trim() == _name.text.trim();
+    return sameHead && choices.contains(section.leaderTitle) ? section.leaderTitle : null;
   }
 
   String _jobScope(Map<String, Object?> payload) {
@@ -299,6 +319,9 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
                     : (id) => setState(() {
                         _personId = id;
                         _name.text = _people.firstWhere((p) => p.id == id).name;
+                        if (_role == 'sectionHead' && _title.text.trim().isEmpty) {
+                          _title.text = _headTitleDefault ?? '';
+                        }
                       }),
                 validator: (id) =>
                     id == null ? 'Select a person from the directory.' : null,
@@ -352,15 +375,20 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
               decoration: const InputDecoration(labelText: 'Role preset'),
               items: [
                 for (final role in jobRolePresets.entries)
-                  DropdownMenuItem(value: role.key, child: Text(role.value)),
+                  DropdownMenuItem(
+                    value: role.key,
+                    child: Text(role.value, overflow: TextOverflow.ellipsis),
+                  ),
               ],
               onChanged: _busy
                   ? null
                   : (role) => setState(() {
                       _role = role!;
-                      _title.text = role == 'custom'
-                          ? ''
-                          : jobRolePresets[role]!;
+                      _title.text = switch (role) {
+                        'custom' => '',
+                        'sectionHead' => _headTitleDefault ?? '',
+                        _ => jobRolePresets[role]!,
+                      };
                       _duties
                         ..clear()
                         ..addAll(dutiesForJobRole(role));
@@ -421,6 +449,7 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
                         } else {
                           _sectionId = value;
                         }
+                        if (_role == 'sectionHead') _title.text = _headTitleDefault ?? '';
                       }),
               validator: (_) => _role == 'sectionHead' && _sectionId == null
                   ? 'Choose the section this person will head.'
@@ -444,13 +473,41 @@ class _OwnerJobsPageState extends State<OwnerJobsPage> with SyncRefresh<OwnerJob
                 ],
               ),
             ],
+            if (_role == 'sectionHead' && _headTitles.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                _headTitles.length > 1 ? 'Title: say which' : 'Title',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 6),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _title,
+                builder: (context, value, _) => Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final choice in _headTitles)
+                      ChoiceChip(
+                        key: ValueKey('job-head-title-$choice'),
+                        label: Text(choice),
+                        selected: value.text.trim() == choice,
+                        onSelected: _busy ? null : (_) => _title.text = choice,
+                      ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             TextFormField(
               controller: _title,
               enabled: !_busy,
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Enter a job title or choose a role preset.'
-                  : null,
+              validator: (value) {
+                final typed = value?.trim() ?? '';
+                if (_role == 'sectionHead' && (typed.isEmpty || typed == 'Headmaster / Headmistress') && _headTitles.length > 1) {
+                  return 'Choose ${_headTitles.join(' or ')}.';
+                }
+                return typed.isEmpty ? 'Enter a job title or choose a role preset.' : null;
+              },
               decoration: const InputDecoration(
                 labelText: 'Job title',
                 hintText:

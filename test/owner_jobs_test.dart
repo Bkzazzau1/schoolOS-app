@@ -221,7 +221,7 @@ void main() {
   testWidgets('registered picker and section-head preset save selected scope', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1400, 1800);
+    tester.view.physicalSize = const Size(1400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -242,7 +242,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Head of section').last);
+    await tester.tap(find.text('Section head (Headmaster, Head of Nursery...)').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save assignment'));
     await tester.pumpAndSettle();
@@ -255,15 +255,59 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Primary School').last);
     await tester.pumpAndSettle();
+    // Primary's head is its Headmaster or its Headmistress: the owner says which.
+    await tester.tap(find.text('Save assignment'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose Headmaster or Headmistress.'), findsOneWidget);
+    expect(await repository.load(), isEmpty);
+    await tester.tap(find.byKey(const ValueKey('job-head-title-Headmistress')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save assignment'));
     await tester.pumpAndSettle();
     final job = (await repository.load()).single;
     expect(job.payload['registeredStaffId'], 'STAFF-001');
     expect(job.payload['sectionId'], 'primary');
+    expect(job.payload['title'], 'Headmistress');
     expect(
       job.payload['duties'],
       unorderedEquals(dutiesForJobRole('sectionHead')),
     );
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('the head of a nursery is its Head of Nursery without being asked', (tester) async {
+    tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await seedClassicStaff(database, tenantId: owner.schoolId);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OwnerJobsPage(repository: repository, onChanged: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registered person'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mrs. Amina Yusuf (Secondary)').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Section head (Headmaster, Head of Nursery...)').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nursery / Early Years').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('job-head-title-Head of Nursery')), findsOneWidget);
+    expect(find.byKey(const ValueKey('job-head-title-Headmaster')), findsNothing);
+    await tester.tap(find.text('Save assignment'));
+    await tester.pumpAndSettle();
+    final job = (await repository.load()).single;
+    expect((job.payload['sectionId'], job.payload['title']), ('nursery', 'Head of Nursery'));
     expect(tester.takeException(), isNull);
   });
   testWidgets('owner can prepare an assignment on a phone', (tester) async {
@@ -301,7 +345,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
-  testWidgets('with no sections yet, Head of section points to where to make one', (
+  testWidgets('with no sections yet, the section head preset points to where to make one', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1400, 1800);
@@ -333,7 +377,7 @@ void main() {
 
     await tester.tap(find.byType(DropdownButtonFormField<String>).at(0));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Head of section').last);
+    await tester.tap(find.text('Section head (Headmaster, Head of Nursery...)').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('No sections exist yet'), findsOneWidget);
 

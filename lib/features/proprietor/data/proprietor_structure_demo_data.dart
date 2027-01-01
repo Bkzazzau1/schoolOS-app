@@ -12,11 +12,12 @@ const standardCampuses = <Campus>[
 const standardAcademicSections = <AcademicSection>[
   AcademicSection(
     id: 'nursery', name: 'Nursery / Early Years', stage: 'Nursery', campusId: 'main',
-    leaderTitle: 'Head Teacher', leaderName: '', classes: 0,
+    leaderTitle: 'Head of Nursery', leaderName: '', classes: 0,
   ),
   AcademicSection(
     id: 'primary', name: 'Primary School', stage: 'Primary', campusId: 'main',
-    leaderTitle: 'Headmistress', leaderName: '', classes: 0,
+    // The owner says which when they appoint one.
+    leaderTitle: 'Headmaster / Headmistress', leaderName: '', classes: 0,
   ),
   AcademicSection(
     id: 'secondary', name: 'Secondary School', stage: 'Secondary', campusId: 'main',
@@ -52,7 +53,7 @@ const initialAcademicSections = <AcademicSection>[
     name: 'Nursery / Early Years',
     stage: 'Nursery',
     campusId: 'kaduna',
-    leaderTitle: 'Head Teacher',
+    leaderTitle: 'Head of Nursery',
     leaderName: 'Mrs. Mary Daniel',
     classes: 2,
   ),
@@ -80,7 +81,7 @@ const initialLeadershipAppointments = <LeadershipAppointment>[
   LeadershipAppointment(
     id: 'L-001',
     person: 'Mrs. Mary Daniel',
-    title: 'Head Teacher',
+    title: 'Head of Nursery',
     level: LeadershipLevel.sectionHead,
     sectionId: 'nursery',
   ),

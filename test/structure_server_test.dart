@@ -210,6 +210,54 @@ void main() {
       expect(ProprietorStructureRepository.suggestedTitle(nursery, LeadershipLevel.hod), 'Head of Department');
     });
 
+    test('each stage head has its own title: Headmaster or Headmistress for Primary, Head of Nursery', () {
+      AcademicSection section(String stage, {String title = '', String leader = ''}) => AcademicSection(
+            id: stage.toLowerCase(), name: '$stage School', stage: stage, campusId: '', leaderTitle: title,
+            leaderName: leader, classes: 0,
+          );
+      final nursery = standardAcademicSections.firstWhere((s) => s.id == 'nursery');
+      final primary = standardAcademicSections.firstWhere((s) => s.id == 'primary');
+      expect(ProprietorStructureRepository.headTitleFor(nursery), 'Head of Nursery');
+      expect(ProprietorStructureRepository.headTitleChoices(nursery), ['Head of Nursery']);
+      expect(ProprietorStructureRepository.defaultHeadTitle(nursery), 'Head of Nursery');
+      // "Head Teacher" was the old default for a nursery; Early Years is a nursery too.
+      expect(ProprietorStructureRepository.headTitleFor(section('Nursery', title: 'Head Teacher')), 'Head of Nursery');
+      expect(ProprietorStructureRepository.headTitleFor(section('Early Years')), 'Head of Nursery');
+
+      expect(ProprietorStructureRepository.headTitleFor(primary), 'Headmaster / Headmistress');
+      expect(ProprietorStructureRepository.headTitleChoices(primary), ['Headmaster', 'Headmistress']);
+      expect(ProprietorStructureRepository.defaultHeadTitle(primary), isNull); // the owner says which
+      // A stored title with nobody appointed is only a default; an appointed head keeps theirs.
+      expect(ProprietorStructureRepository.headTitleFor(section('Primary', title: 'Headmistress')), 'Headmaster / Headmistress');
+      final appointed = section('Primary', title: 'Headmaster', leader: 'Mr. Musa');
+      expect(ProprietorStructureRepository.headTitleFor(appointed), 'Headmaster');
+      expect(ProprietorStructureRepository.defaultHeadTitle(appointed), 'Headmaster');
+
+      expect(ProprietorStructureRepository.headTitleChoices(section('Secondary', title: 'Principal')), ['Principal']);
+    });
+
+    test('a Primary head is appointed as its Headmaster or its Headmistress, never both', () async {
+      final structure = await setUpFirst();
+      final primary = (await structure.load()).sections.firstWhere((s) => s.id == 'primary');
+      final unsaid = await structure.replaceSectionHead(section: primary, person: 'Mrs. Hauwa Sule');
+      expect((unsaid.success, unsaid.message), (false, 'Choose Headmaster or Headmistress first.'));
+      expect(sent, isEmpty);
+      final both = await structure.appoint(
+        section: primary, person: 'Mrs. Hauwa Sule', level: LeadershipLevel.sectionHead, title: 'Headmaster / Headmistress',
+      );
+      expect((both.success, both.message), (false, 'Say whether they are the Headmaster or the Headmistress.'));
+
+      final result = await structure.replaceSectionHead(section: primary, person: 'Mrs. Hauwa Sule', title: 'Headmistress');
+      expect((result.success, result.message), (true, 'Mrs. Hauwa Sule is now the Headmistress of Primary School.'));
+      final after = await structure.load();
+      expect(after.leaders.single.title, 'Headmistress');
+      expect(after.sections.firstWhere((s) => s.id == 'primary').leaderTitle, 'Headmistress');
+
+      final nursery = after.sections.firstWhere((s) => s.id == 'nursery');
+      final head = await structure.replaceSectionHead(section: nursery, person: 'Mrs. Mary Daniel');
+      expect(head.message, 'Mrs. Mary Daniel is now the Head of Nursery.');
+    });
+
     test('replacing a head sends the appointment first and then the section', () async {
       final (structure, section) = await setUpWithHead();
       final result = await structure.replaceSectionHead(section: section, person: 'Mrs. Amina Yusuf');
@@ -357,6 +405,52 @@ void main() {
       expect(find.text('Replace section head'), findsOneWidget);
       // With a head, the form moves on to a deputy, titled to match.
       expect(find.widgetWithText(TextFormField, 'Vice Principal'), findsOneWidget);
+    });
+
+    testWidgets('the Primary head card asks Headmaster or Headmistress before the person', (tester) async {
+      final original = FlutterError.onError;
+      FlutterError.onError = (details) {
+        if (!details.exceptionAsString().contains('overflowed')) original?.call(details);
+      };
+      addTearDown(() => FlutterError.onError = original);
+      tester.view.physicalSize = const Size(1800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await db.upsertLocalRecord(
+        tenantId: owner.schoolId,
+        entityType: AdministratorStaffRepository.directoryEntityType,
+        entityId: 's1',
+        payload: {'id': 's1', 'name': 'Mrs. Hauwa Sule', 'role': 'Teacher', 'section': 'Primary', 'fileStatus': 'Complete'},
+        serverVersion: 1,
+      );
+      final structure = repo();
+      await tester.runAsync(() => structure.setUpStandardStructure());
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ProprietorStructurePage(schoolName: 'BrightGate', repository: structure, onActionRequested: (_) {}, onStructureChanged: () {}),
+        ),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.pump();
+      await tester.tap(find.text('Primary School').first);
+      await tester.pump();
+
+      expect(find.text('Headmaster / Headmistress'), findsWidgets);
+      expect(find.text('Choose Headmaster or Headmistress first.'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('head-title-Headmistress')));
+      await tester.pump();
+      expect(find.text('Choose Headmaster or Headmistress first.'), findsNothing);
+
+      await tester.tap(find.text('Appoint the Headmistress'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mrs. Hauwa Sule').last);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Mrs. Hauwa Sule is now the Headmistress of Primary School.'), findsOneWidget);
+      final primary = (await tester.runAsync(() => structure.load()))!.sections.firstWhere((s) => s.id == 'primary');
+      expect((primary.leaderTitle, primary.leaderName), ('Headmistress', 'Mrs. Hauwa Sule'));
     });
 
     testWidgets('a refusal while setting up is shown on the card', (tester) async {

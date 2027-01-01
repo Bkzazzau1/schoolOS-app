@@ -3,8 +3,8 @@
 const noticeboardPublishingAuthority = [
   ('Proprietor', 'May publish whole-school and any authorized campus notice.'),
   ('Principal / Vice Principal', 'Secondary and delegated whole-school operational announcements.'),
-  ('Headmistress / Headmaster', 'Primary notices within Primary scope.'),
-  ('Head Teacher', 'Early Years notices within Early Years scope.'),
+  ('Headmaster / Headmistress', 'Primary notices within Primary scope.'),
+  ('Head of Nursery', 'Nursery notices within Nursery scope.'),
   ('Teachers', 'Class notices only when explicit class-publishing permission is enabled.'),
 ];
 const noticeboardDeliveryChannels = [

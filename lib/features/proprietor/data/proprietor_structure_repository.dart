@@ -56,15 +56,44 @@ class ProprietorStructureRepository {
     return [for (final person in staff) person.name]..sort();
   }
 
+  /// Whether a stage is the school's nursery: Nursery, Early Years, Creche, Kindergarten or Pre-school.
+  static bool isNurseryStage(String stage) {
+    final s = stage.toLowerCase();
+    return const ['nursery', 'early', 'creche', 'crèche', 'kindergarten', 'pre-school', 'preschool']
+        .any(s.contains);
+  }
+
   /// The title a section's head holds: the section's own (Principal, Headmistress...) or the usual one for its stage.
+  /// Primary's head is a Headmaster or a Headmistress, and until one is appointed the post says both. The head of
+  /// a nursery is the Head of Nursery ("Head Teacher" was the old default there, so it reads as Head of Nursery too).
   static String headTitleFor(AcademicSection section) {
     final own = section.leaderTitle.trim();
-    if (own.isNotEmpty) return own;
+    final nursery = isNurseryStage(section.stage);
+    final unappointedPrimary = section.stage == 'Primary' && section.leaderName.trim().isEmpty;
+    if (own.isNotEmpty && !(nursery && own == 'Head Teacher') && !unappointedPrimary) return own;
+    if (nursery) return 'Head of Nursery';
     return switch (section.stage) {
       'Primary' => 'Headmaster / Headmistress',
       'Secondary' => 'Principal',
-      _ => 'Head Teacher',
+      _ => own.isNotEmpty ? own : 'Head Teacher',
     };
+  }
+
+  /// The titles the owner chooses from when naming a section's head: Headmaster or Headmistress for Primary, Head
+  /// of Nursery for a nursery, otherwise the section's own title (Principal for Secondary).
+  static List<String> headTitleChoices(AcademicSection section) {
+    if (isNurseryStage(section.stage)) return const ['Head of Nursery'];
+    if (section.stage == 'Primary') return const ['Headmaster', 'Headmistress'];
+    return [headTitleFor(section)];
+  }
+
+  /// The title to give a new head of [section] when the owner has not said which: the only choice when there is
+  /// one, or the current head's title when it is one of the choices. Null when the owner must choose (Primary).
+  static String? defaultHeadTitle(AcademicSection section) {
+    final choices = headTitleChoices(section);
+    if (choices.length == 1) return choices.single;
+    final current = headTitleFor(section);
+    return choices.contains(current) ? current : null;
   }
 
   /// An official title to start from for a new post, so the owner does not have to make one up.
@@ -144,6 +173,13 @@ class ProprietorStructureRepository {
       );
     }
 
+    if (level == LeadershipLevel.sectionHead && normalizedTitle == 'Headmaster / Headmistress') {
+      return const StructureChangeResult(
+        success: false,
+        message: 'Say whether they are the Headmaster or the Headmistress.',
+      );
+    }
+
     final snapshot = await load();
     final sectionLeaders = snapshot.leaders
         .where((leader) => leader.sectionId == section.id)
@@ -219,10 +255,12 @@ class ProprietorStructureRepository {
   }
 
   /// Makes [person] the section's head: replaces the current one, or - when nobody has been appointed yet - appoints the
-  /// first. Either way the section itself is updated too, so its card shows the name.
+  /// first. Either way the section itself is updated too, so its card shows the name. [title] is the head's title
+  /// from [headTitleChoices]: the owner says whether Primary's head is its Headmaster or its Headmistress.
   Future<StructureChangeResult> replaceSectionHead({
     required AcademicSection section,
     required String person,
+    String? title,
   }) async {
     if (person.trim().isEmpty) {
       return const StructureChangeResult(success: false, message: 'Choose a staff member.');
@@ -236,18 +274,22 @@ class ProprietorStructureRepository {
         break;
       }
     }
-    final title = headTitleFor(section);
+    final choices = headTitleChoices(section);
+    final chosen = title != null && choices.contains(title) ? title : defaultHeadTitle(section);
+    if (chosen == null) {
+      return StructureChangeResult(success: false, message: 'Choose ${choices.join(' or ')} first.');
+    }
     if (currentHead == null) {
       final first = LeadershipAppointment(
         id: _nextLeaderId(snapshot.leaders),
         person: person,
-        title: title,
+        title: chosen,
         level: LeadershipLevel.sectionHead,
         sectionId: section.id,
       );
       return _saveHead(section, first, SyncOperation.create);
     }
-    return _saveHead(section, currentHead.copyWith(person: person, title: title), SyncOperation.update);
+    return _saveHead(section, currentHead.copyWith(person: person, title: chosen), SyncOperation.update);
   }
 
   /// Saves a section's head: the appointment first (the server checks it), then the section that shows the head's name.
@@ -295,9 +337,11 @@ class ProprietorStructureRepository {
     final sectionRefused = await _confirm(membership.schoolId, _sectionEntity, updatedSection.id);
     if (sectionRefused != null) return sectionRefused;
 
+    // "the Head of Nursery", but "the Headmistress of Primary School".
+    final where = head.title.startsWith('Head of ') ? '' : ' of ${section.name}';
     return StructureChangeResult(
       success: true,
-      message: '${head.person} is now the ${head.title} of ${section.name}.',
+      message: '${head.person} is now the ${head.title}$where.',
     );
   }
 

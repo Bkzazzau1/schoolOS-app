@@ -173,7 +173,7 @@ class _ProprietorStructurePageState extends State<ProprietorStructurePage> with 
     }
   }
 
-  Future<void> _replaceHead(String person) async {
+  Future<void> _replaceHead(String person, String? title) async {
     if (_saving || _snapshot == null) return;
     setState(() {
       _saving = true;
@@ -182,6 +182,7 @@ class _ProprietorStructurePageState extends State<ProprietorStructurePage> with 
     final result = await widget.repository.replaceSectionHead(
       section: _selectedSection,
       person: person,
+      title: title,
     );
     if (!mounted) return;
     setState(() {
@@ -503,7 +504,7 @@ class _SectionCard extends StatelessWidget {
               Text(section.name, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
               Text(campusName ?? 'Not assigned to a campus', style: theme.textTheme.bodySmall),
               const Spacer(),
-              Text(section.leaderTitle, style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(ProprietorStructureRepository.headTitleFor(section), style: const TextStyle(fontWeight: FontWeight.w800)),
               Text(
                 section.leaderName.isEmpty ? 'Not yet appointed' : section.leaderName,
                 style: section.leaderName.isEmpty ? const TextStyle(fontStyle: FontStyle.italic) : null,
@@ -558,7 +559,7 @@ class _StructureWorkspace extends StatelessWidget {
   final bool saving;
   final String? notice;
   final int headChoiceReset;
-  final ValueChanged<String> onReplaceHead;
+  final void Function(String person, String? title) onReplaceHead;
   final ValueChanged<String> onPersonChanged;
   final ValueChanged<LeadershipLevel> onLevelChanged;
   final ValueChanged<String> onTitleChanged;
@@ -638,6 +639,31 @@ class _StructureWorkspace extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'Official title', hintText: 'e.g. Vice Principal Academics'),
             onChanged: onTitleChanged,
           ),
+          if (level == LeadershipLevel.sectionHead &&
+              ProprietorStructureRepository.headTitleChoices(section).length > 1) ...[
+            const SizedBox(height: 8),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: title,
+              builder: (context, value, _) => Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final choice in ProprietorStructureRepository.headTitleChoices(section))
+                    ChoiceChip(
+                      key: ValueKey('appoint-head-title-$choice'),
+                      label: Text(choice),
+                      selected: value.text.trim() == choice,
+                      onSelected: saving
+                          ? null
+                          : (_) {
+                              title.text = choice;
+                              onTitleChanged(choice);
+                            },
+                    ),
+                ],
+              ),
+            ),
+          ],
           if (level == LeadershipLevel.hod) ...[
             const SizedBox(height: 12),
             TextFormField(
@@ -701,7 +727,10 @@ class _StructureWorkspace extends StatelessWidget {
   }
 }
 
-class _HeadControl extends StatelessWidget {
+/// The section head's card: who heads the section and under what title. Primary's head is the Headmaster or the
+/// Headmistress: the owner says which before choosing the person, and can change it later. A nursery's head is the
+/// Head of Nursery.
+class _HeadControl extends StatefulWidget {
   const _HeadControl({
     required this.section,
     required this.people,
@@ -715,12 +744,40 @@ class _HeadControl extends StatelessWidget {
   final List<String> people;
   final bool saving;
   final int resetToken;
-  final ValueChanged<String> onChanged;
+  final void Function(String person, String? title) onChanged;
   final VoidCallback onInviteStaff;
 
   @override
+  State<_HeadControl> createState() => _HeadControlState();
+}
+
+class _HeadControlState extends State<_HeadControl> {
+  String? _title;
+
+  @override
+  void initState() {
+    super.initState();
+    _title = ProprietorStructureRepository.defaultHeadTitle(widget.section);
+  }
+
+  @override
+  void didUpdateWidget(_HeadControl old) {
+    super.didUpdateWidget(old);
+    if (old.section.id != widget.section.id ||
+        old.section.leaderTitle != widget.section.leaderTitle ||
+        old.section.leaderName != widget.section.leaderName ||
+        old.resetToken != widget.resetToken) {
+      _title = ProprietorStructureRepository.defaultHeadTitle(widget.section);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final section = widget.section;
     final hasLeader = section.leaderName.isNotEmpty;
+    final choices = ProprietorStructureRepository.headTitleChoices(section);
+    final mustChoose = choices.length > 1;
+    final shownTitle = ProprietorStructureRepository.headTitleFor(section);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -732,25 +789,54 @@ class _HeadControl extends StatelessWidget {
         children: [
           const Text('SECTION HEAD', style: TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 5),
-          Text(section.leaderTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+          Text(shownTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
           Text(hasLeader ? section.leaderName : 'Not yet appointed', style: hasLeader ? null : const TextStyle(fontStyle: FontStyle.italic)),
+          if (mustChoose && widget.people.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('Title', style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final choice in choices)
+                  ChoiceChip(
+                    key: ValueKey('head-title-$choice'),
+                    label: Text(choice),
+                    selected: _title == choice,
+                    onSelected: widget.saving
+                        ? null
+                        : (_) {
+                            setState(() => _title = choice);
+                            // The same head under the other title: saved at once.
+                            if (hasLeader && choice != section.leaderTitle) widget.onChanged(section.leaderName, choice);
+                          },
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
-          if (people.isEmpty)
+          if (widget.people.isEmpty)
             OutlinedButton.icon(
-              onPressed: onInviteStaff,
+              onPressed: widget.onInviteStaff,
               icon: const Icon(Icons.person_add_alt_1_rounded),
               label: const Text('Add staff to appoint one'),
             )
           else
             DropdownButtonFormField<String>(
-            isExpanded: true,
-              key: ValueKey('head-${section.id}-${section.leaderName}-$resetToken'),
-              initialValue: people.contains(section.leaderName) ? section.leaderName : null,
+              isExpanded: true,
+              key: ValueKey('head-${section.id}-${section.leaderName}-${widget.resetToken}'),
+              initialValue: widget.people.contains(section.leaderName) ? section.leaderName : null,
               decoration: InputDecoration(
-                labelText: hasLeader ? 'Replace section head' : 'Appoint the ${section.leaderTitle.isEmpty ? 'section head' : section.leaderTitle}',
+                labelText: hasLeader ? 'Replace section head' : 'Appoint the ${_title ?? shownTitle}',
+                helperText: _title == null ? 'Choose ${choices.join(' or ')} first.' : null,
               ),
-              items: [for (final person in people) DropdownMenuItem(value: person, child: Text(person))],
-              onChanged: saving ? null : (value) { if (value != null && value != section.leaderName) onChanged(value); },
+              items: [for (final person in widget.people) DropdownMenuItem(value: person, child: Text(person))],
+              onChanged: widget.saving || _title == null
+                  ? null
+                  : (value) {
+                      if (value != null && value != section.leaderName) widget.onChanged(value, _title);
+                    },
             ),
         ],
       ),
