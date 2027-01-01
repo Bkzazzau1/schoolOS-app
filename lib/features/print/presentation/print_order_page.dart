@@ -210,7 +210,14 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
         Text(order.sheet!.summary, key: const Key('print-sheet-summary'), style: theme.textTheme.bodySmall),
       if (order.options.isNotEmpty)
         Text(
-          order.options.entries.map((e) => e.key == 'pages' ? '${e.value} pages' : e.value).join(', '),
+          order.options.entries
+              .map((e) => switch ((e.key, e.value)) {
+                    ('pages', final pages) => '$pages pages',
+                    ('sides', 'one') => 'One side',
+                    ('sides', 'two') => 'Both sides',
+                    (_, final value) => value,
+                  })
+              .join(', '),
           style: theme.textTheme.bodySmall,
         ),
       if (next.isNotEmpty)
@@ -386,7 +393,9 @@ class _PrintOrderPageState extends State<PrintOrderPage> {
                 : order.isSheets
                     ? pupil.admissionNumber
                     : pupil.copyReplaced
-                        ? 'The card was reopened for correction after approval. The printed copy is out of date.'
+                        ? order.isIdCards
+                            ? "This pupil's card was replaced or cancelled since the files were made."
+                            : 'The card was reopened for correction after approval. The printed copy is out of date.'
                         : pupil.problems.map((p) => p.message).join(' ')),
             trailing: !order.may.change
                 ? null

@@ -8,11 +8,14 @@ import '../data/print_order_choices.dart';
 import '../data/print_orders_api.dart';
 import '../domain/print_order.dart';
 
-/// Starts a report card print order: what to print, for which term and classes, and the product's choices. (Exam
-/// sheets have their own form, new_sheet_order_page.dart.) The server makes a
-/// draft, counts the pupils and checks every card; the school fixes or leaves out any problem before sending it for
-/// approval. Pops with the new order. Given [editing] (a draft), it changes that draft's classes, choices, rush and
-/// note instead; the product and term stay.
+/// Starts a report card print order, or one of plastic ID cards ([kind] `id_card`): what to print, for which term
+/// and classes, and the product's choices. (Exam sheets have their own form, new_sheet_order_page.dart.) The server
+/// makes a draft, counts the pupils and checks every card; the school fixes or leaves out any problem before sending
+/// it for approval. Pops with the new order. Given [editing] (a draft), it changes that draft's classes, choices,
+/// rush and note instead; the product and term stay.
+///
+/// An ID card order's pupils are the classes' lists for the term, with the card the ID card design makes now (its
+/// own QR code, valid once the school says the cards arrived); whether a card has a back comes from the design.
 class NewPrintOrderPage extends StatefulWidget {
   const NewPrintOrderPage({
     super.key,
@@ -20,12 +23,16 @@ class NewPrintOrderPage extends StatefulWidget {
     required this.api,
     required this.loadChoices,
     this.editing,
+    this.kind = 'report_card',
   });
 
   final SchoolMembership membership;
   final PrintOrdersApi api;
   final PrintChoicesLoader loadChoices;
   final PrintOrder? editing;
+
+  /// The kind of product a new order is for: `report_card` or `id_card` ([editing] keeps its own).
+  final String kind;
 
   @override
   State<NewPrintOrderPage> createState() => _NewPrintOrderPageState();
@@ -66,10 +73,13 @@ class _NewPrintOrderPageState extends State<NewPrintOrderPage> {
 
   Future<void> _load() async {
     try {
-      final products = [for (final p in await widget.api.products(widget.membership)) if (!p.isSheet) p];
+      final editing = widget.editing;
+      final products = [
+        for (final p in await widget.api.products(widget.membership))
+          if (editing != null ? !p.isSheet : p.kind == widget.kind) p,
+      ];
       final choices = await widget.loadChoices();
       if (!mounted) return;
-      final editing = widget.editing;
       setState(() {
         _products = products;
         _choices = choices;
@@ -134,13 +144,21 @@ class _NewPrintOrderPageState extends State<NewPrintOrderPage> {
     }
   }
 
+  bool get _idCards => _product?.isIdCard ?? widget.kind == printIdCardKind;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final products = _products;
     final choices = _choices;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.editing == null ? 'New print order' : 'Change ${widget.editing!.reference}')),
+      appBar: AppBar(
+        title: Text(widget.editing != null
+            ? 'Change ${widget.editing!.reference}'
+            : _idCards
+                ? 'New plastic ID card order'
+                : 'New print order'),
+      ),
       body: products == null || choices == null
           ? Center(
               child: _problem == null
@@ -234,7 +252,11 @@ class _NewPrintOrderPageState extends State<NewPrintOrderPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Nothing is charged yet. The server counts the pupils and checks each card first.',
+                _idCards
+                    ? 'Nothing is charged yet. The server counts the pupils and checks each has a passport photograph '
+                        'first. Each card has its own QR code, and is valid once you say the cards arrived.'
+                    : 'Nothing is charged yet. The server counts the pupils and checks each card first.',
+                key: const Key('new-print-footnote'),
                 style: theme.textTheme.bodySmall,
               ),
             ]),

@@ -27,8 +27,13 @@ String printNextStep(PrintOrder order) => switch (order.state) {
           : 'Approved. Pay the deposit to confirm the order.',
       'confirmed' || 'assigned' || 'in_production' || 'quality_check' =>
         'Confirmed. SkulGen is having it printed and will send it out.',
-      'dispatched' => 'It is on its way. Say when it arrives, or report a problem with what came.',
-      'delivered' => 'Delivered. Report a problem if something is wrong with it.',
+      'dispatched' => order.isIdCards
+          ? 'It is on its way. Say when it arrives: the cards are valid from then, and scanning one says so.'
+          : 'It is on its way. Say when it arrives, or report a problem with what came.',
+      'delivered' => order.isIdCards
+          ? "Delivered: the cards are valid now, and each pupil's older card stopped being valid. Report a problem "
+              'if something is wrong with them.'
+          : 'Delivered. Report a problem if something is wrong with it.',
       'disputed' => 'SkulGen is looking into the problem you reported.',
       'on_hold' => 'SkulGen has put this order on hold. See the history for why.',
       'cancelled' => 'This order was cancelled.',

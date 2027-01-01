@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exceptions.dart';
 import '../../../shared/models/school_membership.dart';
+import '../domain/design_format.dart' show maxIdCardsAtOnce;
 
 /// SkulGen Print on the school server (schoolOS_backend apps/designs, docs/contracts/design-format.md): checking and
 /// publishing a design, its versions, the server's own preview, and a report card's official PDF. Online only; the
@@ -72,6 +73,36 @@ class DesignsApi {
         },
         explainUnavailable: true,
       ));
+
+  /// What printing these pupils' ID cards would do now (named by their registration ids): how many are their
+  /// current cards already, how many change (their older cards stop being valid) and how many are new.
+  Future<IdCardCheck> idCardCheck(SchoolMembership m, List<String> registrationIds) async => IdCardCheck.fromJson(
+    _map(await _api.post('${_base(m)}id-cards/check/', query: _who(m), body: {'registrationIds': registrationIds})),
+  );
+
+  /// The pupils' ID cards, each with its own QR code, drawn by the server in each pupil's section's design: an A4
+  /// [layout] `sheet` to cut out, or `single` (one side a page with bleed) for a card printer. [replace] gives lost
+  /// cards' owners new ones and cancels the lost ones. At most [maxIdCardsAtOnce] a call.
+  Future<IdCardsMade> idCardPdf(
+    SchoolMembership m,
+    List<String> registrationIds, {
+    String layout = 'sheet',
+    bool replace = false,
+  }) async {
+    final file = await _api.postFile(
+      '${_base(m)}id-cards/pdf/',
+      query: _who(m),
+      body: {'registrationIds': registrationIds, 'layout': layout, if (replace) 'replace': true},
+      timeout: const Duration(seconds: 90),
+    );
+    return IdCardsMade(
+      pdf: Uint8List.fromList(file.bytes),
+      cards: file.count('x-cards'),
+      issued: file.count('x-cards-issued'),
+      replaced: file.count('x-cards-replaced'),
+      withoutPhoto: file.count('x-cards-without-photo'),
+    );
+  }
 
   /// A report card's official PDF: the school's issued copy, with its QR check, once the card is released.
   Future<Uint8List> reportCardPdf(SchoolMembership m, String cardId) async =>
@@ -156,4 +187,65 @@ class DesignsScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(DesignsScope oldWidget) => api != oldWidget.api;
+}
+
+/// What printing some pupils' ID cards would do now (apps/designs id_cards.check).
+class IdCardCheck {
+  const IdCardCheck({
+    required this.cards,
+    required this.same,
+    required this.changed,
+    required this.added,
+    required this.withoutPhoto,
+    required this.expiresOn,
+  });
+
+  factory IdCardCheck.fromJson(Map<String, Object?> json) {
+    int number(String key) => (json[key] as num?)?.toInt() ?? 0;
+    final dates = json['expiresOn'];
+    return IdCardCheck(
+      cards: number('cards'),
+      same: number('same'),
+      changed: number('changed'),
+      added: number('new'),
+      withoutPhoto: number('withoutPhoto'),
+      expiresOn: [if (dates is List) for (final day in dates) '$day'],
+    );
+  }
+
+  final int cards;
+
+  /// Already the pupils' current cards: printing them again changes nothing.
+  final int same;
+
+  /// Something on the card changed: the pupil gets a new card and the old one says "replaced" when scanned.
+  final int changed;
+
+  /// Pupils who have no card yet.
+  final int added;
+  final int withoutPhoto;
+
+  /// The dates the cards stop being valid (one a design).
+  final List<String> expiresOn;
+}
+
+/// The ID cards the server drew, and what it did.
+class IdCardsMade {
+  const IdCardsMade({
+    required this.pdf,
+    required this.cards,
+    required this.issued,
+    required this.replaced,
+    required this.withoutPhoto,
+  });
+
+  final Uint8List pdf;
+  final int cards;
+
+  /// New cards given out now (the rest were the pupils' current cards already).
+  final int issued;
+
+  /// Older cards that stopped being valid because of them.
+  final int replaced;
+  final int withoutPhoto;
 }

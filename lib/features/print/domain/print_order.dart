@@ -56,6 +56,9 @@ class PrintProductOption {
   final Map<String, String> choices;
 }
 
+/// The kind of product (and of order) that is plastic student ID cards.
+const printIdCardKind = 'id_card';
+
 class PrintProduct {
   const PrintProduct({
     required this.code,
@@ -91,13 +94,15 @@ class PrintProduct {
   final String code;
   final String name;
 
-  /// `report_card` or `exam_sheet` (print.md 5: booklets and sheets in the school's own designs).
+  /// `report_card`, `exam_sheet` (print.md 5: booklets and sheets in the school's own designs) or `id_card`
+  /// (plastic student ID cards in the school's ID card design).
   final String kind;
   final String unit;
   final int minimumQuantity;
   final List<PrintProductOption> options;
 
   bool get isSheet => kind == 'exam_sheet';
+  bool get isIdCard => kind == printIdCardKind;
 
   /// The choices the school picks (not the ones its design sets).
   List<PrintProductOption> get choosable => [for (final option in options) if (!option.setByDesign) option];
@@ -654,6 +659,7 @@ class PrintOrder {
     required this.stateLabel,
     required this.product,
     required this.productName,
+    this.kind = '',
     required this.termId,
     required this.termName,
     required this.sessionName,
@@ -698,6 +704,7 @@ class PrintOrder {
       stateLabel: _text(json['stateLabel']),
       product: _text(json['product']),
       productName: _text(json['productName']),
+      kind: _text(json['kind']),
       termId: _text(term['id']),
       termName: _text(term['name']),
       sessionName: _text(term['session']),
@@ -738,6 +745,9 @@ class PrintOrder {
   final String stateLabel;
   final String product;
   final String productName;
+
+  /// The product's kind (`report_card`, `exam_sheet`, `id_card`); empty from an older server.
+  final String kind;
   final String termId;
   final String termName;
   final String sessionName;
@@ -786,6 +796,9 @@ class PrintOrder {
   String get units => printUnits(quantity, unit);
 
   bool get isSheets => sheet != null;
+
+  /// Plastic ID cards: each pupil's card has its own QR code, valid once the school says the cards arrived.
+  bool get isIdCards => kind == printIdCardKind;
 
   bool get isDraft => state == 'draft';
 

@@ -91,32 +91,46 @@ class _PrintOrdersPageState extends State<PrintOrdersPage> {
   }
 
   Future<void> _new() async {
-    final sheets = await showModalBottomSheet<bool>(
+    final kind = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            key: const Key('print-order-new-cards'),
-            leading: const Icon(Icons.description_outlined),
-            title: const Text('Report cards'),
-            subtitle: const Text("The term's released cards, class by class."),
-            onTap: () => Navigator.of(context).pop(false),
-          ),
-          ListTile(
-            key: const Key('print-order-new-sheets'),
-            leading: const Icon(Icons.menu_book_outlined),
-            title: const Text('Exam sheets'),
-            subtitle: const Text('Answer booklets and sheets, objective and graph sheets, blank or named.'),
-            onTap: () => Navigator.of(context).pop(true),
-          ),
-        ]),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(
+              key: const Key('print-order-new-cards'),
+              leading: const Icon(Icons.description_outlined),
+              title: const Text('Report cards'),
+              subtitle: const Text("The term's released cards, class by class."),
+              onTap: () => Navigator.of(context).pop('report_card'),
+            ),
+            ListTile(
+              key: const Key('print-order-new-sheets'),
+              leading: const Icon(Icons.menu_book_outlined),
+              title: const Text('Exam sheets'),
+              subtitle: const Text('Answer booklets and sheets, objective and graph sheets, blank or named.'),
+              onTap: () => Navigator.of(context).pop('exam_sheet'),
+            ),
+            ListTile(
+              key: const Key('print-order-new-id-cards'),
+              leading: const Icon(Icons.badge_outlined),
+              title: const Text('Plastic ID cards'),
+              subtitle: const Text("PVC cards in the school's ID card design, class by class."),
+              onTap: () => Navigator.of(context).pop(printIdCardKind),
+            ),
+          ]),
+        ),
       ),
     );
-    if (sheets == null || !mounted) return;
+    if (kind == null || !mounted) return;
     final made = await Navigator.of(context).push<PrintOrder>(MaterialPageRoute(
-      builder: (_) => sheets
+      builder: (_) => kind == 'exam_sheet'
           ? NewSheetOrderPage(membership: widget.membership, api: widget.api!, loadChoices: widget.loadChoices)
-          : NewPrintOrderPage(membership: widget.membership, api: widget.api!, loadChoices: widget.loadChoices),
+          : NewPrintOrderPage(
+              membership: widget.membership,
+              api: widget.api!,
+              loadChoices: widget.loadChoices,
+              kind: kind,
+            ),
     ));
     await _load();
     if (made != null && mounted) await _open(made);

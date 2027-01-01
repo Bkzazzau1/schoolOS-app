@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/media/media_api.dart';
+import '../../print/data/designs_api.dart' show DesignsScope;
 import '../data/administrator_registration_repository.dart';
 import '../domain/administrator_registration_models.dart';
 import '../domain/administrator_students_models.dart';
@@ -227,6 +228,23 @@ class _AdministratorStudentProfilePageState extends State<AdministratorStudentPr
                                   ),
                                   icon: const Icon(Icons.badge_outlined),
                                   label: const Text('ID card'),
+                                ),
+                              // A lost card's new one, from the school server: scanning the lost one then says
+                              // it was cancelled.
+                              if (canHaveIdCard(widget.student) && DesignsScope.maybeOf(context) != null)
+                                OutlinedButton.icon(
+                                  key: const ValueKey('student-id-card-replace'),
+                                  onPressed: () => printStudentIdCards(
+                                    context,
+                                    schoolName: widget.schoolName,
+                                    students: [widget.student],
+                                    registrations: widget.registrations,
+                                    printer: widget.idCardPrinter,
+                                    title: 'ID card - ${record.fullName}',
+                                    replace: true,
+                                  ),
+                                  icon: const Icon(Icons.autorenew),
+                                  label: const Text('Replace lost card'),
                                 ),
                             ],
                           ),

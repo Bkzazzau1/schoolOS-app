@@ -65,18 +65,22 @@ class ApiClient {
   Future<List<int>> getBytes(String path, {Map<String, String>? query, bool explainUnavailable = false}) async {
     final response = await _exchange('GET', path, query: query, accept: '*/*');
     if (response.statusCode >= 200 && response.statusCode < 300) return response.bodyBytes;
-    if (explainUnavailable && response.statusCode == 503) {
-      Object? data;
-      try {
-        data = jsonDecode(utf8.decode(response.bodyBytes));
-      } on FormatException {
-        data = null;
-      }
-      final code = _codeFrom(data);
-      if (code != null) throw ApiException(503, _messageFrom(data, 503), code: code, details: data);
-    }
+    if (explainUnavailable) _explainUnavailable(response);
     _decode(response); // throws the server's own words
     throw const ApiOfflineException('The file could not be downloaded.');
+  }
+
+  /// A 503 that says why (`{"code", "message"}`) as an [ApiException] with the server's words.
+  void _explainUnavailable(http.Response response) {
+    if (response.statusCode != 503) return;
+    Object? data;
+    try {
+      data = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      data = null;
+    }
+    final code = _codeFrom(data);
+    if (code != null) throw ApiException(503, _messageFrom(data, 503), code: code, details: data);
   }
 
   /// A file the server makes from what is sent (a design's PDF preview): JSON in, the file's bytes out. Signed in
@@ -84,6 +88,25 @@ class ApiClient {
   Future<List<int>> postBytes(String path, {Object? body, Map<String, String>? query}) async {
     final response = await _exchange('POST', path, query: query, body: body ?? const {}, accept: '*/*');
     if (response.statusCode >= 200 && response.statusCode < 300) return response.bodyBytes;
+    _decode(response); // throws the server's own words
+    throw const ApiOfflineException('The file could not be made.');
+  }
+
+  /// [postBytes], with the response's headers too (what the server says it made), and waiting up to [timeout] for a
+  /// file that takes the server a while to draw. A 503 that says why is explained as in [getBytes].
+  Future<ApiFile> postFile(String path, {Object? body, Map<String, String>? query, Duration? timeout}) async {
+    final response = await _exchange(
+      'POST',
+      path,
+      query: query,
+      body: body ?? const {},
+      accept: '*/*',
+      timeout: timeout,
+    );
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return ApiFile(response.bodyBytes, response.headers);
+    }
+    _explainUnavailable(response);
     _decode(response); // throws the server's own words
     throw const ApiOfflineException('The file could not be made.');
   }
@@ -114,11 +137,12 @@ class ApiClient {
     bool authenticated = true,
     String accept = 'application/json',
     String? contentType,
+    Duration? timeout,
   }) async {
-    var response = await _request(method, path, query, body, authenticated, accept, contentType);
+    var response = await _request(method, path, query, body, authenticated, accept, contentType, timeout);
     if (response.statusCode == 401 && authenticated) {
       if (await _refreshOnce()) {
-        response = await _request(method, path, query, body, authenticated, accept, contentType);
+        response = await _request(method, path, query, body, authenticated, accept, contentType, timeout);
       }
       if (response.statusCode == 401) {
         await _tokens.clear();
@@ -136,6 +160,7 @@ class ApiClient {
     bool authenticated, [
     String accept = 'application/json',
     String? contentType,
+    Duration? wait,
   ]) async {
     final rawBytes = body is List<int>;
     final headers = <String, String>{
@@ -158,7 +183,7 @@ class ApiClient {
         'PATCH' => _http.patch(uri, headers: headers, body: encoded),
         _ => _http.post(uri, headers: headers, body: encoded),
       };
-      return await future.timeout(timeout);
+      return await future.timeout(wait ?? timeout);
     } on TimeoutException {
       throw const ApiOfflineException('The server took too long to answer.');
     } on SocketException {
@@ -240,4 +265,16 @@ class ApiClient {
       _ => 'Something went wrong (error $status).',
     };
   }
+}
+
+/// A file from the server, with what its headers say about it.
+class ApiFile {
+  const ApiFile(this.bytes, this.headers);
+
+  final List<int> bytes;
+
+  /// Header names in lower case, as package:http gives them.
+  final Map<String, String> headers;
+
+  int count(String header) => int.tryParse(headers[header.toLowerCase()] ?? '') ?? 0;
 }

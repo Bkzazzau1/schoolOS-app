@@ -12,11 +12,12 @@ import '../domain/design_format.dart';
 import '../domain/report_card_design_pdf.dart';
 import 'brand_kit_page.dart';
 import 'design_preview.dart';
+import 'id_card_design_page.dart';
 import 'print_orders_page.dart';
 import 'report_card_design_page.dart';
 import 'sheet_design_page.dart';
 
-/// SkulGen Print: how the school's documents look. The report card and exam sheet designs - for the whole school
+/// SkulGen Print: how the school's documents look. The report card, exam sheet and ID card designs - for the whole school
 /// and, where a section wants its own, for that section - and the brand kit they print from. The owner and the administrator
 /// change designs; only the owner publishes and changes the brand kit. The Orders tab orders printed report cards
 /// from SkulGen and follows them to the school.
@@ -92,7 +93,16 @@ class _PrintPageState extends State<PrintPage> {
     final snapshot = _snapshot;
     if (snapshot == null) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _product == PrintRepository.product
+      builder: (_) => _product == idCardProduct
+          ? IdCardDesignPage(
+              snapshot: snapshot,
+              repository: widget.repository,
+              sectionId: sectionId,
+              api: widget.api,
+              printer: widget.printer,
+              rasterize: widget.rasterize,
+            )
+          : _product == PrintRepository.product
           ? ReportCardDesignPage(
               snapshot: snapshot,
               repository: widget.repository,
@@ -161,13 +171,20 @@ class _PrintPageState extends State<PrintPage> {
   Widget _designs(BuildContext context, PrintSnapshot snapshot) {
     final theme = Theme.of(context);
     final cards = _product == PrintRepository.product;
-    final things = cards ? 'report cards' : '${(sheetNames[_product] ?? 'sheet').toLowerCase()}s';
+    final idCards = _product == idCardProduct;
+    final things = cards
+        ? 'report cards'
+        : idCards
+        ? 'ID cards'
+        : '${(sheetNames[_product] ?? 'sheet').toLowerCase()}s';
     String state(String? sectionId) {
       final published = snapshot.publishedFor(sectionId, _product);
       final draft = snapshot.draft(sectionId, _product);
       final parts = [
         if (published != null) 'Published version ${published.version}',
-        if (published == null && sectionId == null) 'Not published: ${cards ? 'cards' : 'sheets'} print with the classic template',
+        if (published == null && sectionId == null && idCards) 'Not published: cards print without a QR code',
+        if (published == null && sectionId == null && !idCards)
+          'Not published: ${cards ? 'cards' : 'sheets'} print with the classic template',
         if (published == null && sectionId != null) "Uses the school's design",
         if (draft != null) 'draft saved',
       ];
@@ -184,6 +201,7 @@ class _PrintPageState extends State<PrintPage> {
           const DropdownMenuItem(value: PrintRepository.product, child: Text('Report card')),
           for (final product in sheetProducts)
             DropdownMenuItem(value: product, child: Text('${sheetNames[product]} (exam sheet)')),
+          const DropdownMenuItem(value: idCardProduct, child: Text('Student ID card')),
         ],
         onChanged: (value) {
           if (value != null) setState(() => _product = value);
@@ -192,7 +210,7 @@ class _PrintPageState extends State<PrintPage> {
       if (!cards)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(sheetDescriptions[_product] ?? '', style: theme.textTheme.bodySmall),
+          child: Text(idCards ? idCardDescription : sheetDescriptions[_product] ?? '', style: theme.textTheme.bodySmall),
         ),
       const SizedBox(height: 12),
       Text(
