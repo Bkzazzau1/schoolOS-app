@@ -107,7 +107,7 @@ void main() {
     expect(find.text('Your SkulGen plan'), findsOneWidget);
     expect(find.text('Free start'), findsOneWidget);
     expect(find.textContaining('18 days left'), findsOneWidget);
-    expect(find.text('Wi-Fi clock-in for staff'), findsOneWidget);
+    expect(find.text('Every feature is open'), findsOneWidget);
     expect(find.text('Free months and invites'), findsOneWidget);
     // None of the old engineering words.
     expect(find.textContaining('billable'), findsNothing);

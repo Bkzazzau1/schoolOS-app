@@ -6,7 +6,7 @@ import '../domain/subscription_checkout_policy.dart';
 import 'school_plan_card.dart' show dayLabel;
 
 /// A short notice on the owner's home screen, shown only when the school's plan needs them:
-/// the free start ends within a week, or it is over and features are locked. Otherwise, and
+/// the free start ends within a week, or it is over and only the basic features are open. Otherwise, and
 /// whenever the plan cannot be loaded, it takes no space at all.
 ///
 /// In the Android app it never mentions paying (Google Play rules); it only says what is
@@ -101,6 +101,7 @@ class _SchoolPlanNoticeState extends State<SchoolPlanNotice> {
 /// The notice's words. [canPay] is false in the Android app, where the words never mention
 /// paying, and while SkulGen cannot take payment online yet.
 ({String title, String body}) noticeText(SchoolPlan plan, {required bool canPay}) {
+  if (plan.catalog.isNotEmpty) return _packageNotice(plan, canPay: canPay);
   if (plan.isUnpaid) {
     final names = listInSentence([for (final f in plan.features) if (f.locked) f.label]);
     return (
@@ -125,6 +126,34 @@ class _SchoolPlanNoticeState extends State<SchoolPlanNotice> {
     body: canPay
         ? 'Pay now so that $lockable stay open after it ends. Your records and everything else always keep working.'
         : 'When it ends, $lockable lock. Your records and everything else always keep working.',
+  );
+}
+
+/// The words for a server with packages: after the free start a school keeps the features of the
+/// package it pays for, and the features every school keeps.
+({String title, String body}) _packageNotice(SchoolPlan plan, {required bool canPay}) {
+  const kept = 'Your records, registers, scores and fees always keep working.';
+  if (plan.isUnpaid) {
+    return (
+      title: 'Only the basic features are open',
+      body: canPay
+          ? 'Your free 30 days are over, so only the features every school keeps are open until a package is paid. $kept'
+          : 'Your free 30 days are over, so only the features every school keeps are open. $kept',
+    );
+  }
+  final free = plan.freeStart;
+  final days = free?.daysLeft ?? 0;
+  final when = days <= 0
+      ? 'today'
+      : days == 1
+          ? 'tomorrow'
+          : 'in $days days';
+  final on = free == null ? '' : ' (${dayLabel(free.endsAt)})';
+  return (
+    title: 'Your free start ends $when$on',
+    body: canPay
+        ? 'Choose a package and pay now, so that the features your school uses stay open after it ends. $kept'
+        : 'When it ends, your school keeps the features of its package and the ones every school keeps. $kept',
   );
 }
 

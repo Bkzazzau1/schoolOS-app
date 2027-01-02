@@ -5,14 +5,15 @@ import '../../../core/network/api_exceptions.dart';
 import '../data/billing_repository.dart';
 import '../domain/school_plan.dart';
 import '../domain/subscription_checkout_policy.dart';
+import 'school_feature_list.dart';
 
-/// The school's own SkulGen plan: the free start, what is paid, its price for its number of
-/// students (per term, or per year with 10% off), paying, what locks once the free start is
-/// over, what always stays open, and its bills.
+/// The school's own SkulGen plan: the free start, what is paid, the packages with their price
+/// for the school's number of students (per term, or per year with 10% off, or moving up now),
+/// paying, every SkulGen feature with the school's own ticked, and its bills.
 ///
 /// Where this build may not take payment for SkulGen itself (the Android app, see
 /// [subscriptionCheckoutAllowed]) it shows no prices and no way to pay - only the plan's state,
-/// what locks, and the bills.
+/// the features with the school's own ticked, and the bills.
 class SchoolPlanCard extends StatefulWidget {
   const SchoolPlanCard({super.key, required this.schoolId, required this.repository, this.openLink});
 
@@ -31,6 +32,7 @@ class _SchoolPlanCardState extends State<SchoolPlanCard> with WidgetsBindingObse
   String? _error;
   bool _loading = true;
   bool _busy = false;
+  String? _packageCode;
   String _cadence = 'term';
   bool _openedCheckout = false;
 
@@ -73,8 +75,7 @@ class _SchoolPlanCardState extends State<SchoolPlanCard> with WidgetsBindingObse
       if (!mounted || widget.schoolId != schoolId) return;
       setState(() {
         _plan = plan;
-        final pending = plan.pending?.bill.cadence;
-        if (pending == 'term' || pending == 'year') _cadence = pending!;
+        _adopt(plan);
       });
     } on ApiOfflineException {
       if (mounted) setState(() => _error = 'Your plan cannot be shown while SkulGen is offline.');
@@ -85,16 +86,34 @@ class _SchoolPlanCardState extends State<SchoolPlanCard> with WidgetsBindingObse
     }
   }
 
+  /// Which package and way of paying to show: a payment already started, else the one chosen
+  /// before (when it is still offered), else the school's own package, else the first with a price.
+  void _adopt(SchoolPlan plan) {
+    final started = plan.pending?.bill;
+    if (started != null && plan.package(started.packageCode) != null) {
+      _packageCode = started.packageCode;
+      _cadence = started.cadence;
+      return;
+    }
+    if (_packageCode != null && plan.package(_packageCode!) != null) return;
+    final pick = plan.currentPackage ?? plan.packages.where((p) => p.priced).firstOrNull ?? plan.packages.firstOrNull;
+    _packageCode = pick?.code;
+    _cadence = pick?.options.firstOrNull?.cadence ?? 'term';
+  }
+
   void _say(String message) {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _pay() async {
-    if (_busy || !subscriptionCheckoutAllowed) return;
+    final plan = _plan;
+    final package = plan == null ? null : _chosenPackage(plan);
+    final option = package == null ? null : _chosenOption(package);
+    if (_busy || !subscriptionCheckoutAllowed || package == null || option == null) return;
     setState(() => _busy = true);
     try {
-      final result = await widget.repository.payForPlan(widget.schoolId, _cadence);
+      final result = await widget.repository.payForPlan(widget.schoolId, option.cadence, package: package.code);
       if (!mounted) return;
       if (result.paid) {
         _say('Paid with your free months. Thank you!');
@@ -192,10 +211,12 @@ class _SchoolPlanCardState extends State<SchoolPlanCard> with WidgetsBindingObse
               Align(alignment: Alignment.centerLeft, child: OutlinedButton(onPressed: _load, child: const Text('Retry'))),
             ] else if (plan != null) ...[
               Text(_statusLine(plan), style: theme.textTheme.bodyLarge),
-              if (plan.canPay && plan.onAccount && !plan.isComplimentary)
-                if (subscriptionCheckoutAllowed) _priceAndPay(context, plan) else const Text('Payment is not available in the Android app.'),
-              _FeatureList(plan: plan),
+              if (plan.canPay && plan.onAccount && !plan.isComplimentary && !plan.enterprise)
+                if (subscriptionCheckoutAllowed) _choose(context, plan) else const Text('Payment is not available in the Android app.'),
+              SchoolFeatureList(plan: plan),
               if (plan.bills.isNotEmpty) _Bills(bills: plan.bills),
+              if (plan.terminalNote.isNotEmpty)
+                Text(plan.terminalNote, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             ],
           ],
         ),
@@ -203,46 +224,82 @@ class _SchoolPlanCardState extends State<SchoolPlanCard> with WidgetsBindingObse
     );
   }
 
-  Widget _priceAndPay(BuildContext context, SchoolPlan plan) {
+  PlanPackage? _chosenPackage(SchoolPlan plan) => _packageCode == null ? null : plan.package(_packageCode!);
+
+  PlanOption? _chosenOption(PlanPackage package) => package.option(_cadence) ?? package.options.firstOrNull;
+
+  /// The packages with their prices for this school, then the ways to pay for the one chosen.
+  Widget _choose(BuildContext context, SchoolPlan plan) {
     final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    if (plan.quote || plan.packages.isEmpty) {
+      return const Text('Write to hello@skulgen.com and we will send your school a price.');
+    }
+    final chosen = _chosenPackage(plan);
+    final option = chosen == null ? null : _chosenOption(chosen);
+    final current = plan.currentPackage;
     final pending = plan.pending;
-    final chosen = plan.option(_cadence);
+    final minimum = plan.packages.map((p) => p.minStudents).whereType<int>().fold<int?>(null, (a, b) => a == null || b < a ? b : a);
     final who = plan.students == 0
-        ? 'No students added yet, so the smallest price applies.'
-        : 'For ${plan.students} ${plan.students == 1 ? 'student' : 'students'}'
-            '${plan.bracketMin != null ? ' (the ${_range(plan.bracketMin!, plan.bracketMax)} students price)' : ''}.';
+        ? 'No students added yet.'
+        : 'Your school has ${plan.students} ${plan.students == 1 ? 'student' : 'students'}.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        Text('Your price', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-        if (plan.quote)
-          const Text('Your school is larger than our standard prices cover. Write to hello@skulgen.com and we will send you a quote.')
-        else ...[
-          Text(who),
+        Text('Packages', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+        Text('$who Each package is priced per student for a term${minimum == null ? '' : ', for at least $minimum students'}. '
+            'A year is three terms with 10% off.'),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final package in plan.packages)
+              _PackageTile(
+                package: package,
+                students: plan.students,
+                selected: package.code == chosen?.code,
+                onTap: _busy
+                    ? null
+                    : () => setState(() {
+                          _packageCode = package.code;
+                          _cadence = package.options.firstOrNull?.cadence ?? 'term';
+                        }),
+              ),
+          ],
+        ),
+        if (chosen != null && !chosen.priced)
+          Text('The price of ${chosen.name} is not final yet, so paying is not open. SkulGen will tell you as soon as it is.', style: muted)
+        else if (chosen != null) ...[
+          Text('Pay for ${chosen.name}', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
           Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
-              for (final option in plan.options)
+              for (final o in chosen.options)
                 _OptionTile(
-                  option: option,
-                  selected: option.cadence == _cadence,
-                  onTap: _busy ? null : () => setState(() => _cadence = option.cadence),
+                  option: o,
+                  selected: o.cadence == option?.cadence,
+                  onTap: _busy ? null : () => setState(() => _cadence = o.cadence),
                 ),
             ],
           ),
-          if (chosen != null && chosen.rewardsMinor > 0)
-            Text('Your free months and discounts take ${naira(chosen.rewardsMinor)} off: you pay ${naira(chosen.dueMinor)}.'),
-          if (chosen != null && plan.isPaid && chosen.coversFrom != null)
-            Text('Paying again adds time from ${dayLabel(chosen.coversFrom!)}.'),
+          if (option != null && option.cadence == 'upgrade' && current != null)
+            Text('${chosen.name} starts now. You pay only the difference for the time your ${current.name} package has left.')
+          else if (option != null && current != null && chosen.position < current.position && option.coversFrom != null)
+            Text('${chosen.name} starts when your ${current.name} time ends, on ${dayLabel(option.coversFrom!)}.')
+          else if (option != null && plan.isPaid && option.coversFrom != null)
+            Text('Paying again adds time from ${dayLabel(option.coversFrom!)}.'),
+          if (option != null && option.rewardsMinor > 0)
+            Text('Your free months and discounts take ${naira(option.rewardsMinor)} off: you pay ${naira(option.dueMinor)}.'),
           if (pending != null && pending.checkoutUrl != null && pending.reference != null)
             Wrap(
               spacing: 10,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('A payment of ${naira(pending.bill.amountMinor)} was started.'),
+                Text('A payment of ${naira(pending.bill.amountMinor)}'
+                    '${pending.bill.packageName.isEmpty ? '' : ' for ${pending.bill.packageName}'} was started.'),
                 OutlinedButton(onPressed: _busy ? null : () => _continue(pending.checkoutUrl!), child: const Text('Continue payment')),
                 FilledButton.tonal(
                   onPressed: _busy ? null : () => _check(pending.reference!),
@@ -251,11 +308,8 @@ class _SchoolPlanCardState extends State<SchoolPlanCard> with WidgetsBindingObse
               ],
             )
           else if (!plan.paymentsAvailable)
-            Text(
-              'Paying online is not switched on yet. We will tell you as soon as it is.',
-              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            )
-          else if (chosen != null)
+            Text('Paying online is not switched on yet. We will tell you as soon as it is.', style: muted)
+          else if (option != null)
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.icon(
@@ -263,15 +317,12 @@ class _SchoolPlanCardState extends State<SchoolPlanCard> with WidgetsBindingObse
                 icon: const Icon(Icons.lock_open_rounded, size: 18),
                 label: Text(_busy
                     ? 'Please wait…'
-                    : chosen.dueMinor == 0
+                    : option.dueMinor == 0
                         ? 'Use my free months'
-                        : 'Pay ${naira(chosen.dueMinor)} now'),
+                        : 'Pay ${naira(option.dueMinor)} now'),
               ),
             ),
-          _PriceTable(plan: plan),
         ],
-        if (plan.terminalNote.isNotEmpty)
-          Text(plan.terminalNote, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       ],
     );
   }
@@ -286,17 +337,91 @@ class _SchoolPlanCardState extends State<SchoolPlanCard> with WidgetsBindingObse
 
   static String _statusLine(SchoolPlan plan) {
     final free = plan.freeStart;
+    final package = plan.inForce.packageName;
+    if (plan.enterprise && plan.onAccount) {
+      return 'Your school has its own agreement with SkulGen, which includes every feature.';
+    }
     return switch (plan.state) {
       'free_start' => free == null
-          ? 'You are in your free start. Everything is open.'
-          : 'Free start: ${free.daysLeft} ${free.daysLeft == 1 ? 'day' : 'days'} left (until ${dayLabel(free.endsAt)}). Everything is open${subscriptionCheckoutAllowed ? ', and you can pay at any time' : ''}.',
-      'paid' => plan.paidUntil == null ? 'Your plan is paid.' : 'Your plan is paid until ${dayLabel(plan.paidUntil!)}.',
-      'unpaid' => plan.anyLocked
-          ? 'Your free 30 days are over. The features marked below are locked until the plan is paid.'
-          : 'Your free 30 days are over and the plan is not paid yet.',
-      'complimentary' => 'SkulGen does not charge this school. Everything is open.',
+          ? 'You are in your free start. Every feature is open.'
+          : 'Free start: ${free.daysLeft} ${free.daysLeft == 1 ? 'day' : 'days'} left (until ${dayLabel(free.endsAt)}). '
+              'Every feature is open${subscriptionCheckoutAllowed ? ', and you can choose a package at any time' : ''}.',
+      'paid' => [
+          package.isEmpty ? 'Your plan is paid' : 'Your school has the $package package',
+          if (plan.paidUntil != null) package.isEmpty ? ' until ${dayLabel(plan.paidUntil!)}' : ', paid until ${dayLabel(plan.paidUntil!)}',
+          '.',
+        ].join(),
+      'unpaid' => plan.basicsOnly
+          ? (subscriptionCheckoutAllowed
+              ? 'Your free 30 days are over. Until a package is paid, only the features every school keeps are open.'
+              : 'Your free 30 days are over, so only the features every school keeps are open.')
+          : 'Your free 30 days are over and no package is paid yet.',
+      'complimentary' => 'SkulGen does not charge this school. Every feature is open.',
       _ => 'This school is not on a SkulGen account yet.',
     };
+  }
+}
+
+/// A package with its price for this school, or word that the price is not final yet.
+class _PackageTile extends StatelessWidget {
+  const _PackageTile({required this.package, required this.students, required this.selected, required this.onTap});
+
+  final PlanPackage package;
+  final int students;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final term = package.option('term');
+    final charged = package.chargedStudents;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: 260,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 2 : 1),
+            color: selected ? scheme.primaryContainer.withValues(alpha: 0.35) : null,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Row(
+                children: [
+                  Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, size: 18, color: scheme.primary),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(package.name, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                  if (package.current)
+                    Text('Your package', style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800)),
+                ],
+              ),
+              if (package.summary.isNotEmpty) Text(package.summary, style: theme.textTheme.bodySmall),
+              if (package.priced) ...[
+                Text('${naira(package.perStudentMinor!)} per student a term',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+                if (term != null)
+                  Text(
+                    '${naira(term.fullMinor)} a term for $charged students'
+                    '${charged > students ? ' (the smallest we charge for)' : ''}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+              ] else
+                Text('Price not final yet', style: theme.textTheme.titleSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
+              Text('${package.features.length} ${package.features.length == 1 ? 'feature' : 'features'} on top of the basics', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -333,97 +458,21 @@ class _OptionTile extends StatelessWidget {
                 children: [
                   Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, size: 18, color: scheme.primary),
                   const SizedBox(width: 6),
-                  Text(option.label, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  Expanded(child: Text(option.label, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
                 ],
               ),
               Text(naira(option.priceMinor), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-              Text('Covers ${option.months} months', style: theme.textTheme.bodySmall),
+              Text(
+                option.cadence == 'upgrade' && option.coversUntil != null
+                    ? 'Until ${dayLabel(option.coversUntil!)}'
+                    : 'Covers ${option.months} months',
+                style: theme.textTheme.bodySmall,
+              ),
               if (option.savedMinor > 0)
                 Text('You save ${naira(option.savedMinor)}', style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700)),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _FeatureList extends StatelessWidget {
-  const _FeatureList({required this.plan});
-
-  final SchoolPlan plan;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    Widget row(IconData icon, Color color, String text, {String? note}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 8),
-              Expanded(child: Text(text)),
-              if (note != null) Text(note, style: theme.textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w700)),
-            ],
-          ),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          plan.isComplimentary ? 'Included' : 'Needs a paid plan after the free start',
-          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 6),
-        for (final feature in plan.features)
-          feature.locked
-              ? row(Icons.lock_rounded, scheme.error, feature.label, note: 'Locked')
-              : row(Icons.check_circle_outline_rounded, scheme.primary, feature.label),
-        const SizedBox(height: 12),
-        Text('Always included, paid or not', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        for (final item in plan.alwaysIncluded) row(Icons.check_rounded, scheme.onSurfaceVariant, item),
-      ],
-    );
-  }
-}
-
-class _PriceTable extends StatelessWidget {
-  const _PriceTable({required this.plan});
-
-  final SchoolPlan plan;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Theme(
-      data: theme.copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        title: const Text('All prices'),
-        childrenPadding: const EdgeInsets.only(bottom: 8),
-        children: [
-          for (final step in plan.prices)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                children: [
-                  Expanded(child: Text('${_range(step.minStudents, step.maxStudents)} students')),
-                  Expanded(child: Text('${naira(step.termMinor)} a term')),
-                  Expanded(child: Text('${naira(step.yearMinor)} a year')),
-                ],
-              ),
-            ),
-          if (plan.prices.isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'More than ${plan.prices.last.maxStudents ?? plan.prices.last.minStudents} students: we send a quote.',
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -445,7 +494,11 @@ class _Bills extends StatelessWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: Text('${naira(bill.amountMinor)} · ${bill.cadence == 'year' ? 'one year' : bill.cadence == 'term' ? 'one term' : 'bill'}'),
+            title: Text([
+              naira(bill.amountMinor),
+              if (bill.packageName.isNotEmpty) bill.packageName,
+              switch (bill.cadence) { 'year' => 'one year', 'term' => 'one term', 'upgrade' => 'moving up', _ => 'bill' },
+            ].join(' · ')),
             subtitle: Text([
               bill.number,
               if (bill.periodStart != null && bill.periodEnd != null)
@@ -463,8 +516,6 @@ class _Bills extends StatelessWidget {
     );
   }
 }
-
-String _range(int min, int? max) => max == null ? '$min+' : '$min–$max';
 
 /// Kobo as naira, for example 4000000 → ₦40,000.
 String naira(int kobo) {

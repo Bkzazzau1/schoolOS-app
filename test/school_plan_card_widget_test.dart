@@ -69,35 +69,40 @@ void main() {
   }
 
   group('SchoolPlanCard in the web app', () {
-    testWidgets('a free start shows the days left, the school price per term and per year, and what locks later',
-        (tester) async {
+    testWidgets('a free start shows the days left, each package priced per student, and the features', (tester) async {
       await show(tester, planJson());
 
       expect(find.text('Free start'), findsOneWidget);
       expect(find.textContaining('18 days left'), findsOneWidget);
-      expect(find.textContaining('you can pay at any time'), findsOneWidget);
-      expect(find.textContaining('For 80 students'), findsOneWidget);
-      expect(find.text('₦40,000'), findsWidgets);
-      expect(find.text('₦108,000'), findsWidgets);
-      expect(find.textContaining('You save ₦12,000'), findsOneWidget);
-      expect(find.text('Pay ₦40,000 now'), findsOneWidget);
-      for (final label in ['Wi-Fi clock-in for staff', 'Making report cards', 'Printing ID cards']) {
-        expect(find.text(label), findsOneWidget);
-      }
-      expect(find.textContaining('Parents paying school fees'), findsWidgets);
+      expect(find.textContaining('you can choose a package at any time'), findsOneWidget);
+      expect(find.textContaining('Your school has 80 students'), findsOneWidget);
+      expect(find.textContaining('for at least 50 students'), findsOneWidget);
+      expect(find.text('₦300 per student a term'), findsOneWidget);
+      expect(find.text('₦24,000 a term for 80 students'), findsOneWidget);
+      expect(find.text('₦500 per student a term'), findsOneWidget);
+      expect(find.text('Price not final yet'), findsOneWidget); // Premium
+      expect(find.text('₦800 per student a term'), findsNothing);
+      // The first package with a final price is chosen to start with.
+      expect(find.text('Pay ₦24,000 now'), findsOneWidget);
+      expect(find.text('Every feature is open'), findsOneWidget);
       expect(find.textContaining('gate terminals are not included'), findsOneWidget);
     });
 
-    testWidgets('choosing a year changes what is paid, and paying opens Paystack', (tester) async {
+    testWidgets('choosing a package and a year changes what is paid, and paying opens Paystack', (tester) async {
       final opened = <Uri>[];
       final api = await show(tester, planJson(), opened: opened);
       api.respondWith('schools/school-1/plan/pay/', (call) {
         expect((call.body as Map)['cadence'], 'year');
+        expect((call.body as Map)['package'], 'standard');
         return {'paid': false, 'invoice': bill(cadence: 'year', amount: 10800000), 'payment': attempt()};
       });
 
+      await tester.tap(find.text('Standard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pay ₦40,000 now'), findsOneWidget);
       await tester.tap(find.text('Per year'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('You save ₦12,000'), findsOneWidget);
       expect(find.text('Pay ₦108,000 now'), findsOneWidget);
 
       await tester.tap(find.text('Pay ₦108,000 now'));
@@ -106,27 +111,61 @@ void main() {
       expect(find.textContaining('Paystack is open'), findsOneWidget);
     });
 
+    testWidgets('a package whose price is not final cannot be paid', (tester) async {
+      await show(tester, planJson());
+      await tester.tap(find.text('Premium'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('The price of Premium is not final yet'), findsOneWidget);
+      expect(find.textContaining('Pay ₦'), findsNothing);
+    });
+
+    testWidgets('a small school is charged for the smallest number, and says so', (tester) async {
+      await show(tester, planJson(students: 12));
+      expect(find.text('₦15,000 a term for 50 students (the smallest we charge for)'), findsOneWidget);
+    });
+
+    testWidgets('a school with Basic can move up to Standard now for the difference', (tester) async {
+      final api = await show(tester, planJson(state: 'paid', packageCode: 'basic'));
+      api.respondWith('schools/school-1/plan/pay/', (call) {
+        expect(call.body, {'cadence': 'upgrade', 'package': 'standard'});
+        return {'paid': false, 'invoice': bill(cadence: 'upgrade', amount: 1500000), 'payment': attempt()};
+      });
+
+      expect(find.textContaining('Your school has the Basic package, paid until'), findsOneWidget);
+      expect(find.text('Your package'), findsOneWidget);
+      expect(find.text('What your school has: the Basic package'), findsOneWidget);
+      await tester.tap(find.text('Standard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Move up from Basic now'), findsOneWidget);
+      expect(find.textContaining('Standard starts now. You pay only the difference'), findsOneWidget);
+      await tester.tap(find.text('Pay ₦15,000 now'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Paystack is open'), findsOneWidget);
+    });
+
     testWidgets('a payment already started can be continued or checked', (tester) async {
+      final started = {...bill(), 'packageCode': 'standard', 'packageName': 'Standard'};
       final api = await show(
         tester,
-        planJson(pending: {'invoice': bill(), 'reference': 'ref-1', 'checkoutUrl': 'https://checkout.paystack.com/abc'}),
+        planJson(pending: {'invoice': started, 'reference': 'ref-1', 'checkoutUrl': 'https://checkout.paystack.com/abc'}),
       );
       api.respond('schools/school-1/plan/check/', {'paid': true, 'invoice': bill(status: 'paid'), 'payment': attempt(status: 'succeeded')});
 
+      expect(find.text('A payment of ₦40,000 for Standard was started.'), findsOneWidget);
       expect(find.text('Continue payment'), findsOneWidget);
-      api.respond('schools/school-1/plan/', planJson(state: 'paid'));
+      api.respond('schools/school-1/plan/', planJson(state: 'paid', packageCode: 'standard'));
       await tester.tap(find.text("I've paid: check"));
       await tester.pumpAndSettle();
 
       expect(find.text('Payment received. Thank you!'), findsOneWidget);
-      expect(find.textContaining('Your plan is paid until'), findsOneWidget);
+      expect(find.textContaining('Your school has the Standard package, paid until'), findsOneWidget);
     });
 
     testWidgets('free months that cover the whole bill are used instead of paying', (tester) async {
-      final api = await show(tester, planJson(rewardsMinor: 4000000));
+      final api = await show(tester, planJson(rewardsMinor: 2400000));
       api.respond('schools/school-1/plan/pay/', {'paid': true, 'invoice': bill(status: 'paid', amount: 0), 'payment': null});
 
-      expect(find.textContaining('take ₦40,000 off: you pay ₦0'), findsOneWidget);
+      expect(find.textContaining('take ₦24,000 off: you pay ₦0'), findsOneWidget);
       await tester.tap(find.text('Use my free months'));
       await tester.pumpAndSettle();
       expect(find.text('Paid with your free months. Thank you!'), findsOneWidget);
@@ -138,16 +177,41 @@ void main() {
       expect(find.textContaining('Pay ₦'), findsNothing);
     });
 
-    testWidgets('after the free start, locked features carry a lock', (tester) async {
-      await show(tester, planJson(state: 'unpaid', daysLeft: 0, locked: true));
+    testWidgets('after the free start with nothing paid, only the basics are ticked, and each feature says where it is',
+        (tester) async {
+      await show(tester, planJson(state: 'unpaid', daysLeft: 0));
       expect(find.text('Not paid'), findsOneWidget);
-      expect(find.textContaining('locked until the plan is paid'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_rounded), findsNWidgets(5));
+      expect(find.textContaining('only the features every school keeps are open'), findsWidgets);
+
+      await tester.tap(find.text('Students and families'));
+      await tester.tap(find.text('Results and exams'));
+      await tester.tap(find.text('Money'));
+      await tester.tap(find.text('Ordered separately'));
+      await tester.pumpAndSettle();
+      expect(find.text('Every school'), findsOneWidget); // student records
+      expect(find.text('In Basic, Standard and Premium'), findsOneWidget); // report cards
+      expect(find.text('In Standard and Premium'), findsOneWidget); // CBT
+      expect(find.text('In Premium'), findsOneWidget); // payroll
+      expect(find.text('Ordered separately'), findsWidgets); // SkulGen Print
+      expect(find.text('0 of 2 in your school'), findsOneWidget);
+    });
+
+    testWidgets('while the locks are off, a school is told every feature stays open for now', (tester) async {
+      await show(tester, planJson(state: 'unpaid', daysLeft: 0, locksOn: false));
+      expect(find.textContaining('no package is paid yet'), findsOneWidget);
+      expect(find.textContaining('Packages are not switched on yet'), findsOneWidget);
     });
 
     testWidgets('a school SkulGen does not charge is told so, and offered nothing to pay', (tester) async {
       await show(tester, planJson(state: 'complimentary', complimentary: true));
       expect(find.textContaining('SkulGen does not charge this school'), findsOneWidget);
+      expect(find.textContaining('Pay ₦'), findsNothing);
+    });
+
+    testWidgets('a school with its own agreement sees no packages to buy', (tester) async {
+      await show(tester, planJson(state: 'paid', enterprise: true));
+      expect(find.textContaining('its own agreement with SkulGen'), findsOneWidget);
+      expect(find.text('Packages'), findsNothing);
       expect(find.textContaining('Pay ₦'), findsNothing);
     });
 
@@ -164,44 +228,60 @@ void main() {
   });
 
   group('SchoolPlanCard in the Android app', () {
-    testWidgets('shows no prices, no pay button and no pointer to paying elsewhere', (tester) async {
-      await show(tester, planJson(), canCheckout: false);
+    testWidgets('shows no prices, no packages to buy, no pay button and no pointer to paying elsewhere', (tester) async {
+      await show(tester, planJson(state: 'paid', packageCode: 'basic'), canCheckout: false);
 
       expect(find.text('Payment is not available in the Android app.'), findsOneWidget);
       expect(find.textContaining('₦'), findsNothing);
       expect(find.textContaining('Pay '), findsNothing);
-      expect(find.textContaining('pay at any time'), findsNothing);
+      expect(find.textContaining('per student'), findsNothing);
+      expect(find.textContaining('Move up'), findsNothing);
       expect(find.textContaining('skulgen.com'), findsNothing);
-      // What locks is still shown, so the owner is not surprised.
-      expect(find.text('Wi-Fi clock-in for staff'), findsOneWidget);
+      // What the school has is still shown, so the owner is not surprised.
+      expect(find.text('What your school has: the Basic package'), findsOneWidget);
+      await tester.tap(find.text('Results and exams'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report cards'), findsOneWidget);
+      expect(find.text('In Standard and Premium'), findsOneWidget);
+    });
+
+    testWidgets('an unpaid school is told what is open without being told to pay', (tester) async {
+      await show(tester, planJson(state: 'unpaid', daysLeft: 0), canCheckout: false);
+      expect(find.text('Your free 30 days are over, so only the features every school keeps are open.'), findsOneWidget);
+      expect(find.textContaining('until a package is paid'), findsNothing);
     });
   });
 
   group('the home screen notice', () {
     SchoolPlan plan(Map<String, Object?> json) => SchoolPlan.fromJson(json);
 
-    test('only when locks are on and the free start ends within a week, or features are locked', () {
+    test('only when locks are on and the free start ends within a week, or only the basics are open', () {
       expect(plan(planJson(daysLeft: 18)).needsAttention, isFalse);
       expect(plan(planJson(daysLeft: 7)).needsAttention, isTrue);
       expect(plan(planJson(daysLeft: 3, locksOn: false)).needsAttention, isFalse);
-      expect(plan(planJson(state: 'unpaid', locked: true)).needsAttention, isTrue);
-      expect(plan(planJson(state: 'paid')).needsAttention, isFalse);
+      expect(plan(planJson(state: 'unpaid')).needsAttention, isTrue);
+      expect(plan(planJson(state: 'unpaid', locksOn: false)).needsAttention, isFalse);
+      expect(plan(planJson(state: 'paid', packageCode: 'basic')).needsAttention, isFalse);
     });
 
     test('reads naturally, and never mentions paying where it may not', () {
       final soon = plan(planJson(daysLeft: 1));
       final web = noticeText(soon, canPay: true);
       expect(web.title, startsWith('Your free start ends tomorrow'));
-      expect(web.body, contains('Pay now so that Wi-Fi clock-in for staff, making report cards'));
-      expect(web.body, contains('and parents ordering from the school store stay open'));
+      expect(web.body, startsWith('Choose a package and pay now'));
 
       final android = noticeText(soon, canPay: false);
       expect(android.body.toLowerCase(), isNot(contains('pay')));
-      expect(android.body, startsWith('When it ends, Wi-Fi clock-in for staff'));
+      expect(android.body, startsWith('When it ends, your school keeps the features of its package'));
 
-      final locked = noticeText(plan(planJson(state: 'unpaid', locked: true)), canPay: false);
-      expect(locked.title, 'Some features are locked');
-      expect(locked.body.toLowerCase(), isNot(contains('paid')));
+      final basics = noticeText(plan(planJson(state: 'unpaid')), canPay: false);
+      expect(basics.title, 'Only the basic features are open');
+      expect(basics.body.toLowerCase(), isNot(contains('paid')));
+    });
+
+    test('a server from before packages still gets the older words', () {
+      final old = {...planJson(daysLeft: 1), 'catalog': const []};
+      expect(noticeText(plan(old), canPay: true).body, contains('Pay now so that Wi-Fi clock-in for staff'));
     });
 
     testWidgets('takes no space when the plan cannot be loaded', (tester) async {

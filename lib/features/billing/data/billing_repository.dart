@@ -124,11 +124,15 @@ class BillingRepository extends ChangeNotifier {
   Future<SchoolPlan> schoolPlan(String schoolId) async =>
       SchoolPlan.fromJson(_map(await _api.get('schools/$schoolId/plan/')));
 
-  /// Makes the bill for one term or one year and opens its Paystack checkout - or, when free
-  /// months cover all of it, settles it at once ([PlanPaymentResult.paid]).
-  Future<PlanPaymentResult> payForPlan(String schoolId, String cadence) async {
+  /// Makes the bill for [package] (its code) for one term, one year, or moving up now, and
+  /// opens its Paystack checkout - or, when free months cover all of it, settles it at once
+  /// ([PlanPaymentResult.paid]).
+  Future<PlanPaymentResult> payForPlan(String schoolId, String cadence, {String? package}) async {
     final result = PlanPaymentResult.fromJson(
-      _map(await _api.post('schools/$schoolId/plan/pay/', body: {'cadence': cadence})),
+      _map(await _api.post('schools/$schoolId/plan/pay/', body: {
+        'cadence': cadence,
+        if (package != null && package.isNotEmpty) 'package': package,
+      })),
     );
     if (result.paid) notifyEntitlementsChanged();
     return result;
